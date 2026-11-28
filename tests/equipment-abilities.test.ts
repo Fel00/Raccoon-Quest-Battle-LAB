@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createBattle,
+  getProofSources,
   startRound,
   stat,
   type CombatantSetup,
@@ -36,12 +37,47 @@ describe("equipment combat abilities", () => {
       combatant("bearer", "a", { passives: ["equipment-manto-arauto"] }),
       combatant("enemy", "b"),
     );
-    expect(state.combatants[0]?.usesProof).toBe(true);
+    expect(getProofSources(state)).toEqual([
+      expect.objectContaining({
+        combatant: expect.objectContaining({ id: "bearer" }),
+        passiveIds: ["equipment-manto-arauto"],
+      }),
+    ]);
 
     applyAction(state, { combatantId: "bearer", kind: "pass" });
     startRound(state);
 
     expect(state.proof).toBe(1);
+  });
+
+  it("grants the Manto wearer five defense per proof, capped at thirty", () => {
+    const state = battleWith(
+      combatant("bearer", "a", { passives: ["equipment-manto-arauto"] }),
+      combatant("enemy", "b"),
+    );
+
+    for (let proof = 0; proof < 6; proof += 1) startRound(state);
+    expect(state.proof).toBe(6);
+    expect(stat(state.combatants[0]!, "defense")).toBe(50);
+
+    startRound(state);
+    expect(state.proof).toBe(7);
+    expect(stat(state.combatants[0]!, "defense")).toBe(50);
+  });
+
+  it("stops accumulating shared Prova when every source is knocked out", () => {
+    const state = battleWith(
+      combatant("bearer", "a", { passives: ["equipment-manto-arauto"] }),
+      combatant("enemy", "b"),
+    );
+    const bearer = state.combatants[0]!;
+    bearer.hp = 0;
+    bearer.alive = false;
+
+    startRound(state);
+
+    expect(state.proof).toBe(0);
+    expect(getProofSources(state)).toHaveLength(0);
   });
 
   it("transfers one debuff and enforces the mirror's two-round cooldown", () => {

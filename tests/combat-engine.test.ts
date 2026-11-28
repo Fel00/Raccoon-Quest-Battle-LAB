@@ -3,6 +3,7 @@ import {
   applyAction,
   createBattle,
   defenseMultiplier,
+  getProofSources,
   paGain,
   previewNextTurns,
   settleRound,
@@ -2167,8 +2168,8 @@ describe("combat engine core", () => {
 
   it("increments the shared Prova counter once per round for any number of living users", () => {
     const battleSetup = setup();
-    battleSetup.combatants[0].usesProof = true;
-    battleSetup.combatants[1].usesProof = true;
+    Object.assign(battleSetup.combatants[0], { passives: ["provacao-menor"] });
+    Object.assign(battleSetup.combatants[1], { passives: ["provacao-media"] });
     const state = startRound(createBattle(battleSetup));
 
     expect(state.proof).toBe(0);
@@ -2193,7 +2194,6 @@ describe("combat engine core", () => {
           imagination: 10,
           defense: 5,
           speed: 2,
-          usesProof: false,
           passives: ["profecia-inevitavel"],
         },
         {
@@ -2205,7 +2205,6 @@ describe("combat engine core", () => {
           imagination: 10,
           defense: 5,
           speed: 2,
-          usesProof: false,
           passives: ["provacao-menor"],
         },
         {
@@ -2217,7 +2216,6 @@ describe("combat engine core", () => {
           imagination: 10,
           defense: 5,
           speed: 2,
-          usesProof: false,
           passives: ["provacao-media"],
         },
         {
@@ -2229,7 +2227,6 @@ describe("combat engine core", () => {
           imagination: 10,
           defense: 5,
           speed: 2,
-          usesProof: false,
           passives: ["protecao-profeta"],
         },
         {
@@ -2245,14 +2242,16 @@ describe("combat engine core", () => {
       ],
     }));
 
-    expect(state.combatants.slice(0, 4).map((combatant) => combatant.usesProof))
-      .toEqual([true, true, true, true]);
+    expect(getProofSources(state).map((source) => source.combatant.id))
+      .toEqual(["prophet", "devoto", "fanatico", "acolita"]);
 
     state.combatants[0].alive = false;
     state.combatants[0].hp = 0;
     startRound(state);
 
     expect(state.proof).toBe(1);
+    expect(getProofSources(state).map((source) => source.combatant.id))
+      .toEqual(["devoto", "fanatico", "acolita"]);
     expect(state.events.filter((event) => event.type === "proof-increased")).toHaveLength(1);
   });
 

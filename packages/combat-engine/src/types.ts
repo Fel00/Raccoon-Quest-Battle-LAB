@@ -146,7 +146,6 @@ export interface CombatantSetup {
   critRate?: number;
   abilities?: AbilityDef[];
   passives?: string[];
-  usesProof?: boolean;
   extraFlasks?: number;
   items?: ItemDef[];
   /** Permanece com 0 de vida e cai no fim do próximo turno. R-L23, Rígido. */
@@ -198,7 +197,6 @@ export interface CombatantState {
   pa: number;
   abilities: AbilityDef[];
   passives: string[];
-  usesProof: boolean;
   proofDamageUnlocked: boolean;
   extraFlasks: number;
   items: ItemDef[];

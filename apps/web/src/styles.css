@@ -597,6 +597,23 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .battle-history-avatar .sprite { width: 18px; height: 18px; border-radius: 4px; }
 .battle-history-avatar .sprite img { width: 100%; height: 100%; object-fit: cover; }
 
+.combat-side.allies.crowded,
+.combat-side.allies.very-crowded { grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
+.combat-side.allies.crowded { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.combat-side.allies.very-crowded { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.combat-side.allies.crowded .fighter,
+.combat-side.allies.very-crowded .fighter { min-height: 0; gap: 2px; padding: 2px; }
+.combat-side.allies.crowded .fighter .sprite { width: 38px; height: 38px; }
+.combat-side.allies.crowded .fighter > strong { font-size: 9px; }
+.combat-side.allies.very-crowded .fighter .sprite { width: 30px; height: 30px; }
+.combat-side.allies.very-crowded .fighter > strong { font-size: 8px; }
+.combat-side.allies.very-crowded .combat-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (max-width: 600px) {
+  .combat-side.allies.crowded .fighter .sprite { width: 26px; height: 26px; }
+  .combat-side.allies.very-crowded .fighter .sprite { width: 22px; height: 22px; }
+}
+
 .battlefield {
   grid-template-columns: minmax(0, .95fr) minmax(0, 1.35fr);
   padding: 98px 0 max(240px, 30vh) 78px;

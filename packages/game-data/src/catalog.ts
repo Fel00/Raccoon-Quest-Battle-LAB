@@ -307,7 +307,7 @@ const abilityDescriptions: Record<string, string> = {
   "barreira-destino": "Aumenta a própria Defesa em +20 por 2 turnos.",
   "sopro-vazio": "Causa 0.5x de dano imaginário e atordoa por um turno.",
   "oracao-sombria": "Cura qualquer aliado em 1.5 vezes a Defesa do Falso Profeta.",
-  "profecia-inevitavel": "O contador global de Prova começa em 0 e aumenta em 1 no início de cada rodada após a primeira enquanto houver um combatente vivo com uma passiva de Prova. Ao atingir 13 acúmulos, todos os adversários são derrotados no início do próximo turno. Cada herói que cair remove 2 acúmulos.",
+  "profecia-inevitavel": "O contador global de Prova começa em 0 e aumenta em 1 no início de cada rodada após a primeira enquanto houver um combatente vivo com uma passiva de Prova. Ao atingir 13 acúmulos, todos os adversários são derrotados no início do próximo turno.",
   "competicao-dominio-profeta": "Não pode haver mais de um herói da classe Demônio na mesma equipe.",
   "fruto-tentacao": "Selecione um alvo. Ele recebe Marca da Serpente, com +20 de Ataque e +20 de Imaginação, até receber qualquer cura. Apenas dois alvos podem estar marcados; marcar um terceiro remove o efeito do alvo marcado há mais tempo.",
   "beijo-judas": "Causa 3.5x de dano imaginário a um alvo Marcado pela Serpente. Contra aliado, o dano é cortado pela metade, o alvo é curado em 0.1x a Imaginação da Serpente e recebe Traído (-20 Defesa); a Serpente recebe a marca por si mesma por 4 turnos e recupera 10 PA. Contra inimigo, consome a Marca com +90% de chance de crítico.",
@@ -422,7 +422,7 @@ export const hats: Equipment[] = [
   hat(22, "pele-besta", "Pele da Fera Imortal", "Manto da Fúria Primordial", { hp: 300, defense: 20, speed: -1 }, "Passiva — Sangue Primordial: o usuário ganha +15 Ataque permanente e +1 PA ao atingir oponente sangrando, acumulando até +60. Na Besta, remove o pulo de turno.", 4, 24, "pip-trash-knight", true),
   hat(23, "capa-submundo", "Capa do Submundo", "Manto do Comandante de Esgotos", { hp: 180, defense: 12, speed: 2 }, "Passiva — Comando da Ralé: ao usar uma habilidade que não causa dano, como Bomba de Fumaça ou Camuflar, invoca um Rato Capanga até o fim do combate. Máximo de 2 ratos vivos.", 4, 24, "pip-fool", true),
   hat(24, "olhos-serpente", "Olhos da Serpente", "Visor da Corrupção", { hp: 140, defense: 15, speed: 2 }, "Passiva — Marca da Perdição: começa o combate com Marca da Serpente (+20 Ataque e +20 Imaginação); receber cura remove a condição. Cada crítico concede 4 PA e reaplica o efeito.", 4, 24, "pip-old-sage", true),
-  hat(25, "manto-arauto", "Manto do Arauto", "Vestimenta do Fim dos Tempos", { hp: 200, defense: 25 }, "Passiva — Destino Inexorável: enquanto o portador estiver vivo, conta como fonte da Prova compartilhada. A Prova aumenta uma vez por rodada se houver ao menos um combatente vivo com uma passiva de Prova.", 4, 25, "pip-adventure", true),
+  hat(25, "manto-arauto", "Manto do Arauto", "Vestimenta do Fim dos Tempos", { hp: 200, defense: 25 }, "Passiva — Destino Inexorável: conta como fonte da Prova compartilhada enquanto o portador estiver em campo. O portador ganha +5 Defesa por acúmulo de Prova, até +30.", 4, 25, "pip-adventure", true),
 ];
 
 export const consumables: Consumable[] = [

@@ -69,6 +69,18 @@ const proofPassiveIds = [
   "profecia-inevitavel",
   "equipment-manto-arauto",
 ];
+
+export function getProofSources(state: BattleState): Array<{
+  combatant: CombatantState;
+  passiveIds: string[];
+}> {
+  return state.combatants.flatMap((combatant) => {
+    if (!alive(combatant)) return [];
+    const passiveIds = proofPassiveIds.filter((passiveId) => hasPassive(combatant, passiveId));
+    return passiveIds.length > 0 ? [{ combatant, passiveIds }] : [];
+  });
+}
+
 const serpentFruitAbilityIds = new Set(["fruto-tentacao", "fruto-chefe"]);
 const serpentKissAbilityIds = new Set(["beijo-judas", "beijo-chefe"]);
 
@@ -78,6 +90,25 @@ function isSerpentFruit(abilityId: string): boolean {
 
 function canUseExtraFlask(combatant: CombatantState): boolean {
   return hasPassive(combatant, "setup-laboratorio") && combatant.extraFlasks > 0;
+}
+
+function syncMantoProofBonus(state: BattleState): void {
+  const sourceId = "equipment-manto-arauto-proof";
+  for (const combatant of state.combatants.filter((candidate) => hasEquipment(candidate, "manto-arauto"))) {
+    const amount = Math.min(state.proof, 6) * 5;
+    const effectIndex = combatant.effects.findIndex((effect) =>
+      effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === sourceId,
+    );
+    if (amount === 0) {
+      if (effectIndex >= 0) combatant.effects.splice(effectIndex, 1);
+      continue;
+    }
+    if (effectIndex >= 0) {
+      combatant.effects[effectIndex] = { ...combatant.effects[effectIndex], amount };
+    } else {
+      applyEffect(combatant, { kind: "stat", stat: "defense", amount }, state.round, sourceId);
+    }
+  }
 }
 
 function endFieldEffectsOnKnockout(state: BattleState): void {
@@ -136,8 +167,6 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     abilities: setup.abilities ?? [],
     passives: setup.passives ?? [],
     borrowedPassives: [],
-    usesProof: setup.usesProof === true
-      || (setup.passives?.some((passiveId) => proofPassiveIds.includes(passiveId)) ?? false),
     proofDamageUnlocked: false,
     extraFlasks: setup.extraFlasks ?? (setup.passives?.includes("setup-laboratorio") ? 2 : 0),
     items: setup.items ?? [],
@@ -488,8 +517,7 @@ export function startRound(state: BattleState): BattleState {
       combatant.nextRoundPaBonus = 0;
     }
   }
-  if (state.round > 1
-    && state.combatants.some((combatant) => alive(combatant) && combatant.usesProof)) {
+  if (state.round > 1 && getProofSources(state).length > 0) {
     state.proof += 1;
     addEvent(state, "proof-increased", { amount: state.proof, round: state.round });
     for (const combatant of state.combatants.filter(alive)) {
@@ -533,6 +561,7 @@ export function startRound(state: BattleState): BattleState {
       }
     }
   }
+  syncMantoProofBonus(state);
   removeKOs(state);
   if (state.winner !== null) return state;
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   applyAction,
   createBattle,
+  getProofSources,
   paGain,
   previewNextTurns,
   stat,
@@ -315,7 +316,6 @@ function buildPlayerCombatant(
     critRate: 10,
     abilities,
     passives,
-    usesProof: member.characterId === "falso-profeta" || equipmentPassives.includes(equipmentPassiveId("manto-arauto")),
     rigido: characterPassives.includes("rigido"),
     extraFlasks: characterPassives.includes("setup-laboratorio") ? 2 : 0,
     surviveLethalOnce: member.hatId === "coroa-fast-food",
@@ -386,7 +386,6 @@ function buildCombatantSetup(
     critRate: character.stats.critRate ?? 10,
     abilities,
     passives: passiveIds,
-    usesProof: character.id === "falso-profeta" || character.id === "falso-profeta-fazenda",
     rigido: passiveIds.includes("rigido"),
     extraFlasks: passiveIds.includes("setup-laboratorio") ? 2 : 0,
   };
@@ -1040,7 +1039,7 @@ function App() {
 
           <div className="mode-grid">
             <ModeCard
-              title="PvE Solo"
+              title="PvE"
               description="Monte uma equipe e lute contra encontros locais com o motor determinístico."
               enabled
               selected={mode === "pve"}
@@ -1377,22 +1376,23 @@ function CombatScreen({
   const pendingAbilities = activeCharacter?.abilities.filter(
     (ability) => ability.kind === "active" && toCombatAbility(ability) === null,
   ) ?? [];
-  const proofSources = battle.combatants.filter((combatant) => combatant.alive && combatant.usesProof);
+  const proofSources = getProofSources(battle);
   const proofVisible = proofSources.length > 0;
-  const proofEffects = [...pipVariations, ...companions, ...enemies]
-    .flatMap((character) => character.abilities)
-    .filter((ability) => [
-      "provacao-menor",
-      "provacao-media",
-      "protecao-profeta",
-      "profecia-fazenda",
-      "profecia-inevitavel",
-    ].includes(ability.id));
-  const proofEquipment = hats.find((hat) => hat.id === "manto-arauto");
+  const proofPassiveIds = [...new Set(proofSources.flatMap((source) => source.passiveIds))];
+  const proofEffects = proofPassiveIds
+    .filter((passiveId) => !passiveId.startsWith("equipment-"))
+    .map(findAbilityRecord)
+    .filter((ability): ability is NonNullable<typeof ability> => ability !== undefined);
+  const proofEquipment = proofPassiveIds
+    .filter((passiveId) => passiveId.startsWith("equipment-"))
+    .map(equipmentForPassive)
+    .filter((equipment): equipment is NonNullable<typeof equipment> => equipment !== undefined);
   const proofDetails = [
     `Contador compartilhado da batalha: ${battle.proof} acúmulos.`,
-    "Fontes e efeitos que participam da Prova:",
-    ...(proofEquipment ? [`${proofEquipment.mundaneName}: ${proofEquipment.passiveOrActive}`] : []),
+    "Passivas em campo que utilizam a Prova:",
+    ...proofEquipment.map((equipment) =>
+      `${equipment.name} (${equipment.mundaneName}): ${equipment.passiveOrActive}`,
+    ),
     ...proofEffects.map((ability) => `${ability.name}: ${ability.description}`),
   ].join("\n\n");
   const eventLog = battle.events.flatMap((event, index) => {
@@ -1791,7 +1791,7 @@ function CombatScreen({
           ))}
         </div>
 
-        <div className="combat-side allies">
+        <div className={`combat-side allies${allies.length > 6 ? " very-crowded" : allies.length > 4 ? " crowded" : ""}`}>
           {allies.map((ally) => (
             <div
               className={`fighter-anchor${floatingNumbers.some((number) => number.targetId === ally.id) ? " has-floating-numbers" : ""}`}
