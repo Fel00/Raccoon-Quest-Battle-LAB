@@ -527,7 +527,7 @@ export const enemies: Enemy[] = [
     [ability("garra-eletrica", "Garra Elétrica", "1.5x imaginário; 20% atordoar."),
       ability("chuva-penas", "Chuva de Penas", "0.8x imaginário em área."),
       ability("refugio-altura", "Refúgio na Altura", "Escondido por 1 turno; cura 10%.")], 32, "area"),
-  enemy("castor-patriarca", "Castor Patriarca", "Castor", "Guerreiro", "Líder da madeireira.", 700, 30, 10, 35, 2, "Floresta",
+  enemy("castor-patriarca", "Castor Patriarca", "Castor", "Guerreiro", "Líder da madeireira.", 700, 60, 10, 35, 2, "Floresta",
     [ability("machado-gigante", "Machado Gigante", "1.5x físico e -10 Defesa própria."),
       ability("chamar-reforcos", "Chamar Reforços", "Invoca Castor Serrador ou Engenheiro."),
       ability("barricada-troncos", "Barricada de Troncos", "Invoca muralha com 400 HP e ameaça.")], 33, "chapter"),
