@@ -48,7 +48,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "O Rebanho do Profeta",
     difficulty: "Lendário",
     description: "Um culto inteiro sustenta seu profeta com cura, provações e pressão constante.",
-    opponentIds: ["falso-profeta", "devoto-cabra", "devoto-cabra", "fanatico-colheita", "acolita-leite"],
+    opponentIds: ["fanatico-colheita", "fanatico-colheita", "devoto-cabra", "devoto-cabra", "acolita-leite", "acolita-leite"],
   },
   {
     id: "sono-da-besta",
