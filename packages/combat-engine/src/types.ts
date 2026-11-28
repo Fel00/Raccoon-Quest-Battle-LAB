@@ -2,7 +2,7 @@
 export const ENGINE_VERSION = "0.2.0";
 
 /** Conjunto de decisões do registro usadas por este motor. */
-export const RULES_VERSION = "2026-11-26";
+export const RULES_VERSION = "2026-11-27";
 
 export type SideId = "a" | "b";
 
@@ -92,6 +92,7 @@ export interface AbilityDef {
   };
   nextAttackCritBonus?: number;
   prepareNextAttackMultiplier?: number;
+  prepareNextAttackArea?: boolean;
   stunnedTurnHealingFractions?: number[];
   canTargetHidden?: boolean;
   ignoreThreat?: boolean;
@@ -194,6 +195,7 @@ export interface CombatantState {
   abilities: AbilityDef[];
   passives: string[];
   usesProof: boolean;
+  proofDamageUnlocked: boolean;
   extraFlasks: number;
   items: ItemDef[];
   effects: ActiveEffect[];
@@ -203,9 +205,12 @@ export interface CombatantState {
   fallsAfterNextAction: boolean;
   surviveLethalOnce: boolean;
   surviveLethalUsed: boolean;
+  underworldReviveUsed: boolean;
+  deathExplosionUsed: boolean;
+  lastStunnedRound?: number;
   lastHiddenGainRound?: number;
   nextAttackCritBonus: number;
-  pendingAttack?: { abilityId: string; targetId: string; multiplier: number };
+  pendingAttack?: { abilityId: string; targetId?: string; multiplier: number; area?: boolean };
   stunnedTurnHealingFractions: number[];
   slowSteadyPassCount: number;
   neutralizeStatusModsAfterNextAction: boolean;

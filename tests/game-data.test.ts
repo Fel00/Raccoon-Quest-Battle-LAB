@@ -39,6 +39,7 @@ describe("game data catalog", () => {
       && encounter.opponentIds.every((id) => knownCombatantIds.has(id)),
     )).toBe(true);
     expect(battleEncounters.some((encounter) => encounter.opponentIds.length > 4)).toBe(true);
+    expect(battleEncounters.some((encounter) => encounter.difficulty === "Lendário")).toBe(true);
   });
 
   it("has no duplicate ids or missing equipment and Pip references", () => {
@@ -55,5 +56,19 @@ describe("game data catalog", () => {
     expect(pip?.abilities.find((item) => item.id === "explosao-instavel")?.description).toContain("Atordoado");
     expect(harold?.abilities.find((item) => item.id === "trovao")?.description).toContain("15 PA");
     expect(falseProphet?.abilities.find((item) => item.id === "profecia-inevitavel")?.description).toContain("13 acúmulos");
+  });
+
+  it("buffs basic enemies proportionally to their role", () => {
+    const squirrel = enemies.find((enemy) => enemy.id === "esquilo-coletor")!;
+    const owl = enemies.find((enemy) => enemy.id === "coruja-sabia")!;
+    const wolf = enemies.find((enemy) => enemy.id === "lobo-cinzento")!;
+    const bat = enemies.find((enemy) => enemy.id === "morcego-vampiro")!;
+    const pig = enemies.find((enemy) => enemy.id === "porco-obeso")!;
+
+    expect(squirrel.stats.hp).toBeGreaterThanOrEqual(400);
+    expect(owl.stats.hp).toBeGreaterThanOrEqual(600);
+    expect(wolf.stats.attack).toBeGreaterThanOrEqual(82);
+    expect(bat.stats.hp).toBeLessThan(wolf.stats.hp);
+    expect(pig.stats.hp).toBeGreaterThanOrEqual(700);
   });
 });

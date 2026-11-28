@@ -22,17 +22,27 @@ export function stat(combatant: CombatantState, name: StatName): number {
 
 /**
  * R-L20. Pontos já estão no número recebido.
- * `reduction` é a fração removida em seguida (0.15 remove 15%).
- * O teto de 90 só vale para defesa positiva. Defesa negativa usa 0,5% por ponto.
+ * Defesa positiva: 0 a 100 = 0,5% por ponto; 101 a 200 = 0,25% adicional;
+ * acima de 200 = 0,1% adicional, com redução máxima de 100%.
+ * Defesa negativa usa 0,5% de vulnerabilidade por ponto.
  * Crítico não chama esta função.
  */
 export function defenseMultiplier(defensePoints: number, reduction = 0): number {
   const reduced = defensePoints * (1 - reduction);
-  if (reduced >= 0) {
-    const capped = Math.min(reduced, 90);
-    return 1 - capped / 100;
+  if (reduced < 0) {
+    return 1 + Math.abs(reduced) * 0.005;
   }
-  return 1 + Math.abs(reduced) * 0.005;
+
+  let damageReduction = 0;
+  if (reduced <= 100) {
+    damageReduction = reduced * 0.005;
+  } else if (reduced <= 200) {
+    damageReduction = 0.50 + (reduced - 100) * 0.0025;
+  } else {
+    damageReduction = 0.75 + (reduced - 200) * 0.001;
+  }
+
+  return 1 - Math.min(1, damageReduction);
 }
 
 /** R-L22. Taxa crítica e velocidade entram em pontos. Teto 100%. */

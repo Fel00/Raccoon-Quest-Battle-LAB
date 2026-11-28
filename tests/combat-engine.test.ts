@@ -118,12 +118,17 @@ describe("combat engine core", () => {
   });
 
   it("rolls a critical per hit and ignores defense", () => {
-    expect(strikeDamage(100, 1, 90, false)).toBeCloseTo(10);
+    expect(strikeDamage(100, 1, 90, false)).toBeCloseTo(55);
     expect(strikeDamage(100, 1, 90, true)).toBe(100);
   });
 
-  it("caps positive defense at ninety percent", () => {
-    expect(defenseMultiplier(100)).toBeCloseTo(0.1);
+  it("applies the progressive defense tiers and caps at zero damage", () => {
+    expect(defenseMultiplier(100)).toBeCloseTo(0.5);
+    expect(defenseMultiplier(150)).toBeCloseTo(0.375); // 100*0.5 + 50*0.25 -> 62.5%
+    expect(defenseMultiplier(200)).toBeCloseTo(0.25);
+    expect(defenseMultiplier(201)).toBeCloseTo(0.249);
+    expect(defenseMultiplier(450)).toBeCloseTo(0);
+    expect(defenseMultiplier(500)).toBeCloseTo(0);
     expect(defenseMultiplier(-20)).toBeCloseTo(1.1);
   });
 
@@ -245,6 +250,71 @@ describe("combat engine core", () => {
     expect(state.combatants[1].hp).toBeLessThan(100);
     expect(hazard.hp).toBe(100);
     expect(hazard.pendingAttack).toBeUndefined();
+  });
+
+  it("charges Derrubar Árvore for a turn before hitting every opponent", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "engineer",
+          name: "Castor Engenheiro",
+          side: "b",
+          maxHp: 100,
+          attack: 20,
+          imagination: 10,
+          defense: 0,
+          speed: 4,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "derrubar-arvore",
+            name: "Derrubar Árvore",
+            target: "enemies",
+            prepareNextAttackMultiplier: 1.5,
+            prepareNextAttackArea: true,
+            passTurn: true,
+          }],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 0,
+          defense: 0,
+          speed: 2,
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 0,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const engineer = state.combatants[0];
+    engineer.pa = 10;
+    state.queue = ["engineer"];
+    state.activeId = "engineer";
+
+    applyAction(state, { combatantId: engineer.id, kind: "ability", abilityId: "derrubar-arvore" });
+    expect(engineer.pendingAttack).toMatchObject({ abilityId: "derrubar-arvore", multiplier: 1.5, area: true });
+
+    engineer.pa = 10;
+    state.activeId = engineer.id;
+    state.queue = [engineer.id];
+    state.queueIndex = 0;
+    applyAction(state, { combatantId: engineer.id, kind: "ability", abilityId: "derrubar-arvore" });
+
+    expect(state.events.filter((event) => event.type === "damage" && event.attackerId === engineer.id)).toHaveLength(2);
+    expect(state.combatants[1].hp).toBe(70);
+    expect(state.combatants[2].hp).toBe(70);
   });
 
   it("keeps Harold's Meditation bonus until the end of his next turn", () => {
@@ -592,9 +662,9 @@ describe("combat engine core", () => {
 
     applyAction(state, { combatantId: "harold", kind: "ability", abilityId: "hit", targetId: "enemy" });
 
-    expect(stat(state.combatants[1], "critRate")).toBe(22);
+    expect(stat(state.combatants[1], "critRate")).toBe(30);
     expect(state.combatants[1].effects.find((effect) => effect.stat === "critRate"))
-      .toMatchObject({ amount: 10, percentage: true, turnsLeft: 2 });
+      .toMatchObject({ amount: 10, turnsLeft: 2 });
   });
 
   it("lets Dazy use an item without ending her turn", () => {
@@ -703,7 +773,7 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "enemy", kind: "ability", abilityId: "hit", targetId: "sophie" });
 
     expect(state.events.find((event) => event.type === "damage" && event.abilityId === "sistema-defesa"))
-      .toMatchObject({ attackerId: "sophie", targetId: "enemy", amount: 18 });
+      .toMatchObject({ attackerId: "sophie", targetId: "enemy", amount: 19 });
   });
 
   it("seals an attacker's ability after Oswaldo is hit", () => {
@@ -808,7 +878,7 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "hit", targetId: "enemy" });
 
     expect(state.events.find((event) => event.type === "damage" && event.abilityId === "trabalho-sombras"))
-      .toMatchObject({ attackerId: "bass", targetId: "enemy", amount: 36 });
+      .toMatchObject({ attackerId: "bass", targetId: "enemy", amount: 38 });
   });
 
   it("turns Clare's critical-heal overflow into a round-long Attack bonus", () => {
@@ -1055,6 +1125,8 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "sophie", kind: "pass" });
     expect(sophie.hp).toBe(50);
     expect(sophie.effects.find((effect) => effect.kind === "stun")?.turnsLeft).toBe(1);
+    state.activeId = "sophie";
+    state.queueIndex = 0;
     applyAction(state, { combatantId: "sophie", kind: "pass" });
     expect(sophie.hp).toBe(75);
     expect(sophie.effects.some((effect) => effect.kind === "stun")).toBe(false);
@@ -1084,6 +1156,8 @@ describe("combat engine core", () => {
     expect(ratKing.hp).toBe(50);
     applyAction(state, { combatantId: "rei-rato", kind: "pass" });
     expect(ratKing.hp).toBe(50);
+    state.activeId = "rei-rato";
+    state.queueIndex = 0;
     applyAction(state, { combatantId: "rei-rato", kind: "pass" });
     expect(ratKing.hp).toBe(80);
     expect(ratKing.effects.some((effect) => effect.kind === "stun")).toBe(false);
@@ -1489,6 +1563,39 @@ describe("combat engine core", () => {
     expect(state.combatants[1].effects.some((effect) => effect.kind === "stun")).toBe(false);
   });
 
+  it("prevents a combatant stunned last round from being stunned again", () => {
+    const state = createBattle(setup({
+      abilities: [{
+        id: "stun",
+        name: "Stun",
+        target: "enemy",
+        effects: [{ kind: "stun", chance: 1, turns: 1 }],
+      }],
+    }));
+    const target = state.combatants[1];
+    const stunTarget = (round: number) => {
+      state.round = round;
+      state.combatants[0].pa = 10;
+      state.queue = ["pip"];
+      state.queueIndex = 0;
+      state.activeId = "pip";
+      applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "stun", targetId: "enemy" });
+    };
+
+    stunTarget(1);
+    expect(target.lastStunnedRound).toBe(1);
+    expect(target.effects.some((effect) => effect.kind === "stun")).toBe(true);
+
+    target.effects = target.effects.filter((effect) => effect.kind !== "stun");
+    stunTarget(2);
+    expect(target.effects.some((effect) => effect.kind === "stun")).toBe(false);
+    expect(target.lastStunnedRound).toBe(1);
+
+    stunTarget(3);
+    expect(target.effects.some((effect) => effect.kind === "stun")).toBe(true);
+    expect(target.lastStunnedRound).toBe(3);
+  });
+
   it("copies the last offensive ability at half its multiplier", () => {
     const state = createBattle(setup({
       critRate: 0,
@@ -1521,7 +1628,7 @@ describe("combat engine core", () => {
 
     expect(state.events.find((event) => event.type === "damage")).toMatchObject({
       abilityId: "imitar",
-      amount: 14,
+      amount: 17,
     });
   });
 
@@ -1549,7 +1656,7 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: enemy.id, kind: "ability", abilityId: "hit", targetId: "pip" });
 
     expect(state.events.find((event) => event.type === "damage" && event.attackerId === enemy.id))
-      .toMatchObject({ amount: 12 });
+      .toMatchObject({ amount: 16 });
   });
 
   it("applies Camuflar's accuracy penalty to attacks against its recipients", () => {
@@ -1625,7 +1732,7 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: enemy.id, kind: "ability", abilityId: "imaginary-hit", targetId: "pip" });
 
     const damage = state.events.find((event) => event.type === "damage" && event.attackerId === enemy.id);
-    expect(Number(damage?.amount)).toBeCloseTo(11.2);
+    expect(Number(damage?.amount)).toBeCloseTo(13.6);
   });
 
   it("supports abilities powered by Speed or by Attack plus Imagination", () => {
@@ -1649,7 +1756,7 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "combined-hit", targetId: "enemy" });
 
     expect(state.events.find((event) => event.type === "damage" && event.attackerId === "pip"))
-      .toMatchObject({ amount: 56 });
+      .toMatchObject({ amount: 63 });
     expect(stat(state.combatants[0], "attack")).toBe(20);
 
     const speedState = createBattle(setup({
@@ -1669,7 +1776,7 @@ describe("combat engine core", () => {
     speedState.activeId = "pip";
     applyAction(speedState, { combatantId: "pip", kind: "ability", abilityId: "speed-hit", targetId: "enemy" });
     expect(speedState.events.find((event) => event.type === "damage" && event.attackerId === "pip"))
-      .toMatchObject({ amount: 32 });
+      .toMatchObject({ amount: 36 });
   });
 
   it("copies an ally's passive list with Roubo de táticas", () => {
@@ -2014,6 +2121,16 @@ describe("combat engine core", () => {
           }],
         },
         {
+          id: "ally",
+          name: "Ally",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 2,
+        },
+        {
           id: "enemy",
           name: "Enemy",
           side: "b",
@@ -2026,7 +2143,8 @@ describe("combat engine core", () => {
       ],
     });
     const serpent = state.combatants[0];
-    const enemy = state.combatants[1];
+    const ally = state.combatants[1];
+    const enemy = state.combatants[2];
     serpent.pa = 10;
     state.queue = ["serpente"];
     state.queueIndex = 0;
@@ -2035,10 +2153,14 @@ describe("combat engine core", () => {
       { id: "buff", kind: "stat", stat: "attack", amount: 10 },
       { id: "bleed", kind: "bleed" },
     );
+    serpent.effects.push({ id: "self-buff", kind: "stat", stat: "attack", amount: 10 });
+    ally.effects.push({ id: "ally-buff", kind: "stat", stat: "defense", amount: 10 });
 
     applyAction(state, { combatantId: "serpente", kind: "ability", abilityId: "condenacao" });
 
     expect(enemy.effects).toHaveLength(0);
+    expect(serpent.effects).toHaveLength(1);
+    expect(ally.effects).toHaveLength(1);
     expect(serpent.hp).toBe(70);
     expect(state.events.filter((event) => event.type === "damage")).toHaveLength(2);
   });
@@ -2056,6 +2178,274 @@ describe("combat engine core", () => {
 
     expect(state.proof).toBe(1);
     expect(state.events.filter((event) => event.type === "proof-increased")).toHaveLength(1);
+  });
+
+  it("keeps shared Prova active when the prophet falls but other passive users remain", () => {
+    const state = startRound(createBattle({
+      seed: 8,
+      combatants: [
+        {
+          id: "prophet",
+          name: "Falso Profeta",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 5,
+          speed: 2,
+          usesProof: false,
+          passives: ["profecia-inevitavel"],
+        },
+        {
+          id: "devoto",
+          name: "Devoto Cabra",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 5,
+          speed: 2,
+          usesProof: false,
+          passives: ["provacao-menor"],
+        },
+        {
+          id: "fanatico",
+          name: "Fanático da Colheita",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 5,
+          speed: 2,
+          usesProof: false,
+          passives: ["provacao-media"],
+        },
+        {
+          id: "acolita",
+          name: "Acólita do Leite",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 5,
+          speed: 2,
+          usesProof: false,
+          passives: ["protecao-profeta"],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 5,
+          speed: 1,
+        },
+      ],
+    }));
+
+    expect(state.combatants.slice(0, 4).map((combatant) => combatant.usesProof))
+      .toEqual([true, true, true, true]);
+
+    state.combatants[0].alive = false;
+    state.combatants[0].hp = 0;
+    startRound(state);
+
+    expect(state.proof).toBe(1);
+    expect(state.events.filter((event) => event.type === "proof-increased")).toHaveLength(1);
+  });
+
+  it("applies the Provação passives to the shared counter at five stacks", () => {
+    const state = createBattle({
+      seed: 8,
+      combatants: [
+        {
+          id: "fanatico",
+          name: "Fanático da Colheita",
+          side: "b",
+          maxHp: 100,
+          hp: 10,
+          attack: 20,
+          imagination: 10,
+          defense: 5,
+          speed: 2,
+          passives: ["provacao-media", "protecao-profeta"],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 5,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    state.proof = 4;
+    state.round = 1;
+
+    startRound(state);
+
+    expect(state.proof).toBe(5);
+    expect(state.combatants[0].hp).toBe(100);
+    expect(stat(state.combatants[0], "attack")).toBe(25);
+    expect(stat(state.combatants[0], "defense")).toBe(10);
+    expect(stat(state.combatants[1], "attack")).toBe(-3);
+    expect(stat(state.combatants[1], "imagination")).toBe(-3);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "passive-triggered",
+      passiveId: "protecao-profeta",
+    }));
+  });
+
+  it("triples the Devoto's damage permanently once shared Prova reaches five", () => {
+    const state = createBattle({
+      seed: 8,
+      combatants: [
+        {
+          id: "devoto",
+          name: "Devoto Cabra",
+          side: "a",
+          maxHp: 100,
+          attack: 20,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+          precision: 100,
+          critRate: 0,
+          passives: ["provacao-menor"],
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "b",
+          maxHp: 100,
+          attack: 1,
+          imagination: 0,
+          defense: 0,
+          speed: 1,
+          precision: 100,
+          critRate: 0,
+        },
+      ],
+    });
+    startRound(state);
+    for (let round = 0; round < 5; round += 1) startRound(state);
+    expect(state.proof).toBe(5);
+    state.activeId = "devoto";
+    state.queue = ["devoto"];
+    state.queueIndex = 0;
+    state.combatants[0].pa = 10;
+
+    applyAction(state, { combatantId: "devoto", kind: "ability", abilityId: "hit", targetId: "hero" });
+
+    expect(state.events).toContainEqual(expect.objectContaining({ type: "damage", amount: 60 }));
+  });
+
+  it("applies the Rat King's revive and summons two bodyguards once", () => {
+    const state = createBattle({
+      seed: 8,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 20,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "rei-rato-chefe",
+          name: "O Rei Rato",
+          side: "b",
+          maxHp: 100,
+          hp: 10,
+          attack: 10,
+          imagination: 0,
+          defense: 0,
+          speed: 1,
+          passives: ["morte-submundo"],
+        },
+      ],
+    });
+    startRound(state);
+    state.activeId = "hero";
+    state.queue = ["hero"];
+    state.queueIndex = 0;
+    state.combatants[0].pa = 10;
+
+    applyAction(state, { combatantId: "hero", kind: "ability", abilityId: "hit", targetId: "rei-rato-chefe" });
+
+    expect(state.combatants[1]).toMatchObject({ alive: true, hp: 50, underworldReviveUsed: true });
+    expect(state.combatants.filter((combatant) => combatant.summonTemplateId === "rato-guarda-costas"))
+      .toHaveLength(2);
+  });
+
+  it("updates rat-group attack and leadership passives from living allies", () => {
+    const state = createBattle({
+      seed: 8,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 0,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "rei-rato-chefe",
+          name: "O Rei Rato",
+          spriteId: "rei-rato-chefe",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 0,
+          defense: 0,
+          speed: 2,
+          passives: ["lideranca-sombria"],
+        },
+        {
+          id: "rato-celeiro",
+          name: "Rato de Celeiro",
+          spriteId: "rato-celeiro",
+          side: "b",
+          maxHp: 100,
+          attack: 20,
+          imagination: 0,
+          defense: 0,
+          speed: 2,
+          passives: ["infestacao"],
+        },
+      ],
+    });
+
+    expect(stat(state.combatants[1], "speed")).toBe(4);
+    expect(stat(state.combatants[2], "attack")).toBe(24);
   });
 
   it("fulfills the False Prophet passive on its next turn at thirteen Prova", () => {
@@ -2081,7 +2471,44 @@ describe("combat engine core", () => {
           imagination: 10,
           defense: 0,
           speed: 20,
-          usesProof: true,
+          passives: ["profecia-inevitavel"],
+        },
+      ],
+    });
+    state.proof = 12;
+    state.round = 1;
+
+    startRound(state);
+
+    expect(state.proof).toBe(13);
+    expect(state.winner).toBe("b");
+    expect(state.phase).toBe("ended");
+  });
+
+  it("resolves the farm False Prophet's prophecy from the same shared counter", () => {
+    const state = createBattle({
+      seed: 8,
+      combatants: [
+        {
+          id: "pip",
+          name: "Pip",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "falso-profeta-fazenda",
+          name: "Falso Profeta",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 20,
+          passives: ["profecia-fazenda"],
         },
       ],
     });
@@ -2278,11 +2705,15 @@ describe("combat engine core", () => {
         ],
       }],
     }));
-    state.combatants[0].pa = 20;
+    state.combatants[0].pa = 10;
     state.queue = ["pip"];
     state.activeId = "pip";
 
     applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "motivation", targetId: "pip" });
+    state.combatants[0].pa = 10;
+    state.queue = ["pip"];
+    state.queueIndex = 0;
+    state.activeId = "pip";
     applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "motivation", targetId: "pip" });
 
     expect(state.combatants[0].effects.filter((effect) => effect.kind === "stat" && effect.stat === "speed"))
@@ -2369,7 +2800,6 @@ describe("combat engine core", () => {
     state.queueIndex = 0;
     state.activeId = "enemy";
     applyAction(state, { combatantId: "enemy", kind: "pass" });
-
     expect(state.events).toContainEqual(expect.objectContaining({
       type: "bleed-damage",
       combatantId: "enemy",
@@ -2504,7 +2934,7 @@ describe("combat engine core", () => {
     const state = createBattle(setup());
     const attacker = state.combatants[0];
     const beast = state.combatants[1];
-    beast.passives.push("sono-eterno");
+    beast.passives.push("sono-eterno-chefe");
     attacker.abilities = [{
       id: "stun",
       name: "Stun",

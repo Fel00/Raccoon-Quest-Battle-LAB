@@ -105,6 +105,14 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
       { kind: "stat", stat: "imagination", amount: 20 },
     ],
   },
+  "fruto-chefe": {
+    target: "any",
+    effects: [
+      { kind: "serpent-mark" },
+      { kind: "stat", stat: "attack", amount: 20 },
+      { kind: "stat", stat: "imagination", amount: 20 },
+    ],
+  },
   "beijo-judas": {
     target: "any",
     power: "imaginary",
@@ -124,7 +132,32 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
       actorGainPA: 10,
     },
   },
+  "beijo-chefe": {
+    target: "any",
+    power: "imaginary",
+    multiplier: 3.5,
+    critBonus: 90,
+    targetMustHaveEffect: "serpent-mark",
+    consumeTargetEffect: "serpent-mark",
+    allyTargetEffect: {
+      damageMultiplier: 0.5,
+      healActor: { stat: "imagination", multiplier: 0.1 },
+      targetEffects: [{ kind: "stat", stat: "defense", amount: -20 }],
+      actorEffects: [
+        { kind: "serpent-mark", turns: 4 },
+        { kind: "stat", stat: "attack", amount: 20, turns: 4 },
+        { kind: "stat", stat: "imagination", amount: 20, turns: 4 },
+      ],
+      actorGainPA: 10,
+    },
+  },
   condenacao: {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.5,
+    condemnation: true,
+  },
+  "condenacao-chefe": {
     target: "enemies",
     power: "imaginary",
     multiplier: 0.5,
@@ -253,7 +286,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   maldicao: {
     target: "enemy",
     effects: [
-      { kind: "malediction", amount: 10, rounds: 4 },
+      { kind: "malediction", amount: 40, rounds: 4 },
       { kind: "stat", stat: "attack", amount: -10, rounds: 4 },
       { kind: "stat", stat: "precision", amount: -20, percentage: true, rounds: 4 },
     ],
@@ -265,7 +298,11 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     removeTargetEffect: "hidden",
   },
   casca: { target: "enemy", power: "physical", multiplier: 0.8 },
-  "rapido-esquivo": { target: "self", effects: [{ kind: "stat", stat: "defense", amount: 20, turns: 1 }] },
+  "rapido-esquivo": {
+    target: "self",
+    passTurn: true,
+    selfEffects: [{ kind: "stat", stat: "defense", amount: 20 }],
+  },
   "fruta-curadora": { target: "self", heal: { flat: 30 }, useBelowHealthFraction: 0.5 },
   "chamar-reforcos": { target: "none" },
   "barricada-troncos": { target: "none" },
@@ -281,6 +318,313 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "morder-rato": { target: "enemy", power: "physical", multiplier: 1 },
   "bola-brilhante": { target: "enemy", power: "imaginary", multiplier: 1 },
   encolher: { target: "self", effects: [{ kind: "stat", stat: "defense", amount: 20, rounds: 2 }] },
+  "golpe-iluminado": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    selfEffects: [{ kind: "stat", stat: "imagination", amount: 10 }],
+  },
+  luzeterna: {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.5,
+    effects: [{ kind: "stat", stat: "precision", amount: -15, percentage: true, turns: 1 }],
+  },
+  "sopro-vazio": {
+    cost: 20,
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 0.5,
+    effects: [{ kind: "stun", turns: 1 }],
+  },
+  "sugador-sangue": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    effects: [{ kind: "bleed", chance: 1, turns: 2 }],
+  },
+  "mordida-rei-rato": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    canTargetHidden: true,
+  },
+  "mordida-rei-chefe": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    canTargetHidden: true,
+  },
+  "bote-sombras": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+    conditionalMultiplier: { actorEffect: "hidden", amount: 1 },
+  },
+  "mestre-ruas-chefe": { target: "none" },
+  "sombra-hazard-chefe": {
+    target: "enemy",
+    prepareNextAttackMultiplier: 2,
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+  },
+  pium: {
+    target: "enemies",
+    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, rounds: 2 }],
+  },
+  "canto-sapo": {
+    target: "ally",
+    heal: { stat: "imagination", multiplier: 1.5 },
+  },
+  "meditacao-sapo": {
+    target: "self",
+    selfEffects: [{ kind: "stat", stat: "imagination", amount: 30, turns: 1 }],
+  },
+  "meditacao-iniciado": {
+    target: "self",
+    selfEffects: [{ kind: "stat", stat: "imagination", amount: 30, turns: 1 }],
+  },
+  "serra-giratoria": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "stat", stat: "defense", amount: -10, turns: 2 }],
+  },
+  "construir-barricada": {
+    target: "ally",
+    effects: [{ kind: "stat", stat: "defense", amount: 15, turns: 2 }],
+  },
+  "armadilha-galho": {
+    target: "enemy",
+    prepareNextAttackMultiplier: 0.5,
+  },
+  "derrubar-arvore": {
+    target: "enemies",
+    prepareNextAttackMultiplier: 1.5,
+    prepareNextAttackArea: true,
+    passTurn: true,
+  },
+  "uivo-lobo": {
+    target: "self",
+    healFractionOfMaxHp: 0.1,
+  },
+  "postura-defesa": {
+    target: "self",
+    selfEffects: [
+      { kind: "threat", turns: 2 },
+      { kind: "stat", stat: "defense", amount: 20, turns: 2 },
+    ],
+  },
+  "carga-cervo": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 2,
+    selfEffects: [{ kind: "stun", turns: 1 }],
+  },
+  "noz-explosiva": {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.5,
+  },
+  "voo-rsante": {
+    target: "enemies",
+    power: "physical",
+    multiplier: 0.8,
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+  },
+  "postura-defensiva-gato": {
+    target: "self",
+    selfEffects: [
+      { kind: "stat", stat: "defense", amount: 15, turns: 2 },
+      { kind: "threat", turns: 2 },
+    ],
+  },
+  "esperar-sombra": {
+    target: "self",
+    passTurn: true,
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+  },
+  "mao-leve": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+  },
+  "finta": {
+    target: "self",
+    selfEffects: [{ kind: "guard", turns: 1 }],
+  },
+  "golpe-escudo": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+  },
+  "mordida-profunda-cao": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "bleed", chance: 0.5, turns: 2 }],
+  },
+  "mordida-profunda-marcado": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "bleed", chance: 0.5, turns: 2 }],
+  },
+  "chute-duplo": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.8,
+  },
+  "girassol-furia": {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.5,
+    precisionDelta: -10,
+  },
+  repeticao: { target: "enemy", copyLastAbility: true },
+  "grito-ensurdecedor": {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.3,
+    effects: [{ kind: "stat", stat: "speed", amount: -1, turns: 2 }],
+  },
+  "bicada-galinha": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.8,
+    effects: [{ kind: "bleed", chance: 0.2, turns: 2 }],
+  },
+  "mergulho-evasivo": {
+    target: "self",
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+    healFractionOfMaxHp: 0.1,
+  },
+  cabecada: {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.8,
+    effects: [{ kind: "stat", stat: "speed", amount: -1, turns: 2 }],
+  },
+  investida: {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1.5,
+  },
+  esmagar: {
+    target: "enemies",
+    power: "physical",
+    multiplier: 0.8,
+  },
+  "latido-intimidador": {
+    target: "enemy",
+    effects: [{ kind: "threat", turns: 2 }],
+  },
+  "mordida-defesa": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    conditionalMultiplier: { actorEffect: "threat", amount: 0.3 },
+  },
+  coice: {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "stun", chance: 0.2, turns: 1 }],
+  },
+  pisoteio: {
+    target: "enemies",
+    power: "physical",
+    multiplier: 0.7,
+    effects: [{ kind: "stun", chance: 0.15, turns: 1 }],
+  },
+  "aguardar-palha": {
+    target: "self",
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+    prepareNextAttackMultiplier: 2,
+  },
+  "roer-celeiro": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    effects: [{ kind: "bleed", chance: 0.2, turns: 2 }],
+  },
+  "frasco-gamba": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 0.5,
+    effects: [{ kind: "corrosion", turns: 3 }],
+  },
+  "neblina-toxica": {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.3,
+    conditionalMultiplier: { targetEffect: "corrosion", amount: 0.3 },
+  },
+  "catalisador-coelho": {
+    target: "enemy",
+    effects: [{ kind: "instability", turns: 3 }],
+  },
+  "reacao-coelho": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+    conditionalEffects: {
+      targetEffect: "instability",
+      effects: [
+        { kind: "stun", turns: 1 },
+        { kind: "stat", stat: "defense", amount: -20, turns: 1 },
+      ],
+    },
+  },
+  "sopro-destino": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 2,
+    effects: [{ kind: "stun", chance: 0.2, turns: 1 }],
+  },
+  "golpe-foice": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    conditionalMultiplier: { targetEffect: "stun", amount: 1 },
+  },
+  ceifar: {
+    target: "enemies",
+    power: "physical",
+    multiplier: 0.8,
+  },
+  "leite-sagrado": {
+    target: "ally",
+    heal: { stat: "imagination", multiplier: 2 },
+  },
+  "bencao-rebanho": {
+    target: "allies",
+    heal: { stat: "imagination", multiplier: 1 },
+  },
+  "investida-violenta": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 2,
+  },
+  chifrada: {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "stat", stat: "defense", amount: -10, turns: 2 }],
+  },
+  "barreira-destino-chefe": {
+    target: "self",
+    selfEffects: [{ kind: "stat", stat: "defense", amount: 20, turns: 2 }],
+  },
+  "sopro-vazio-chefe": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 0.5,
+    effects: [{ kind: "stun", turns: 1 }],
+  },
+  "oracao-sombria-chefe": {
+    target: "ally",
+    heal: { stat: "defense", multiplier: 1.5 },
+  },
 };
 
 const statNames: Array<[RegExp, EffectDef["stat"]]> = [
@@ -307,7 +651,8 @@ function descriptionEffects(description: string): EffectDef[] {
     const duration = description.match(/ameaça[^.]*?(\d+)\s+turnos?/i);
     effects.push({ kind: "threat", turns: duration ? Number(duration[1]) : undefined });
   }
-  if (/escondid[oa]/i.test(description)) {
+  const hiddenApplied = /(?:fica|torna-se|se torna|entra em|entra no|torna)[^.]*escondid[oa]|(?:aplica|ganha|recebe)[^.]*escondid[oa]/i.test(description);
+  if (hiddenApplied) {
     const duration = description.match(/escondid[oa][^.]*?(\d+)\s+turnos?/i);
     effects.push({ kind: "hidden", turns: duration ? Number(duration[1]) : undefined });
   }

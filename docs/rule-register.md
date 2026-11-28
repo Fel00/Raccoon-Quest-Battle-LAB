@@ -13,9 +13,9 @@ Cada entrada tem um identificador estável (`R-###`) para o motor citar a origem
 
 ## Estado da implementação
 
-O motor já implementa regras fundamentais de turno, dano, sangramento, atordoamento, ameaça, Escondido, Corrosão, Instabilidade e Prova. A equipe padrão e os quatro oponentes de teste têm habilidades ativas conectadas. As três habilidades ativas base da Serpente também estão conectadas, incluindo Marca, Beijo de Judas em aliado ou inimigo e Condenação.
+O motor implementa regras fundamentais de turno, dano, sangramento, atordoamento, ameaça, Escondido, Corrosão, Instabilidade e Prova compartilhada. Todas as habilidades ativas dos NPCs presentes nos encontros disponíveis têm mapeamento de combate. Os encontros também executam as passivas de Prova, do Rei Rato, da Besta e dos demais mobs incluídos; o contador do campo lista as passivas que o utilizam ao passar o mouse. Foram adicionados encontros Lendários para a seita e o Submundo.
 
-Isso ainda não cobre todo o catálogo de personagens, passivas, armas ou chefes. Habilidades sem regra executável continuam listadas como pendentes na interface; não são tratadas como habilidades funcionais. Regras pendentes neste registro, incluindo P-12, P-15, P-21 e P-25, não devem ser completadas por suposição.
+Isso ainda não cobre todo o catálogo de personagens, passivas, armas ou chefes fora dos encontros atuais. Habilidades sem regra executável continuam listadas como pendentes na interface; não são tratadas como habilidades funcionais. Regras pendentes neste registro, incluindo P-12, P-15, P-21 e P-25, não devem ser completadas por suposição.
 
 ---
 
@@ -44,10 +44,13 @@ Regras do laboratório que não estão no GDD, ou que a especificação do proje
 | R-L17 | O PA usa a Velocidade final, sem teto 5 e sem piso 1. Modificador, chapéu e ficha de inimigo entram direto na conta Velocidade + 4. | Usuário, 26/11/2026 (P-06). |
 | R-L18 | A precisão que falta para 100% é a chance de errar. No erro o dano é 0 e não se aplica efeito que o GDD manda aplicar depois do dano. Penalidades de precisão somam. O valor usado fica entre 0% e 100%, salvo habilidade que não pode errar ou cuja precisão não pode ser reduzida (R-L21). | Usuário, 26/11/2026 (P-07 e P-07a). |
 | R-L19 | Bônus de taxa crítica soma na taxa do personagem. Bola de fogo, com 10% de base e bônus de 15%, tem 25% naquela habilidade. O mesmo vale para os outros bônus escritos dessa forma. | Usuário, 26/11/2026 (P-09). |
-| R-L20 | Defesa usada no dano: somam-se os pontos, aplicam-se as reduções percentuais, e o resultado positivo fica limitado a 90%. Defesa negativa continua aumentando o dano em 0,5% por ponto. Crítico ignora esse resultado por completo. | Usuário, 26/11/2026 (P-26), junto com R-010, R-011 e R-015. |
+| R-L20 | Defesa usada no dano: somam-se os pontos, aplicam-se as reduções percentuais e o resultado positivo usa faixas progressivas: até 100 pontos, 0,5% por ponto; de 101 a 200, 0,25% por ponto adicional; acima de 200, 0,1% por ponto adicional até o cap de 100%. Defesa negativa continua aumentando o dano em 0,5% por ponto. Crítico ignora esse resultado por completo. | Usuário, 27/11/2026 (P-27), atualização da fórmula progressiva. |
 | R-L21 | Penalidades de precisão no mesmo personagem somam. O resultado usado na rolagem de erro fica entre 0% e 100%. Habilidade que “não pode errar” ou cuja precisão “não pode ser reduzida” segue o texto dela, não este limite. | Usuário, 26/11/2026 (P-07a). |
 | R-L22 | Cura remove sangramento com 30% + 1 ponto percentual por ponto de taxa crítica + 1 ponto percentual por ponto de velocidade do curador. Taxa 10% conta como 10. Velocidade 4 conta como 4. O exemplo dá 44%. A chance não passa de 100%. | Usuário, 26/11/2026 (P-08), junto com R-027. |
 | R-L23 | Vida 0 tira a pessoa na hora: sai da fila e deixa de ganhar PA, sangramento e atordoamento. Louise com Rígido e o portador da Coroa de Fast-Food seguem as exceções escritas. Invocação conta para a derrota do lado dela. Sinergia de classe só conta quem está em pé. O lado sem ninguém em pé perde. A Prova do Falso Profeta continua como vitória especial. | Usuário, 26/11/2026 (P-23). |
+| R-L24 | Um personagem atordoado em uma rodada não pode ser atordoado novamente na rodada seguinte; pode voltar a receber Atordoamento após essa rodada de intervalo. | Usuário, 28/11/2026. |
+| R-L25 | Prova é um contador compartilhado pela batalha: após a primeira rodada, aumenta uma vez por rodada enquanto houver ao menos um combatente vivo com uma passiva que usa Prova. Múltiplos usuários não aceleram a contagem. | Usuário, 28/11/2026. |
+| R-L26 | Provação Menor triplica permanentemente o dano ao chegar a 5; Provação Média concede +5 Ataque e Defesa por acúmulo até 5 e cura totalmente nesse limite; Proteção do Profeta reduz Ataque e Imaginação dos oponentes em 13 ao chegar a 5; Profecia Inevitável derrota os oponentes no próximo turno do profeta após chegar a 13. | Descrições das passivas NPC e jogável no catálogo. |
 
 ---
 

@@ -13,7 +13,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "Sombras no Dossel",
     difficulty: "Moderado",
     description: "Escondido, sangramento e magia se combinam entre os habitantes da copa.",
-    opponentIds: ["coruja-sabia", "morcego-vampiro", "morcego-vampiro", "sapo-peculiar"],
+    opponentIds: ["coruja-sabia", "morcego-vampiro", "morcego-vampiro", "sapo-peculiar", "iniciado-arcana"],
   },
   {
     id: "matilha-sanguinaria",
@@ -46,7 +46,7 @@ export const battleEncounters: BattleEncounter[] = [
   {
     id: "rebanho-do-profeta",
     title: "O Rebanho do Profeta",
-    difficulty: "Extremo",
+    difficulty: "Lendário",
     description: "Um culto inteiro sustenta seu profeta com cura, provações e pressão constante.",
     opponentIds: ["falso-profeta", "devoto-cabra", "devoto-cabra", "fanatico-colheita", "acolita-leite"],
   },
@@ -56,5 +56,33 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Extremo",
     description: "A Besta persegue alvos sangrando enquanto morcegos tentam abri-los.",
     opponentIds: ["besta-chefe", "morcego-vampiro", "morcego-vampiro"],
+  },
+  {
+    id: "julgamento-do-profeta",
+    title: "O Julgamento do Profeta",
+    difficulty: "Lendário",
+    description: "Uma luta longa contra a seita: cada rodada alimenta a Prova compartilhada e fortalece seus devotos.",
+    opponentIds: ["falso-profeta", "devoto-cabra", "fanatico-colheita", "acolita-leite", "touro-furioso"],
+  },
+  {
+    id: "revolta-no-submundo",
+    title: "Revolta no Submundo",
+    difficulty: "Lendário",
+    description: "O Rei Rato e Hazard coordenam uma emboscada com guardas, batedores e cães raivosos.",
+    opponentIds: ["rei-rato", "hazard", "rato-guarda-costas", "rato-batedor", "rato-capanga", "cao-raivoso"],
+  },
+    {
+    id: "defesa-do-petshop",
+    title: "Defesa do PetShop",
+    difficulty: "Lendário",
+    description: "Os servos da Serpente se reúnem para proteger seu mestre.",
+    opponentIds: ["serpente", "cao-raivoso", "cao-raivoso", "oliver"],
+  },
+   {
+    id: "fim-do-mundo",
+    title: "Fim do Mundo",
+    difficulty: "Lendário",
+    description: "Os três arautos da escuridão se unem",
+    opponentIds: ["serpente", "besta", "falso-profeta"],
   },
 ];

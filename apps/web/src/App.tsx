@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   applyAction,
   createBattle,
+  paGain,
   previewNextTurns,
   stat,
   startRound,
@@ -33,13 +34,15 @@ import {
 import { toCombatAbility } from "./combatAbilities.js";
 import { chooseEnemyAction } from "./combatAI.js";
 
-type Screen = "menu" | "team" | "encounters" | "combat";
+type Screen = "menu" | "team" | "encounters" | "guide" | "combat";
+type GuideSection = "fundamentos" | "efeitos" | "personagens" | "equipamentos";
+
 type SpriteFolder = "characters" | "enemies" | "hats" | "items" | "weapons";
 
 type FloatingNumber = {
   id: string;
   text: string;
-  kind: "physical" | "imaginary" | "heal";
+  kind: "physical" | "imaginary" | "heal" | "miss" | "pass";
   critical: boolean;
   targetId: string;
 };
@@ -74,9 +77,11 @@ function findAbilityRecord(abilityId: string) {
     .find((ability) => ability.id === abilityId);
 }
 
-function describeBattleEvent(event: BattleState["events"][number], battle: BattleState): string {
-  const combatantName = (id: unknown) =>
-    battle.combatants.find((combatant) => combatant.id === String(id))?.name ?? String(id ?? "Alvo");
+function describeBattleEvent(event: BattleState["events"][number]): { description: string; combatantIds: string[] } | null {
+  const entry = (description: string, ...combatantIds: unknown[]) => ({
+    description,
+    combatantIds: combatantIds.filter((id): id is string => typeof id === "string" && id.length > 0),
+  });
   const effectName: Record<string, string> = {
     bleed: "Sangramento",
     stun: "Atordoamento",
@@ -101,35 +106,35 @@ function describeBattleEvent(event: BattleState["events"][number], battle: Battl
 
   switch (event.type) {
     case "ability-used":
-      return `${combatantName(event.combatantId)} usou ${abilityName(event.abilityId)}.`;
+      return entry(`usou ${abilityName(event.abilityId)}.`, event.combatantId);
     case "damage":
-      return `${combatantName(event.attackerId)} causou ${Math.round(Number(event.amount ?? 0))} de dano em ${combatantName(event.targetId)}${event.critical ? " (crítico)" : ""}.`;
+      return entry(`causou ${Math.round(Number(event.amount ?? 0))} de dano no alvo${event.critical ? " (crítico)" : ""}.`, event.attackerId, event.targetId);
     case "healed":
-      return `${combatantName(event.healerId)} curou ${combatantName(event.targetId)} em ${Math.round(Number(event.amount ?? 0))} PV${event.critical ? " (crítico)" : ""}.`;
+      return entry(`curou o alvo em ${Math.round(Number(event.amount ?? 0))} PV${event.critical ? " (crítico)" : ""}.`, event.healerId, event.targetId);
     case "bleed-damage":
-      return `${combatantName(event.combatantId)} sofreu ${Math.round(Number(event.amount ?? 0))} de dano por Sangramento.`;
+      return entry(`sofreu ${Math.round(Number(event.amount ?? 0))} de dano por Sangramento.`, event.combatantId);
     case "effect-applied":
-      return `${combatantName(event.targetId)} recebeu ${effectName[String(event.effect)] ?? String(event.effect)}.`;
+      return entry(`recebeu ${effectName[String(event.effect)] ?? String(event.effect)}.`, event.targetId);
     case "effect-ended":
-      return `${effectName[String(event.effect)] ?? String(event.effect)} terminou em ${combatantName(event.combatantId)}.`;
+      return entry(`${effectName[String(event.effect)] ?? String(event.effect)} terminou.`, event.combatantId);
     case "field-effect-applied":
-      return `Efeito de campo ativado: ${effectName[String(event.effect)] ?? String(event.effect)}.`;
+      return entry(`Efeito de campo ativado: ${effectName[String(event.effect)] ?? String(event.effect)}.`);
     case "field-effect-ended":
-      return `Efeito de campo encerrado: ${effectName[String(event.effect)] ?? String(event.effect)} (${String(event.reason)}).`;
+      return entry(`Efeito de campo encerrado: ${effectName[String(event.effect)] ?? String(event.effect)} (${String(event.reason)}).`);
     case "passive-triggered":
-      return `Passiva ${abilityName(event.passiveId)} ativada por ${combatantName(event.combatantId)}.`;
+      return entry(`ativou a passiva ${abilityName(event.passiveId)}.`, event.combatantId);
     case "proof-increased":
-      return `Prova aumentou para ${String(event.amount)}.`;
+      return entry(`Prova aumentou para ${String(event.amount)}.`);
     case "attack-missed":
-      return `${combatantName(event.attackerId)} errou ${abilityName(event.abilityId)} contra ${combatantName(event.targetId)}.`;
+      return entry(`errou ${abilityName(event.abilityId)} contra o alvo.`, event.attackerId, event.targetId);
     case "turn-passed":
-      return `${combatantName(event.combatantId)} passou o turno.`;
+      return entry("passou o turno.", event.combatantId);
     case "turn-stunned":
-      return `${combatantName(event.combatantId)} perdeu o turno por Atordoamento.`;
+      return entry("perdeu o turno por Atordoamento.", event.combatantId);
     case "combatant-summoned":
-      return `${combatantName(event.combatantId)} invocou ${String(event.name ?? "um aliado")}.`;
+      return entry(`invocou ${String(event.name ?? "um aliado")}.`, event.combatantId);
     default:
-      return "";
+      return null;
   }
 }
 
@@ -173,6 +178,23 @@ function Sprite({
           return { key: sourceKey, index: Math.min(currentIndex + 1, sources.length - 1) };
         })}
       />
+    </div>
+  );
+}
+
+function MusicVolumeControl({ volume, onChange, compact = false }: { volume: number; onChange: (volume: number) => void; compact?: boolean }) {
+  return (
+    <div className={`music-volume${compact ? " compact" : ""}`}>
+      <button type="button" className="music-volume-icon" aria-label="Ajustar volume da música">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 9v6h4l5 4V5L7 9H3Z" />
+          <path d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12" />
+        </svg>
+      </button>
+      <div className="music-volume-popover">
+        <label htmlFor="music-volume">Volume</label>
+        <input id="music-volume" aria-label="Volume da música" type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => onChange(Number(event.target.value))} />
+      </div>
     </div>
   );
 }
@@ -312,12 +334,14 @@ function encounterOpponents(encounter: BattleEncounter): CharacterRecord[] {
   });
 }
 
-function buildEncounterCombatants(encounter: BattleEncounter): CombatantSetup[] {
+function buildEncounterCombatants(encounter: BattleEncounter, alliedCharacterIds: Set<string>): CombatantSetup[] {
   const occurrences = new Map<string, number>();
   return encounterOpponents(encounter).map((character) => {
     const occurrence = (occurrences.get(character.id) ?? 0) + 1;
     occurrences.set(character.id, occurrence);
-    const instanceId = occurrence === 1 ? character.id : `${character.id}-${occurrence}`;
+    const instanceId = alliedCharacterIds.has(character.id)
+      ? (occurrence === 1 ? `${character.id}-enemy` : `${character.id}-enemy-${occurrence}`)
+      : (occurrence === 1 ? character.id : `${character.id}-${occurrence}`);
     return buildCombatantSetup(character, "b", instanceId);
   });
 }
@@ -581,6 +605,8 @@ function App() {
     index: number;
     kind: "character" | "weapon" | "hat";
   } | null>(null);
+  const [guideSection, setGuideSection] = useState<GuideSection>("fundamentos");
+  const [ambientMusic, setAmbientMusic] = useState<HTMLAudioElement | null>(null);
 
   const issues = useMemo(() => validateTeam({ ...team, mode }), [team, mode]);
   const resolved = useMemo(() => resolveTeam({ ...team, mode }), [team, mode]);
@@ -601,7 +627,7 @@ function App() {
       seed: 26062026,
       combatants: [
         ...resolved.members.map((member) => buildPlayerCombatant(member)),
-        ...buildEncounterCombatants(encounter),
+        ...buildEncounterCombatants(encounter, new Set(resolved.members.map((member) => member.characterId))),
       ],
     };
 
@@ -711,6 +737,29 @@ function App() {
     }
 
     const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
+    const stunned = active?.effects.some((effect) => effect.kind === "stun") === true;
+    if (stunned || active?.pendingAttack) {
+      const timer = window.setTimeout(() => {
+        setBattle((current) => {
+          if (!current || current !== battle || current.activeId !== active?.id || current.phase === "ended") return current;
+          const nextBattle = structuredClone(current);
+          if (stunned) {
+            applyAction(nextBattle, { combatantId: active!.id, kind: "pass" });
+          } else if (active?.pendingAttack) {
+            applyAction(nextBattle, {
+              combatantId: active.id,
+              kind: "ability",
+              abilityId: active.pendingAttack.abilityId,
+              targetId: active.pendingAttack.targetId,
+            });
+          }
+          if (!nextBattle.activeId && nextBattle.phase !== "ended") startRound(nextBattle);
+          return nextBattle;
+        });
+      }, 350);
+      return () => window.clearTimeout(timer);
+    }
+
     const aiControlled = active?.side === "b"
       || active?.passives.includes("sono-eterno")
       || active?.passives.includes("sono-eterno-chefe");
@@ -733,6 +782,173 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [battle]);
 
+  useEffect(() => {
+    if (screen === "combat") {
+      if (ambientMusic) {
+        ambientMusic.pause();
+        ambientMusic.currentTime = 0;
+      }
+      return;
+    }
+
+    if (ambientMusic) {
+      ambientMusic.volume = musicVolume;
+      if (ambientMusic.paused) void ambientMusic.play().catch(() => undefined);
+      return;
+    }
+
+    const base = import.meta.env.BASE_URL;
+    const audio = new Audio(`${base}music/Raccoon%20Quest%20(Forest).mp3`);
+    audio.loop = true;
+    audio.volume = musicVolume;
+    void audio.play().catch(() => undefined);
+    setAmbientMusic(audio);
+
+    return () => {
+      audio.pause();
+      audio.currentTime = 0;
+    };
+  }, [screen, battle, battleMusic, musicVolume]);
+
+  function LegacyGuidePage({ active, onChange }: { active: GuideSection; onChange: (section: GuideSection) => void }) {
+    const effectDescriptions: Array<{ name: string; description: string }> = [
+      { name: "Sangramento", description: "Após a ação do portador, causa dano contínuo proporcional à Vida máxima, reduzido pela Defesa." },
+      { name: "Atordoamento", description: "O personagem perde o turno automaticamente. A passagem ainda ativa passivas e efeitos ligados a passar." },
+      { name: "Escondido", description: "Impede mira direta na maioria dos ataques e termina ao usar uma habilidade; certas habilidades podem ignorar ou remover o efeito." },
+      { name: "Ameaça", description: "Obriga ataques diretos a mirar o personagem ameaçador, exceto habilidades que ignoram Ameaça." },
+      { name: "Proteção", description: "Reduz dano ou concede barreiras conforme a habilidade que criou o efeito." },
+      { name: "Corrosão", description: "Reduz progressivamente a Defesa do alvo a cada turno afetado." },
+      { name: "Instabilidade", description: "Marca o alvo para reação; certas habilidades gastam ou detonam essa condição." },
+      { name: "Camuflagem", description: "Reduz a Precisão dos ataques feitos contra o destinatário por uma porcentagem definida." },
+      { name: "Barreira Imaginária", description: "Reduz o dano recebido de ataques imaginários." },
+      { name: "Maldição", description: "Marca o alvo e aumenta o dano de Sangramento recebido por acúmulo." },
+      { name: "Marca da Serpente", description: "Concede Ataque e Imaginação adicionais; cura remove a marca." },
+      { name: "Imunidade a Atordoamento", description: "Impede que o personagem receba atordoamento enquanto o efeito estiver ativo." },
+    ];
+
+    const sections: Array<{ id: GuideSection; label: string }> = [
+      { id: "fundamentos", label: "Fundamentos" },
+      { id: "efeitos", label: "Efeitos" },
+      { id: "personagens", label: "Personagens" },
+      { id: "equipamentos", label: "Equipamentos" },
+    ];
+
+    return (
+      <div className="guide-layout">
+        <nav className="guide-nav" aria-label="Seções do Guia">
+          {sections.map((section) => (
+            <button type="button" key={section.id} className={active === section.id ? "active" : ""} onClick={() => onChange(section.id)}>
+              {section.label}
+            </button>
+          ))}
+        </nav>
+
+        <article className="guide-content">
+          {active === "fundamentos" && (
+            <div className="guide-fundamentos">
+              <section>
+                <p className="eyebrow">Como jogar</p>
+                <h2>Montagem e turno</h2>
+                <div className="guide-steps">
+                  <div><strong>1 · Monte</strong><p>Escolha Pip, três companheiros e equipamentos compatíveis.</p></div>
+                  <div><strong>2 · Aja</strong><p>Personagens entram na fila com 10 PA ou mais. Habilidades podem exigir alvos específicos.</p></div>
+                  <div><strong>3 · Passe</strong><p>Passar ativa passivas ligadas à passagem e avança automaticamente personagens atordoados.</p></div>
+                </div>
+              </section>
+
+              <section>
+                <p className="eyebrow">Regras</p>
+                <h2>Regras principais</h2>
+                <div className="guide-rule-grid">
+                  <div><strong>Fila e PA</strong><p>No inicio de cada rodada, os personagens ganham 4 + sua Velocidade em PA. Caso possua ao menos 10, o personagem pode agir nessa rodada.</p></div>
+                  <div><strong>Alvos</strong><p>Personagens derrotados não podem receber ações. Ameaça força ataques diretos ao personagem ameaçador.</p></div>
+                  <div><strong>Taxa Critica</strong><p>Determina a chance de ignorar a defesa oponente</p></div>
+                  <div><strong>Precisão</strong><p>Deternmina a chance de acertar um alvo.</p></div>
+                </div>
+              </section>
+
+              <section>
+                <p className="eyebrow">Fórmulas</p>
+                <h2>Dano e Defesa</h2>
+                <div className="guide-rule-grid formulas">
+                  <div><strong>Dano físico</strong><p>Ataque × multiplicador da habilidade × multiplicador da Defesa do alvo.</p></div>
+                  <div><strong>Dano imaginário</strong><p>Imaginação × multiplicador da habilidade × multiplicador da Defesa ou Imaginação usada pela defesa ativa.</p></div>
+                  <div><strong>Defesa 0–100</strong><p>0,5% de redução por ponto.</p></div>
+                  <div><strong>Defesa 101–200</strong><p>50% na faixa inicial + 0,25% por ponto adicional.</p></div>
+                  <div><strong>Defesa acima de 200</strong><p>75% na faixa inicial + 0,1% por ponto adicional até o cap de 100%.</p></div>
+                  <div><strong>Defesa negativa</strong><p>Adiciona 0,5% de dano recebido por ponto negativo.</p></div>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {active === "efeitos" && (
+            <>
+              <p className="eyebrow">Status e durações</p>
+              <h2>Efeitos de combate</h2>
+              <div className="effect-guide-grid">
+                {effectDescriptions.map((effect) => (
+                  <section key={effect.name}><strong>{effect.name}</strong><p>{effect.description}</p></section>
+                ))}
+              </div>
+            </>
+          )}
+
+          {active === "personagens" && (
+            <>
+              <p className="eyebrow">Catálogo completo</p>
+              <h2>Personagens jogáveis</h2>
+              <div className="guide-character-grid">
+                {[...pipVariations, ...companions].map((character) => (
+                  <section className="guide-character-card" key={character.id}>
+                    <header>
+                      <Sprite id={character.id} name={character.name} />
+                      <div><strong>{character.name}</strong><span>{character.race} · {character.class}</span></div>
+                    </header>
+                    <div className="guide-character-stats">
+                      <span>Vida <b>{character.stats.hp}</b></span>
+                      <span>Ataque <b>{character.stats.attack}</b></span>
+                      <span>Imaginação <b>{character.stats.imagination}</b></span>
+                      <span>Defesa <b>{character.stats.defense}</b></span>
+                    </div>
+                    <div className="guide-ability-list">
+                      {character.abilities.map((ability) => (
+                        <article key={ability.id} className={ability.kind}>
+                          <strong>{ability.name}</strong>
+                          {ability.kind === "passive" ? <small>Passiva</small> : ability.paCost ? <small>{ability.paCost} PA</small> : null}
+                          <p>{ability.description}</p>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            </>
+          )}
+
+          {active === "equipamentos" && (
+            <>
+              <p className="eyebrow">Armas e chapéus</p>
+              <h2>Equipamentos</h2>
+              <div className="guide-equipment-grid">
+                {[...weapons, ...hats].map((equipment) => (
+                  <section className="guide-equipment-card" key={equipment.id}>
+                    <Sprite id={equipment.id} name={equipment.name} folder={equipment.kind === "weapon" ? "weapons" : "hats"} />
+                    <div>
+                      <strong>{equipment.name}</strong>
+                      <span>{equipment.kind === "weapon" ? "Arma" : "Chapéu"} · Tier {equipment.tier}</span>
+                      <p>{equipment.passiveOrActive}</p>
+                    </div>
+                  </section>
+                ))}
+              </div>
+            </>
+          )}
+        </article>
+      </div>
+    );
+  }
+
   return (
     <main className="app-shell">
       {screen === "menu" && (
@@ -748,30 +964,25 @@ function App() {
           <div className="mode-grid">
             <ModeCard
               title="PvE Solo"
-              description="Lute contra um grupo de teste local usando o motor determinístico."
+              description="Monte uma equipe e lute contra encontros locais com o motor determinístico."
               enabled
               selected={mode === "pve"}
               onClick={() => updateMode("pve")}
             />
             <ModeCard
-              title="PvP"
-              description="Duelos online com servidor autoritativo."
-              enabled={false}
-              selected={mode === "pvp"}
-              onClick={() => updateMode("pvp")}
-            />
-            <ModeCard
-              title="Cerco"
-              description="Desafio contra chefes e ascensões."
-              enabled={false}
-              selected={mode === "siege"}
-              onClick={() => updateMode("siege")}
+              title="Guia do jogo"
+              description="Regras, fórmulas, efeitos, personagens, equipamentos e funcionamento do combate."
+              enabled
+              selected={false}
+              onClick={() => setScreen("guide")}
             />
           </div>
-
-          <button className="primary" type="button" onClick={() => setScreen("team")}>
-            Montar equipe
-          </button>
+          <div className="menu-actions">
+            <button className="primary" type="button" onClick={() => setScreen("team")}>
+              Montar equipe
+            </button>
+            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
+          </div>
         </section>
       )}
 
@@ -783,6 +994,7 @@ function App() {
               <p className="eyebrow">{mode === "pve" ? "PvE Solo" : mode.toUpperCase()}</p>
               <h1>Montagem da equipe</h1>
             </div>
+            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
 
           <div className="team-layout">
@@ -843,9 +1055,9 @@ function App() {
             </div>
 
             <aside className="validation-panel">
-              <h2>Validação</h2>
+
               {issues.length === 0 ? (
-                <p className="ok">Equipe válida</p>
+                <p className="ok"></p>
               ) : (
                 <ul>
                   {issues.map((issue) => (
@@ -871,11 +1083,16 @@ function App() {
                       {(() => {
                         const source = [...pipVariations, ...companions].find((item) => item.id === member.characterId);
                         return source ? (
-                          <div className="ability-preview">
+                          <div className="ability-preview compact-preview">
                             {source.abilities.map((ability) => (
-                              <span key={ability.id} className={ability.kind}>
+                              <span
+                                key={ability.id}
+                                className={ability.kind}
+                                title={ability.description}
+                                aria-label={`${ability.name}: ${ability.description}`}
+                                tabIndex={0}
+                              >
                                 <b>{ability.name}</b>{ability.kind === "passive" ? " · Passiva" : ability.paCost ? ` · ${ability.paCost} PA` : ""}
-                                <small>{ability.description}</small>
                               </span>
                             ))}
                           </div>
@@ -920,6 +1137,7 @@ function App() {
               <p className="eyebrow">PvE · cenários</p>
               <h1>Escolha um encontro</h1>
             </div>
+            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
           <div className="encounter-grid">
             {battleEncounters.map((encounter) => {
@@ -976,6 +1194,20 @@ function App() {
           setMusicVolume={setMusicVolume}
         />
       )}
+
+      {screen === "guide" && (
+        <section className="guide-screen">
+          <header className="topbar">
+            <button className="back" type="button" onClick={() => setScreen("menu")}>← Voltar</button>
+            <div>
+              <p className="eyebrow">Documentação</p>
+              <h1>Guia de Raccoon Quest</h1>
+            </div>
+            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
+          </header>
+          <LegacyGuidePage active={guideSection} onChange={setGuideSection} />
+        </section>
+      )}
     </main>
   );
 }
@@ -996,11 +1228,17 @@ function CombatScreen({
   setMusicVolume: (volume: number) => void;
 }) {
   const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
+  const battleHistoryRef = useRef<HTMLOListElement | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const enemiesInBattle = battle.combatants.filter((combatant) => combatant.side === "b");
   const allies = battle.combatants.filter((combatant) => combatant.side === "a");
   const [pendingTargetAbilityId, setPendingTargetAbilityId] = useState<string | null>(null);
   const pendingTargetAbility = active?.abilities.find((ability) => ability.id === pendingTargetAbilityId);
   const pendingAttack = active?.pendingAttack;
+  useEffect(() => {
+    setPendingTargetAbilityId(null);
+  }, [battle.activeId, battle.phase]);
+
   const pendingTargets = pendingTargetAbility && active
     ? battle.combatants.filter((combatant) => {
       if (!combatant.alive || combatant.hp <= 0) return false;
@@ -1021,7 +1259,22 @@ function CombatScreen({
       .filter((combatant) => !pendingTargetAbility.targetMustHaveEffect
         || combatant.effects.some((effect) => effect.kind === pendingTargetAbility.targetMustHaveEffect))
     : [];
-  const turnForecast = previewNextTurns(battle, 7);
+  function selectTarget(target: CombatantState) {
+    if (!pendingTargetAbility || !pendingTargets.some((candidate) => candidate.id === target.id)) return;
+    applyAction(pendingTargetAbility.id, target.id);
+    setPendingTargetAbilityId(null);
+  }
+
+  const previewedTurns = previewNextTurns(battle, 7);
+  const futureTurns = active
+    && previewedTurns[0]?.combatantId === active.id
+    && previewedTurns[0].round === battle.round
+    ? previewedTurns.slice(1)
+    : previewedTurns;
+  const turnForecast = active
+    ? [{ combatantId: active.id, round: battle.round, roundBoundaryBefore: false }, ...futureTurns.slice(0, 6)]
+    : previewedTurns;
+  const forecastActionsByCombatant = new Map<string, number>();
   const activeCharacter = active ? findCharacterRecord(active.id) : undefined;
   const activePassives = activeCharacter?.abilities.filter((ability) => ability.kind === "passive") ?? [];
   const copiedPassives = active?.borrowedPassives
@@ -1033,12 +1286,34 @@ function CombatScreen({
   const pendingAbilities = activeCharacter?.abilities.filter(
     (ability) => ability.kind === "active" && toCombatAbility(ability) === null,
   ) ?? [];
-  const proofVisible = battle.combatants.some((combatant) => combatant.alive && combatant.usesProof);
-  const eventLog = battle.events
-    .map((event) => describeBattleEvent(event, battle))
-    .filter(Boolean)
-    .slice(-20)
-    .reverse();
+  const proofSources = battle.combatants.filter((combatant) => combatant.alive && combatant.usesProof);
+  const proofVisible = proofSources.length > 0;
+  const proofEffects = [...pipVariations, ...companions, ...enemies]
+    .flatMap((character) => character.abilities)
+    .filter((ability) => [
+      "provacao-menor",
+      "provacao-media",
+      "protecao-profeta",
+      "profecia-fazenda",
+      "profecia-inevitavel",
+    ].includes(ability.id));
+  const proofDetails = [
+    `Contador compartilhado da batalha: ${battle.proof} acúmulos.`,
+    "Efeitos que usam a contagem de Prova:",
+    ...proofEffects.map((ability) => `${ability.name}: ${ability.description}`),
+  ].join("\n\n");
+  const eventLog = battle.events.flatMap((event, index) => {
+    const description = describeBattleEvent(event);
+    if (!description) return [];
+    return [{
+      ...description,
+      index,
+      combatants: description.combatantIds.flatMap((id) => {
+        const combatant = battle.combatants.find((candidate) => candidate.id === id);
+        return combatant ? [combatant] : [];
+      }),
+    }];
+  }).slice(-20).reverse();
   const [floatingNumbers, setFloatingNumbers] = useState<FloatingNumber[]>([]);
   const processedEvents = useRef(0);
   const proofAudioContext = useRef<AudioContext | null>(null);
@@ -1077,6 +1352,24 @@ function CombatScreen({
     const numbers = newEvents.flatMap((event, index): FloatingNumber[] => {
       const eventIndex = firstNewEventIndex + index;
       const amount = Number(event.amount ?? 0);
+      if (event.type === "turn-passed") {
+        return [{
+          id: `pass-${eventIndex}`,
+          text: "Passe",
+          kind: "pass",
+          critical: false,
+          targetId: String(event.combatantId ?? ""),
+        }];
+      }
+      if (event.type === "attack-missed") {
+        return [{
+          id: `miss-${eventIndex}`,
+          text: "Erro",
+          kind: "miss",
+          critical: false,
+          targetId: String(event.targetId ?? ""),
+        }];
+      }
       if (amount <= 0) return [];
 
       if (event.type === "damage") {
@@ -1260,26 +1553,67 @@ function CombatScreen({
           <p className="eyebrow">Batalha de teste · Rodada {battle.round}</p>
           <h1>{battle.phase === "ended" ? "Combate encerrado" : encounterTitle}</h1>
         </div>
-        <label className="music-volume">
-          <span>Volume da música</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={musicVolume}
-            onChange={(event) => setMusicVolume(Number(event.target.value))}
-          />
-        </label>
+        <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
       </header>
 
-      {battle.phase !== "ended" && (
-        <section className="turn-forecast-section" aria-label="Previsão da ordem dos turnos">
+      <section className="turn-forecast-section" aria-label="Previsão da ordem dos turnos">
+        <div
+          className={`battle-history-hover${historyOpen ? " is-open" : ""}`}
+          onMouseLeave={() => setHistoryOpen(false)}
+        >
+          <button
+            type="button"
+            aria-label="Mostrar histórico de eventos"
+            aria-expanded={historyOpen}
+            onMouseEnter={() => setHistoryOpen(true)}
+            onFocus={() => setHistoryOpen(true)}
+            onBlur={() => setHistoryOpen(false)}
+          >
+            ⌄⌄
+          </button>
+          <div className="battle-history-popover">
+            <strong>Histórico ({eventLog.length})</strong>
+            {eventLog.length > 0
+              ? (
+                <ol ref={battleHistoryRef}>
+                  {eventLog.map((entry) => (
+                    <li key={entry.index}>
+                      {entry.combatants.length > 0 && (
+                        <span className="battle-history-participants">
+                          {entry.combatants.map((combatant, index) => (
+                            <span
+                              className={`battle-history-avatar ${combatant.side === "a" ? "ally" : "enemy"}`}
+                              key={`${combatant.id}-${index}`}
+                              title={combatant.name}
+                            >
+                              <Sprite
+                                id={combatant.spriteId}
+                                name={combatant.name}
+                                folder={combatant.spriteFolder ?? (combatant.side === "b" ? "enemies" : "characters")}
+                              />
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                      <span>{entry.description}</span>
+                    </li>
+                  ))}
+                </ol>
+              )
+              : <p>A batalha ainda não gerou eventos.</p>}
+          </div>
+        </div>
+        {battle.phase !== "ended" && (
           <div className="turn-forecast" role="list">
             {turnForecast.map((entry, index) => {
               const combatant = battle.combatants.find((candidate) => candidate.id === entry.combatantId);
               if (!combatant) return null;
               const boundaryLabel = entry.roundBoundaryBefore ? " · início da próxima rodada" : "";
+              const priorActions = forecastActionsByCombatant.get(combatant.id) ?? 0;
+              forecastActionsByCombatant.set(combatant.id, priorActions + 1);
+              const futurePa = Math.max(0, combatant.pa
+                + Math.max(0, entry.round - battle.round) * paGain(stat(combatant, "speed"))
+                - priorActions * 10);
               return (
                 <div
                   className={`turn-forecast-card${index === 0 ? " next-action" : ""}${entry.roundBoundaryBefore ? " round-boundary" : ""}`}
@@ -1294,31 +1628,56 @@ function CombatScreen({
                     folder={combatant.spriteFolder ?? (combatant.side === "b" ? "enemies" : "characters")}
                   />
                   <span>{combatant.name}</span>
+                  <span className="turn-forecast-pa">{futurePa} PA</span>
                 </div>
               );
             })}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <div className="battlefield">
         {proofVisible && (
-          <div className="proof-counter" aria-live="polite" title="Contador compartilhado de Prova por rodada">
+          <div
+            className="proof-counter"
+            aria-live="polite"
+            aria-label={`Contagem global de Prova: ${battle.proof}`}
+            title={proofDetails}
+          >
             <span>PROVA</span>
             <strong key={battle.proof}>{battle.proof}</strong>
           </div>
         )}
         {battle.fieldEffects.map((effect) => (
-          <div className="battle-field-effects" key={effect.kind} title={effect.description}>
+          <div
+            className="battle-field-effects"
+            key={effect.kind}
+            title={[effect.description, proofVisible ? proofDetails : ""].filter(Boolean).join("\n\n")}
+          >
             <strong>Sala da brincadeira</strong>
-            <span>{effect.roundsLeft} rodadas restantes · Passe o mouse para ver os detalhes</span>
+            <span>{effect.roundsLeft} turnos restantes</span>
           </div>
         ))}
         <div className="combat-side enemies">
           {enemiesInBattle.map((enemy) => (
-            <div className="fighter-anchor" key={enemy.id}>
+            <div
+              className={`fighter-anchor${floatingNumbers.some((number) => number.targetId === enemy.id) ? " has-floating-numbers" : ""}`}
+              key={enemy.id}
+            >
               {renderFloatingNumbers(enemy.id)}
-              <div className={`fighter${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}`}>
+              <div
+                className={`fighter enemy-fighter${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? " target-valid" : ""}`}
+                role={pendingTargets.some((target) => target.id === enemy.id) ? "button" : undefined}
+                tabIndex={pendingTargets.some((target) => target.id === enemy.id) ? 0 : undefined}
+                aria-label={pendingTargets.some((target) => target.id === enemy.id) ? `Selecionar ${enemy.name}` : undefined}
+                onClick={() => selectTarget(enemy)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    selectTarget(enemy);
+                  }
+                }}
+              >
                 <Sprite
                   id={enemy.spriteId}
                   name={enemy.name}
@@ -1335,9 +1694,24 @@ function CombatScreen({
 
         <div className="combat-side allies">
           {allies.map((ally) => (
-            <div className="fighter-anchor" key={ally.id}>
+            <div
+              className={`fighter-anchor${floatingNumbers.some((number) => number.targetId === ally.id) ? " has-floating-numbers" : ""}`}
+              key={ally.id}
+            >
               {renderFloatingNumbers(ally.id)}
-              <div className={`fighter${battle.activeId === ally.id ? " active" : ""}${ally.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}`}>
+              <div
+                className={`fighter${battle.activeId === ally.id ? " active" : ""}${ally.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${pendingTargets.some((target) => target.id === ally.id) ? " target-valid" : ""}`}
+                role={pendingTargets.some((target) => target.id === ally.id) ? "button" : undefined}
+                tabIndex={pendingTargets.some((target) => target.id === ally.id) ? 0 : undefined}
+                aria-label={pendingTargets.some((target) => target.id === ally.id) ? `Selecionar ${ally.name}` : undefined}
+                onClick={() => selectTarget(ally)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    selectTarget(ally);
+                  }
+                }}
+              >
                 <Sprite
                   id={ally.spriteId}
                   name={ally.name}
@@ -1371,13 +1745,6 @@ function CombatScreen({
           ))}
         </div>
       </div>
-      <details className="battle-event-log">
-        <summary>Histórico de eventos ({eventLog.length})</summary>
-        {eventLog.length > 0
-          ? <ol>{eventLog.map((entry, index) => <li key={`${index}-${entry}`}>{entry}</li>)}</ol>
-          : <p>A batalha ainda não gerou eventos.</p>}
-      </details>
-
       <footer className="action-bar">
         {battle.phase === "ended" ? (
           <div className="result">
@@ -1386,12 +1753,6 @@ function CombatScreen({
           </div>
         ) : (
           <>
-            {active && (
-              <div className="active-character">
-                <span>Turno atual</span>
-                <strong>{active.name}</strong>
-              </div>
-            )}
             {active?.side === "a"
               && !active.passives.includes("sono-eterno")
               && !active.passives.includes("sono-eterno-chefe") ? (
@@ -1408,7 +1769,7 @@ function CombatScreen({
                   ) : (
                     <>
                       <span>O alvo do ataque preparado não pode mais ser atingido.</span>
-                      <button type="button" onClick={() => applyAction(null)}>Cancelar ataque preparado</button>
+                                                                                     <button type="button" onClick={() => applyAction(null)}>Cancelar ataque preparado</button>
                     </>
                   )
                 ) : !pendingTargetAbility && active.abilities.map((ability) => {
@@ -1433,49 +1794,37 @@ function CombatScreen({
                   );
                 })}
                 {pendingTargetAbility && (
-                  <div className="target-picker" role="group" aria-label={`Escolha o alvo para ${pendingTargetAbility.name}`}>
-                    <strong>Escolha o alvo: {pendingTargetAbility.name}</strong>
-                    {pendingTargets.map((combatant) => (
-                      <button
-                        key={combatant.id}
-                        type="button"
-                        onClick={() => {
-                          applyAction(pendingTargetAbility.id, combatant.id);
-                          setPendingTargetAbilityId(null);
-                        }}
-                      >
-                        {combatant.name}
-                      </button>
-                    ))}
+                  <div className="target-picker target-selection-only" role="group" aria-label={`Escolha o alvo para ${pendingTargetAbility.name}`}>
+                    <strong>Escolha o alvo destacado: {pendingTargetAbility.name}</strong>
                     {pendingTargets.length === 0 && <span>Nenhum alvo válido disponível.</span>}
                     <button type="button" onClick={() => setPendingTargetAbilityId(null)}>Cancelar</button>
                   </div>
                 )}
                 {!pendingTargetAbility && <button type="button" onClick={() => applyAction(null)}>Passar turno</button>}
-                {active.passives.includes("setup-laboratorio") && (
+                {active.passives.includes("setup-laboratorio") && !pendingTargetAbility && (
                   <p className="flask-guidance" aria-live="polite">
                     Frascos extras: {active.extraFlasks}. Se a PA não cobrir o custo, uma ação gasta 1 frasco; passar preserva os frascos.
                   </p>
                 )}
-                {pendingAbilities.length > 0 && (
+                {pendingAbilities.length > 0 && !pendingTargetAbility && (
                   <p className="pending-abilities">
                     Habilidades ainda sem regra de combate: {pendingAbilities.map((ability) => ability.name).join(", ")}.
                   </p>
                 )}
               </>
             ) : null}
-            {(activePassives.length > 0 || copiedPassives.length > 0) && (
+            {(activePassives.length > 0 || copiedPassives.length > 0) && !pendingTargetAbility && (
               <div className="active-passives" aria-label={`Passivas de ${active?.name}`}>
                 <strong>Passivas</strong>
                 <ul>
                   {activePassives.map((passive) => (
-                    <li key={passive.id}>
-                      <b>{passive.name}:</b> {passive.description}
+                    <li key={passive.id} title={passive.description}>
+                      <b>{passive.name}</b>
                     </li>
                   ))}
                   {copiedPassives.map((passive) => (
-                    <li key={`copied-${passive!.id}`}>
-                      <b>Copiada — {passive!.name}:</b> {passive!.description}
+                    <li key={`copied-${passive!.id}`} title={passive!.description}>
+                      <b>Copiada — {passive!.name}</b>
                     </li>
                   ))}
                 </ul>
@@ -1484,7 +1833,7 @@ function CombatScreen({
           </>
         )}
       </footer>
-    </section>
+       </section>
   );
 }
 

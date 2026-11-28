@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBattle } from "../packages/combat-engine/src/index.js";
-import { companions, enemies, pipVariations } from "../packages/game-data/src/index.js";
+import { battleEncounters, companions, enemies, pipVariations } from "../packages/game-data/src/index.js";
 import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
 import { toCombatAbility } from "../apps/web/src/combatAbilities.js";
 
@@ -31,6 +31,19 @@ describe("catalog combat ability mapping", () => {
     }
   });
 
+  it("maps every active ability used by the available encounter NPCs", () => {
+    const unmapped = [...new Set(battleEncounters.flatMap((encounter) => encounter.opponentIds))]
+      .flatMap((enemyId) => {
+        const character = [...pipVariations, ...companions, ...enemies]
+          .find((entry) => entry.id === enemyId);
+        return character?.abilities
+          .filter((ability) => ability.kind === "active" && toCombatAbility(ability) === null)
+          .map((ability) => `${character.name}: ${ability.name} (${ability.id})`) ?? [`Missing enemy: ${enemyId}`];
+      });
+
+    expect(unmapped).toEqual([]);
+  });
+
   it("maps the Serpent's three documented active abilities", () => {
     const serpent = companions.find((character) => character.id === "serpente")!;
     const abilities = serpent.abilities.filter((ability) => ability.kind === "active").map(toCombatAbility);
@@ -46,6 +59,75 @@ describe("catalog combat ability mapping", () => {
       }),
       expect.objectContaining({ id: "condenacao", condemnation: true }),
     ]));
+  });
+
+  it("maps the Serpent boss abilities and follows the Fruit-to-Kiss sequence", () => {
+    const serpent = enemies.find((character) => character.id === "serpente-chefe")!;
+    const abilities = serpent.abilities
+      .filter((ability) => ability.kind === "active")
+      .flatMap((ability) => {
+        const mapped = toCombatAbility(ability);
+        return mapped ? [mapped] : [];
+      });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "serpente",
+          name: serpent.name,
+          side: "b",
+          maxHp: serpent.stats.hp,
+          attack: serpent.stats.attack,
+          imagination: serpent.stats.imagination,
+          defense: serpent.stats.defense,
+          speed: serpent.stats.speed,
+          abilities,
+        },
+        {
+          id: "ally",
+          name: "Serpent Ally",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+        },
+      ],
+    });
+    const hero = state.combatants[0];
+    const boss = state.combatants[1];
+    const ally = state.combatants[2];
+    hero.effects.push({ id: "hero-buff", kind: "stat", stat: "attack", amount: 10 });
+
+    expect(chooseEnemyAction(state, boss)).toMatchObject({
+      abilityId: "fruto-chefe",
+      targetId: "ally",
+    });
+
+    ally.effects.push({ id: "ally-mark", kind: "serpent-mark", turnsLeft: 4 });
+    hero.effects.push({ id: "hero-mark", kind: "serpent-mark", turnsLeft: 4 });
+    expect(chooseEnemyAction(state, boss)).toMatchObject({
+      abilityId: "beijo-chefe",
+      targetId: "ally",
+    });
+
+    ally.effects = ally.effects.filter((effect) => effect.kind !== "serpent-mark");
+    boss.effects.push({ id: "boss-mark", kind: "serpent-mark", turnsLeft: 4 });
+    expect(chooseEnemyAction(state, boss)).toMatchObject({
+      abilityId: "beijo-chefe",
+      targetId: "hero",
+    });
   });
 
   it("keeps explicit attack multipliers, targets, costs, and conditional effects", () => {
@@ -320,6 +402,22 @@ describe("catalog combat ability mapping", () => {
     expect(chooseEnemyAction(state, state.combatants[0])).toEqual({
       combatantId: "besta",
       kind: "pass",
+    });
+  });
+
+  it("maps the Rat King's and Wise Owl's active abilities", () => {
+    const owl = enemies.find((enemy) => enemy.id === "coruja-sabia")!;
+    const rat = companions.find((character) => character.id === "rei-rato")!;
+    expect(toCombatAbility(rat.abilities.find((ability) => ability.id === "mordida-rei-rato")!)).toMatchObject({
+      target: "enemy",
+      power: "physical",
+      multiplier: 0.5,
+      canTargetHidden: true,
+    });
+    expect(toCombatAbility(owl.abilities.find((ability) => ability.id === "bote-sombras")!)).toMatchObject({
+      target: "enemy",
+      power: "imaginary",
+      conditionalMultiplier: { actorEffect: "hidden", amount: 1 },
     });
   });
 });

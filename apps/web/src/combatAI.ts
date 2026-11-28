@@ -1,10 +1,76 @@
 import { stat, type BattleState, type CombatantState, type PlayerAction } from "@raccoon/combat-engine";
 
+function pickTarget(state: BattleState, enemy: CombatantState, candidates: CombatantState[]): CombatantState | undefined {
+  if (candidates.length === 0) return undefined;
+  const offset = Math.abs(state.rng + enemy.id.length * 17) % candidates.length;
+  const weakest = [...candidates].sort((left, right) =>
+    left.hp / left.maxHp - right.hp / right.maxHp,
+  );
+  if (offset % 3 === 0) return candidates[offset];
+  return weakest[Math.min(offset, weakest.length - 1)];
+}
+
 type AbilityChoice = {
   ability: CombatantState["abilities"][number];
   target: CombatantState | undefined;
   score: number;
 };
+
+function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  const fruit = enemy.abilities.find((ability) =>
+    ability.id === "fruto-tentacao" || ability.id === "fruto-chefe",
+  );
+  const kiss = enemy.abilities.find((ability) =>
+    ability.id === "beijo-judas" || ability.id === "beijo-chefe",
+  );
+  if (!fruit || !kiss) return null;
+
+  const living = state.combatants.filter((combatant) =>
+    combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const allies = living.filter((combatant) =>
+    combatant.side === enemy.side && combatant.id !== enemy.id,
+  );
+  const opponents = living.filter((combatant) => combatant.side !== enemy.side);
+  const isMarked = (combatant: CombatantState) =>
+    combatant.effects.some((effect) => effect.kind === "serpent-mark");
+  const markedAllies = allies.filter(isMarked);
+  const markedOpponents = opponents.filter(isMarked);
+  const unmarkedAllies = allies.filter((combatant) => !isMarked(combatant));
+  const unmarkedOpponents = opponents.filter((combatant) => !isMarked(combatant));
+  const serpentHasMark = isMarked(enemy);
+  const action = (
+    ability: CombatantState["abilities"][number],
+    target?: CombatantState,
+  ): PlayerAction => ({
+    combatantId: enemy.id,
+    kind: "ability",
+    abilityId: ability.id,
+    targetId: target?.id,
+  });
+
+  if (serpentHasMark && markedOpponents.length > 0) {
+    return action(kiss, pickTarget(state, enemy, markedOpponents));
+  }
+  if (markedAllies.length > 0 && markedOpponents.length > 0) {
+    return action(kiss, pickTarget(state, enemy, markedAllies));
+  }
+  if (markedAllies.length === 0 && unmarkedAllies.length > 0) {
+    return action(fruit, pickTarget(state, enemy, unmarkedAllies));
+  }
+  if (markedOpponents.length === 0 && unmarkedOpponents.length > 0) {
+    return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
+  }
+  if (markedOpponents.length > 0) {
+    return action(kiss, pickTarget(state, enemy, markedOpponents));
+  }
+  if (markedAllies.length > 0) {
+    return action(kiss, pickTarget(state, enemy, markedAllies));
+  }
+  return null;
+}
 
 export function chooseEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction {
   if (enemy.passives.includes("sono-eterno") || enemy.passives.includes("sono-eterno-chefe")) {
@@ -28,9 +94,7 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     );
     const target = bleedingTargets.length > 0
       ? bleedingTargets.sort((left, right) => left.hp - right.hp)[0]
-      : validTargets.length > 0
-        ? validTargets[Math.abs(state.rng) % validTargets.length]
-        : undefined;
+      : pickTarget(state, enemy, validTargets);
     const abilities = enemy.abilities.filter((ability) =>
       ability.target === "enemy" || ability.target === "enemies",
     );
@@ -49,6 +113,13 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
   }
 
   if (enemy.pendingAttack) {
+    if (enemy.pendingAttack.area) {
+      return {
+        combatantId: enemy.id,
+        kind: "ability",
+        abilityId: enemy.pendingAttack.abilityId,
+      };
+    }
     const target = state.combatants.find((combatant) => combatant.id === enemy.pendingAttack?.targetId);
     if (target?.alive && !target.effects.some((effect) => effect.kind === "hidden")) {
       return {
@@ -60,6 +131,9 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     }
     return { combatantId: enemy.id, kind: "pass" };
   }
+  const serpentAction = chooseSerpentCombo(state, enemy);
+  if (serpentAction) return serpentAction;
+
   const livingAllies = state.combatants.filter(
     (combatant) => combatant.side === enemy.side && combatant.alive && combatant.hp > 0,
   );
@@ -68,6 +142,11 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     && combatant.alive
     && combatant.hp > 0
     && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const allOpponents = state.combatants.filter((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0,
   );
   const choices = enemy.abilities.flatMap((ability): AbilityChoice[] => {
     if (ability.copyLastAbility && (!state.lastAbility?.power || !state.lastAbility.multiplier)) return [];
@@ -92,8 +171,11 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
 
     let targets: CombatantState[] = [];
     if (ability.target === "enemy") {
-      const threatened = opponents.filter((target) => target.effects.some((effect) => effect.kind === "threat"));
-      targets = threatened.length > 0 && !ability.ignoreThreat ? threatened : opponents;
+      const eligibleOpponents = ability.canTargetHidden ? allOpponents : opponents;
+      const threatened = eligibleOpponents.filter((target) => target.effects.some((effect) => effect.kind === "threat"));
+      targets = threatened.length > 0 && !ability.ignoreThreat && !enemy.passives.includes("fanatico")
+        ? threatened
+        : eligibleOpponents;
     } else if (ability.target === "ally" || ability.target === "allies") {
       targets = livingAllies;
     } else if (ability.target === "self") {
@@ -149,10 +231,14 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     if (ability.effects?.some((effect) => effect.kind === "bleed" || effect.kind === "stun")) score += 12;
     if (ability.prepareNextAttackMultiplier) score += 20;
     if (ability.summon) score += 55;
+    if (ability.condemnation) {
+      const removableEffects = state.combatants
+        .filter((combatant) => combatant.side !== enemy.side && combatant.alive && combatant.hp > 0)
+        .reduce((total, combatant) => total + combatant.effects.length, 0);
+      score = removableEffects > 0 ? Math.min(10, removableEffects * 2) : -1;
+    }
 
-    const target = targets
-      .slice()
-      .sort((left, right) => left.hp / left.maxHp - right.hp / right.maxHp)[0];
+    const target = pickTarget(state, enemy, targets);
     return [{ ability, target, score }];
   });
   choices.sort((left, right) => right.score - left.score);

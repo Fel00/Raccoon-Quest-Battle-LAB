@@ -52,7 +52,7 @@ export type Enemy = CharacterRecord & {
   boss?: "area" | "chapter" | "secret";
 };
 
-export type EncounterDifficulty = "Iniciante" | "Moderado" | "Avançado" | "Chefe" | "Extremo";
+export type EncounterDifficulty = "Iniciante" | "Moderado" | "Avançado" | "Chefe" | "Extremo" | "Lendário";
 
 export type BattleEncounter = {
   id: string;

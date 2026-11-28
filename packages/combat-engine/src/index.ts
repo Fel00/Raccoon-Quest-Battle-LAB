@@ -1,4 +1,5 @@
 import { critForHit, defenseMultiplier, paGain, precisionForHit, stat, strikeDamage } from "./formulas.js";
+export { paGain } from "./formulas.js";
 import { nextRandom, roll } from "./rng.js";
 import {
   ActiveFieldEffect,
@@ -24,8 +25,11 @@ function addEvent(state: BattleState, type: string, payload: Record<string, unkn
 }
 
 function resolveProphecy(state: BattleState): void {
-  if (state.proof < 13 || state.activeId !== "falso-profeta") return;
-  const prophet = state.combatants.find((combatant) => combatant.id === "falso-profeta");
+  if (state.proof < 13) return;
+  const prophet = state.combatants.find((combatant) =>
+    combatant.id === state.activeId
+    && (hasPassive(combatant, "profecia-inevitavel") || hasPassive(combatant, "profecia-fazenda")),
+  );
   if (!prophet || !alive(prophet)) return;
   for (const opponent of state.combatants) {
     if (opponent.side === prophet.side) continue;
@@ -41,8 +45,26 @@ function alive(combatant: CombatantState): boolean {
   return combatant.alive && combatant.hp > 0;
 }
 
+function isRat(combatant: CombatantState): boolean {
+  return combatant.spriteId.toLocaleLowerCase().includes("rato");
+}
+
 function hasPassive(combatant: CombatantState, passiveId: string): boolean {
   return combatant.passives.includes(passiveId) || combatant.borrowedPassives.includes(passiveId);
+}
+
+const proofPassiveIds = [
+  "provacao-menor",
+  "provacao-media",
+  "protecao-profeta",
+  "profecia-fazenda",
+  "profecia-inevitavel",
+];
+const serpentFruitAbilityIds = new Set(["fruto-tentacao", "fruto-chefe"]);
+const serpentKissAbilityIds = new Set(["beijo-judas", "beijo-chefe"]);
+
+function isSerpentFruit(abilityId: string): boolean {
+  return serpentFruitAbilityIds.has(abilityId);
 }
 
 function canUseExtraFlask(combatant: CombatantState): boolean {
@@ -105,7 +127,9 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     abilities: setup.abilities ?? [],
     passives: setup.passives ?? [],
     borrowedPassives: [],
-    usesProof: setup.usesProof ?? false,
+    usesProof: setup.usesProof === true
+      || (setup.passives?.some((passiveId) => proofPassiveIds.includes(passiveId)) ?? false),
+    proofDamageUnlocked: false,
     extraFlasks: setup.extraFlasks ?? (setup.passives?.includes("setup-laboratorio") ? 2 : 0),
     items: setup.items ?? [],
     effects: [],
@@ -113,6 +137,8 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     fallsAfterNextAction: false,
     surviveLethalOnce: setup.surviveLethalOnce ?? false,
     surviveLethalUsed: false,
+    underworldReviveUsed: false,
+    deathExplosionUsed: false,
     nextAttackCritBonus: 0,
     stunnedTurnHealingFractions: [],
     slowSteadyPassCount: 0,
@@ -196,7 +222,10 @@ function addSummonedCombatants(state: BattleState, actor: CombatantState, abilit
 export function createBattle(setup: BattleSetup): BattleState {
   if (setup.combatants.length < 2) throw new IllegalActionError("A battle needs at least two combatants.");
   const combatants = setup.combatants.map(setupCombatant);
-  for (const ratKing of combatants.filter((combatant) => hasPassive(combatant, "mestre-ruas"))) {
+  for (const ratKing of combatants.filter((combatant) =>
+    hasPassive(combatant, "mestre-ruas")
+    || combatant.abilities.some((ability) => ability.id === "mestre-ruas-chefe"),
+  )) {
     const alliedRogues = combatants.filter((combatant) =>
       combatant.side === ratKing.side
       && combatant.id !== ratKing.id
@@ -214,7 +243,7 @@ export function createBattle(setup: BattleSetup): BattleState {
   }
   const state: BattleState = {
     engineVersion: "0.2.0",
-    rulesVersion: "2026-11-26",
+    rulesVersion: "2026-11-27",
     seed: setup.seed,
     rng: setup.seed >>> 0,
     round: 0,
@@ -393,6 +422,46 @@ export function startRound(state: BattleState): BattleState {
     && state.combatants.some((combatant) => alive(combatant) && combatant.usesProof)) {
     state.proof += 1;
     addEvent(state, "proof-increased", { amount: state.proof, round: state.round });
+    for (const combatant of state.combatants.filter(alive)) {
+      if (state.proof <= 5 && hasPassive(combatant, "provacao-media")) {
+        const sourceId = `provacao-media-${state.proof}`;
+        for (const [statName, amount] of [["attack", 5], ["defense", 5]] as const) {
+          const applied = applyEffect(
+            combatant,
+            { kind: "stat", stat: statName, amount },
+            state.round,
+            sourceId,
+          );
+          if (applied) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "stat" });
+        }
+        addEvent(state, "passive-triggered", {
+          combatantId: combatant.id,
+          passiveId: "provacao-media",
+          stacks: state.proof,
+        });
+        if (state.proof === 5) heal(state, combatant, combatant.maxHp, combatant);
+      }
+      if (state.proof === 5 && hasPassive(combatant, "provacao-menor")) {
+        combatant.proofDamageUnlocked = true;
+        addEvent(state, "passive-triggered", { combatantId: combatant.id, passiveId: "provacao-menor" });
+      }
+      if (state.proof === 5 && hasPassive(combatant, "protecao-profeta")) {
+        for (const opponent of state.combatants.filter((candidate) =>
+          candidate.side !== combatant.side && alive(candidate),
+        )) {
+          for (const statName of ["attack", "imagination"] as const) {
+            const applied = applyEffect(
+              opponent,
+              { kind: "stat", stat: statName, amount: -13 },
+              state.round,
+              `protecao-profeta-${combatant.id}`,
+            );
+            if (applied) addEvent(state, "effect-applied", { targetId: opponent.id, effect: "stat" });
+          }
+        }
+        addEvent(state, "passive-triggered", { combatantId: combatant.id, passiveId: "protecao-profeta" });
+      }
+    }
   }
   removeKOs(state);
   if (state.winner !== null) return state;
@@ -450,6 +519,45 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
   }
   const oldHp = combatant.hp;
   let applied = amount;
+  if (hasPassive(combatant, "morte-submundo")
+    && !combatant.underworldReviveUsed
+    && oldHp > 0
+    && oldHp - applied <= 0) {
+    combatant.underworldReviveUsed = true;
+    combatant.hp = Math.max(1, combatant.maxHp * 0.5);
+    combatant.alive = true;
+    addEvent(state, "passive-triggered", { combatantId: combatant.id, passiveId: "morte-submundo" });
+    addSummonedCombatants(state, combatant, {
+      id: "morte-submundo",
+      name: "Morte do Submundo",
+      target: "none",
+      summon: {
+        count: 2,
+        maxAlive: 2,
+        templates: [{
+          id: "rato-guarda-costas",
+          spriteFolder: "enemies",
+          name: "Rato Guarda-Costas",
+          side: combatant.side,
+          combatClass: "Guerreiro",
+          maxHp: 650,
+          attack: 64,
+          imagination: 18,
+          defense: 38,
+          speed: 2,
+          abilities: [{
+            id: "golpe-escudo",
+            name: "Golpe de Escudo",
+            target: "enemy",
+            power: "physical",
+            multiplier: 0.5,
+          }],
+          passives: ["proteger-bando"],
+        }],
+      },
+    });
+    return oldHp;
+  }
   if (combatant.surviveLethalOnce && !combatant.surviveLethalUsed && oldHp - applied <= 0) {
     combatant.surviveLethalUsed = true;
     applied = oldHp - 1;
@@ -476,6 +584,31 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
       turnsLeft: 1,
     });
   }
+  if (combatant.hp <= 0
+    && hasPassive(combatant, "estouro-acidental")
+    && !combatant.deathExplosionUsed) {
+    combatant.deathExplosionUsed = true;
+    addEvent(state, "passive-triggered", { combatantId: combatant.id, passiveId: "estouro-acidental" });
+    for (const target of state.combatants.filter((candidate) =>
+      candidate.side !== combatant.side && alive(candidate),
+    )) {
+      const explosionDamage = strikeDamage(
+        stat(combatant, "imagination"),
+        0.5,
+        stat(target, "defense"),
+        false,
+      );
+      applyDefenses(state, target, explosionDamage);
+      addEvent(state, "damage", {
+        attackerId: combatant.id,
+        targetId: target.id,
+        abilityId: "estouro-acidental",
+        amount: explosionDamage,
+        critical: false,
+        power: "imaginary",
+      });
+    }
+  }
   endFieldEffectsOnKnockout(state);
   return applied;
 }
@@ -489,7 +622,9 @@ function applyEffect(
 ): ActiveEffect | null {
   if (effect.kind === "stun"
     && (combatant.effects.some((current) => current.kind === "stun-immunity")
-      || hasPassive(combatant, "sono-eterno"))) {
+      || hasPassive(combatant, "sono-eterno")
+      || hasPassive(combatant, "sono-eterno-chefe")
+      || combatant.lastStunnedRound === round - 1)) {
     return null;
   }
   if (effect.kind === "ability-seal") {
@@ -621,6 +756,7 @@ function applyEffect(
   if (effect.kind === "hidden") {
     combatant.effects = combatant.effects.filter((current) => current.kind !== "hidden");
   }
+  if (effect.kind === "stun") combatant.lastStunnedRound = round;
   combatant.effects.push(active);
   return active;
 }
@@ -686,8 +822,8 @@ function targetCandidates(state: BattleState, actor: CombatantState, target: Abi
 function clearSerpentMark(combatant: CombatantState): void {
   combatant.effects = combatant.effects.filter((effect) =>
     effect.kind !== "serpent-mark"
-    && effect.sourceId !== "fruto-tentacao"
-    && effect.sourceId !== "beijo-judas",
+    && !serpentFruitAbilityIds.has(effect.sourceId ?? "")
+    && !serpentKissAbilityIds.has(effect.sourceId ?? ""),
   );
 }
 
@@ -791,6 +927,76 @@ function refreshThreatPassives(state: BattleState): void {
     const applied = applyEffect(combatant, { kind: "threat" }, state.round, sourceId);
     if (applied) addEvent(state, "effect-applied", { targetId: combatant.id, effect: applied.kind });
   }
+  for (const combatant of state.combatants.filter((candidate) => hasPassive(candidate, "proteger-bando"))) {
+    const sourceId = "proteger-bando";
+    const needsProtection = alive(combatant) && state.combatants.some((ally) =>
+      ally.side === combatant.side
+      && ally.id !== combatant.id
+      && alive(ally)
+      && isRat(ally)
+      && ally.hp / ally.maxHp < 0.5,
+    );
+    combatant.effects = combatant.effects.filter((effect) =>
+      !(effect.sourceId === sourceId
+        && (effect.kind === "threat" || (effect.kind === "stat" && effect.stat === "defense"))),
+    );
+    if (needsProtection) {
+      applyEffect(combatant, { kind: "threat" }, state.round, sourceId);
+      applyEffect(combatant, { kind: "stat", stat: "defense", amount: 20 }, state.round, sourceId);
+    }
+  }
+  for (const combatant of state.combatants.filter((candidate) => hasPassive(candidate, "poder-grupo"))) {
+    const sourceId = "poder-grupo";
+    combatant.effects = combatant.effects.filter((effect) => effect.sourceId !== sourceId);
+    if (!alive(combatant)) continue;
+    const otherRats = state.combatants.filter((ally) =>
+      ally.side === combatant.side
+      && ally.id !== combatant.id
+      && alive(ally)
+      && isRat(ally),
+    ).length;
+    if (otherRats > 0) {
+      applyEffect(
+        combatant,
+        { kind: "stat", stat: "speed", amount: otherRats * 2 },
+        state.round,
+        sourceId,
+      );
+    }
+  }
+  for (const combatant of state.combatants.filter((candidate) => hasPassive(candidate, "infestacao"))) {
+    const sourceId = "infestacao";
+    combatant.effects = combatant.effects.filter((effect) => effect.sourceId !== sourceId);
+    if (!alive(combatant)) continue;
+    const livingRats = state.combatants.filter((ally) =>
+      ally.side === combatant.side
+      && alive(ally)
+      && isRat(ally),
+    ).length;
+    if (livingRats > 0) {
+      applyEffect(
+        combatant,
+        { kind: "stat", stat: "attack", amount: livingRats * 2 },
+        state.round,
+        sourceId,
+      );
+    }
+  }
+  for (const leader of state.combatants.filter((candidate) =>
+    alive(candidate) && hasPassive(candidate, "lideranca-sombria"),
+  )) {
+    for (const rat of state.combatants.filter((candidate) =>
+      candidate.side === leader.side && alive(candidate) && isRat(candidate),
+    )) {
+      applyEffect(rat, { kind: "stat", stat: "speed", amount: 2 }, state.round, "lideranca-sombria");
+      applyEffect(
+        rat,
+        { kind: "stat", stat: "critRate", amount: 20, percentage: true },
+        state.round,
+        "lideranca-sombria",
+      );
+    }
+  }
 }
 
 function onAllyPassed(state: BattleState, passer: CombatantState): void {
@@ -808,9 +1014,10 @@ function onAllyPassed(state: BattleState, passer: CombatantState): void {
     }
     if (oliver.slowSteadyPassCount >= 3) {
       for (const ally of state.combatants.filter((combatant) => combatant.side === passer.side && alive(combatant))) {
-        if (!ally.effects.some((effect) => effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === "devagar-sempre")) {
-          applyEffect(ally, { kind: "stat", stat: "defense", amount: 20 }, state.round, "devagar-sempre");
-        }
+        ally.effects = ally.effects.filter((effect) =>
+          !(effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === "devagar-sempre"),
+        );
+        applyEffect(ally, { kind: "stat", stat: "defense", amount: 20 }, state.round, "devagar-sempre");
       }
     }
     addEvent(state, "passive-triggered", {
@@ -827,11 +1034,23 @@ function onAllyPassed(state: BattleState, passer: CombatantState): void {
     addEvent(state, "passive-triggered", { combatantId: dazy.id, passiveId: "momento-paz" });
   }
   for (const hazard of state.combatants.filter((combatant) =>
-    combatant.side !== passer.side && alive(combatant) && hasPassive(combatant, "oportunista-hazard"),
+    combatant.side !== passer.side
+    && alive(combatant)
+    && (hasPassive(combatant, "oportunista-hazard") || hasPassive(combatant, "oportunista-hazard-chefe")),
   )) {
     hazard.pa += 10;
-    addEvent(state, "pa-gained", { targetId: hazard.id, amount: 10, sourceId: "oportunista-hazard" });
-    addEvent(state, "passive-triggered", { combatantId: hazard.id, passiveId: "oportunista-hazard" });
+    const passiveId = hasPassive(hazard, "oportunista-hazard-chefe")
+      ? "oportunista-hazard-chefe"
+      : "oportunista-hazard";
+    addEvent(state, "pa-gained", { targetId: hazard.id, amount: 10, sourceId: passiveId });
+    addEvent(state, "passive-triggered", { combatantId: hazard.id, passiveId });
+  }
+  for (const scout of state.combatants.filter((combatant) =>
+    combatant.side !== passer.side && alive(combatant) && hasPassive(combatant, "oportunista-rato"),
+  )) {
+    scout.pa += 5;
+    addEvent(state, "pa-gained", { targetId: scout.id, amount: 5, sourceId: "oportunista-rato" });
+    addEvent(state, "passive-triggered", { combatantId: scout.id, passiveId: "oportunista-rato" });
   }
 }
 
@@ -842,10 +1061,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
   }
   const actor = getCombatant(state, action.combatantId);
   if (!alive(actor)) throw new IllegalActionError("A defeated combatant cannot act.");
+  const forcedStunnedPass = isStunned(actor);
   const pendingTarget = actor.pendingAttack
     ? state.combatants.find((combatant) => combatant.id === actor.pendingAttack?.targetId)
     : undefined;
-  if (actor.pendingAttack
+  if (actor.pendingAttack && !actor.pendingAttack.area
     && (!pendingTarget?.alive || pendingTarget.effects.some((effect) => effect.kind === "hidden"))) {
     addEvent(state, "pending-attack-cancelled", {
       combatantId: actor.id,
@@ -860,6 +1080,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       || action.targetId !== actor.pendingAttack.targetId)) {
     throw new IllegalActionError("This combatant must complete its prepared attack before taking another action.");
   }
+  const resolvingPendingAttack = actor.pendingAttack !== undefined;
   if (action.targetId && !alive(getCombatant(state, action.targetId))) {
     throw new IllegalActionError("Defeated combatants cannot be targeted.");
   }
@@ -868,19 +1089,21 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
   const actionAbility = action.kind === "ability"
     ? actor.abilities.find((ability) => ability.id === action.abilityId)
     : undefined;
-  const passesTurn = action.kind === "pass" || actionAbility?.passTurn === true;
+  const passesTurn = action.kind === "pass" || (actionAbility?.passTurn === true && !resolvingPendingAttack);
   let itemContinuesTurn = false;
   state.actions.push({ ...action });
   if (hasPassive(actor, "devagar-sempre") && !passesTurn) {
     resetSlowAndSteady(state, actor.side);
   }
 
-  if (isStunned(actor)) {
+  if (forcedStunnedPass) {
     const cost = 10;
     payPA(actor, cost);
     const healFraction = actor.stunnedTurnHealingFractions.shift();
     if (healFraction) heal(state, actor, actor.maxHp * healFraction, actor);
     addEvent(state, "turn-stunned", { combatantId: actor.id });
+    addEvent(state, "turn-passed", { combatantId: actor.id });
+    onAllyPassed(state, actor);
   } else if (action.kind === "pass") {
     const passCost = canUseExtraFlask(actor) && actor.pa < 10
       ? Math.max(0, actor.pa)
@@ -928,6 +1151,8 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         power: "physical",
         multiplier: resolvingPendingAttack.multiplier,
         prepareNextAttackMultiplier: undefined,
+        prepareNextAttackArea: undefined,
+        passTurn: undefined,
         selfEffects: undefined,
       };
       actor.pendingAttack = undefined;
@@ -965,17 +1190,20 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     if (ability.stunnedTurnHealingFractions) {
       actor.stunnedTurnHealingFractions = [...ability.stunnedTurnHealingFractions];
     }
-    if (ability.prepareNextAttackMultiplier && action.targetId) {
+    if (ability.prepareNextAttackMultiplier && (action.targetId || ability.prepareNextAttackArea)) {
       actor.pendingAttack = {
         abilityId: ability.id,
         targetId: action.targetId,
         multiplier: ability.prepareNextAttackMultiplier,
+        area: ability.prepareNextAttackArea,
       };
     }
     if (ability.condemnation) {
-      const livingCombatants = state.combatants.filter(alive);
-      const removedEffects = livingCombatants.reduce((total, combatant) => total + combatant.effects.length, 0);
-      for (const combatant of livingCombatants) combatant.effects = [];
+      const opponents = state.combatants.filter((combatant) =>
+        combatant.side !== actor.side && alive(combatant),
+      );
+      const removedEffects = opponents.reduce((total, combatant) => total + combatant.effects.length, 0);
+      for (const opponent of opponents) opponent.effects = [];
       ability = { ...ability, hits: removedEffects };
       for (let index = 0; index < removedEffects; index += 1) {
         heal(state, actor, actor.maxHp * 0.1, actor);
@@ -999,6 +1227,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       if (ability.target === "self" && selectedTarget.id !== actor.id) {
         throw new IllegalActionError("This ability can only target its user.");
       }
+      if (isSerpentFruit(ability.id) && selectedTarget.id === actor.id) {
+        throw new IllegalActionError("The Serpent cannot target herself with Fruto da Tentação.");
+      }
       if (ability.targetMustHaveClass && selectedTarget.combatClass !== ability.targetMustHaveClass) {
         throw new IllegalActionError(`This ability can only target a ${ability.targetMustHaveClass}.`);
       }
@@ -1011,6 +1242,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     let targets = action.targetId
       ? [getCombatant(state, action.targetId)]
       : targetCandidates(state, actor, ability.target);
+    if (isSerpentFruit(ability.id) && targets.some((target) => target.id === actor.id)) {
+      throw new IllegalActionError("The Serpent cannot target herself with Fruto da Tentação.");
+    }
     if (ability.targetSpeedGreaterThanActor) {
       targets = targets.filter((target) => stat(target, "speed") > stat(actor, "speed"));
     }
@@ -1031,7 +1265,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       )) {
         throw new IllegalActionError("The Serpent's passive prevents this marked attacker from targeting her with imaginary damage.");
       }
-      if (ability.target === "enemy" && !ability.ignoreThreat) {
+      if (ability.target === "enemy" && !ability.ignoreThreat && !hasPassive(actor, "fanatico")) {
         const threatened = state.combatants.filter((target) =>
           target.side !== actor.side &&
           alive(target) &&
@@ -1046,7 +1280,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       && targets.some((target) => !target.effects.some((effect) => effect.kind === ability.targetMustHaveEffect))) {
       throw new IllegalActionError("The selected target does not have the required status.");
     }
-    if (ability.target === "enemy" && targets.length === 0) {
+    if (ability.target === "enemy" && targets.length === 0 && !hasPassive(actor, "fanatico")) {
       throw new IllegalActionError("A threatened combatant must be targeted.");
     }
     if (ability.copyTargetPassives && targets[0]) {
@@ -1083,7 +1317,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       let connected = !ability.power;
       const targetsAlly = ability.target === "any" && target.side === actor.side;
       const allyBehavior = targetsAlly ? ability.allyTargetEffect : undefined;
-      if (ability.id === "fruto-tentacao" && target.effects.some((effect) => effect.kind === "serpent-mark")) {
+      if (isSerpentFruit(ability.id) && target.effects.some((effect) => effect.kind === "serpent-mark")) {
         clearSerpentMark(target);
       }
       if (ability.gainPA) {
@@ -1134,7 +1368,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             )) {
               const applied = applyEffect(
                 ally,
-                { kind: "stat", stat: "critRate", amount: 10, percentage: true, turns: 2 },
+                { kind: "stat", stat: "critRate", amount: 10, turns: 2 },
                 state.round,
                 "poder-excesso",
               );
@@ -1162,16 +1396,19 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             : fieldStat(state, target, "defense");
           let damage = strikeDamage(
             power,
-            ability.multiplier * (allyBehavior?.damageMultiplier ?? 1) + (
-              ability.conditionalMultiplier
-              && (
-                (ability.conditionalMultiplier.actorEffect && actorHasConditionalEffect)
-                || (ability.conditionalMultiplier.targetEffect
-                  && target.effects.some((effect) => effect.kind === ability.conditionalMultiplier?.targetEffect))
+            (
+              ability.multiplier * (allyBehavior?.damageMultiplier ?? 1) + (
+                ability.conditionalMultiplier
+                && (
+                  (ability.conditionalMultiplier.actorEffect && actorHasConditionalEffect)
+                  || (ability.conditionalMultiplier.targetEffect
+                    && target.effects.some((effect) => effect.kind === ability.conditionalMultiplier?.targetEffect))
+                )
+                  ? ability.conditionalMultiplier.amount
+                  : 0
               )
-                ? ability.conditionalMultiplier.amount
-                : 0
-            ),
+            ) * (actor.proofDamageUnlocked && hasPassive(actor, "provacao-menor") ? 3 : 1)
+              * (hasPassive(actor, "furia-cao") && target.effects.some((effect) => effect.kind === "bleed") ? 2 : 1),
             defense,
             critical.hit,
             ability.defenseReduction,
@@ -1187,10 +1424,26 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           applyDefenses(state, target, damage);
           const damageReceived = targetHpBefore - target.hp;
           if (damageReceived > 0) {
+            if (target.alive && hasPassive(target, "furia-incontida")) {
+              const existingFury = target.effects.find((effect) =>
+                effect.kind === "stat" && effect.stat === "attack" && effect.sourceId === "furia-incontida",
+              );
+              const nextBonus = Math.min(50, (existingFury?.amount ?? 0) + 10);
+              if (existingFury) existingFury.amount = nextBonus;
+              else applyEffect(
+                target,
+                { kind: "stat", stat: "attack", amount: nextBonus },
+                state.round,
+                "furia-incontida",
+              );
+              addEvent(state, "passive-triggered", {
+                combatantId: target.id,
+                passiveId: "furia-incontida",
+                attackBonus: nextBonus,
+              });
+            }
             for (const henrietta of state.combatants.filter((combatant) =>
-              combatant.side === target.side
-              && alive(combatant)
-              && hasPassive(combatant, "mae-furiosa")
+              combatant.side === target.side && alive(combatant) && hasPassive(combatant, "mae-furiosa")
               && target.hp / target.maxHp < 0.3,
             )) {
               const precisionEffect = henrietta.effects.find((effect) =>
@@ -1360,7 +1613,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           state.rng = effectRoll.state;
           if (!effectRoll.hit) continue;
         }
-        if (ability.id === "fruto-tentacao" && effect.kind === "serpent-mark"
+        if (isSerpentFruit(ability.id) && effect.kind === "serpent-mark"
           && !target.effects.some((activeEffect) => activeEffect.kind === "serpent-mark")) {
           const markedTargets = state.combatants.flatMap((combatant) =>
             combatant.effects
@@ -1388,7 +1641,8 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         target.effects = target.effects.filter((effect) =>
           effect.kind !== ability.consumeTargetEffect
           && (ability.consumeTargetEffect !== "serpent-mark"
-            || (effect.sourceId !== "fruto-tentacao" && effect.sourceId !== "beijo-judas")),
+            || (!serpentFruitAbilityIds.has(effect.sourceId ?? "")
+              && !serpentKissAbilityIds.has(effect.sourceId ?? ""))),
         );
       }
       if (allyBehavior && connected) {
@@ -1524,7 +1778,8 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
   refreshThreatPassives(state);
   if (state.winner !== null) return state;
 
-  if (actionAbility?.passTurn !== true
+  if (!forcedStunnedPass
+    && (actionAbility?.passTurn !== true || resolvingPendingAttack)
     && (action.kind !== "item" || itemContinuesTurn)
     && actor.pa >= 10
     && state.queue[state.queueIndex] === actor.id) {
