@@ -17,7 +17,19 @@ export function stat(combatant: CombatantState, name: StatName): number {
   const percent = modifiers
     .filter((effect) => effect.percentage)
     .reduce((sum, effect) => sum + (effect.amount ?? 0), 0);
-  return base + flat + base * percent / 100;
+  const hasBeaverCrown = combatant.passives.includes("equipment-elmo-rei-castor")
+    || combatant.borrowedPassives.includes("equipment-elmo-rei-castor");
+  const beaverCrownBonus = hasBeaverCrown
+    && combatant.hp / combatant.maxHp > 0.5
+    && (name === "attack" || name === "imagination")
+    ? 20
+    : 0;
+  const speedScaling = name === "critRate"
+    && (combatant.passives.includes("equipment-cartola-magico")
+      || combatant.borrowedPassives.includes("equipment-cartola-magico"))
+    ? stat(combatant, "speed") * 2
+    : 0;
+  return base + flat + base * percent / 100 + beaverCrownBonus + speedScaling;
 }
 
 /**

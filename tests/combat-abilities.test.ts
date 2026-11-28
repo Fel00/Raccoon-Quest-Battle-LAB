@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createBattle } from "../packages/combat-engine/src/index.js";
-import { battleEncounters, companions, enemies, pipVariations } from "../packages/game-data/src/index.js";
+import { battleEncounters, companions, enemies, pipVariations, weapons } from "../packages/game-data/src/index.js";
 import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
-import { toCombatAbility } from "../apps/web/src/combatAbilities.js";
+import { toCombatAbility, toEquipmentCombatAbility } from "../apps/web/src/combatAbilities.js";
 
 describe("catalog combat ability mapping", () => {
   it("provides an executable mapping for every playable active ability", () => {
@@ -13,6 +13,21 @@ describe("catalog combat ability mapping", () => {
     );
 
     expect(unmapped).toEqual([]);
+  });
+
+  it("maps every active weapon description to a combat action", () => {
+    const activeWeapons = weapons.filter((weapon) => weapon.passiveOrActive.startsWith("Ativa"));
+    const abilities = activeWeapons.map((weapon) =>
+      toEquipmentCombatAbility(weapon.id, weapon.passiveOrActive),
+    );
+
+    expect(activeWeapons).toHaveLength(5);
+    expect(abilities).not.toContain(null);
+    expect(abilities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "equip-espelho-mao", transferDebuff: true, cooldownRounds: 2 }),
+      expect.objectContaining({ id: "equip-corrente-cadeado", cost: 5 }),
+      expect.objectContaining({ id: "equip-megafone", target: "allies" }),
+    ]));
   });
 
   it("provides executable active abilities for the default team and four test enemies", () => {
@@ -402,6 +417,50 @@ describe("catalog combat ability mapping", () => {
     expect(chooseEnemyAction(state, state.combatants[0])).toEqual({
       combatantId: "besta",
       kind: "pass",
+    });
+  });
+
+  it("lets the Fera Imortal remove the Besta's alternate-turn skip", () => {
+    const beast = companions.find((character) => character.id === "besta")!;
+    const state = createBattle({
+      seed: 56,
+      combatants: [
+        {
+          id: beast.id,
+          name: beast.name,
+          side: "a",
+          combatClass: beast.class,
+          maxHp: beast.stats.hp,
+          attack: beast.stats.attack,
+          imagination: beast.stats.imagination,
+          defense: beast.stats.defense,
+          speed: beast.stats.speed,
+          abilities: beast.abilities.flatMap((ability) => {
+            const mapped = toCombatAbility(ability);
+            return mapped ? [mapped] : [];
+          }),
+          passives: [
+            ...beast.abilities.filter((ability) => ability.kind === "passive").map((ability) => ability.id),
+            "equipment-pele-besta",
+          ],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    state.actions.push({ combatantId: beast.id, kind: "ability", abilityId: "previous-turn" });
+
+    expect(chooseEnemyAction(state, state.combatants[0]!)).toMatchObject({
+      combatantId: beast.id,
+      kind: "ability",
     });
   });
 

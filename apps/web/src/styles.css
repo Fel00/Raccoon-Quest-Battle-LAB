@@ -439,7 +439,9 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .guide-equipment-card div { display: grid; gap: 4px; }
 .guide-equipment-card .equipment-real-name { margin-top: -3px; }
 .guide-equipment-card div > span { color: #c6ad76; font-size: 11px; }
+.guide-equipment-card div > small:not(.equipment-real-name) { color: #bfb79f; font-size: 11px; line-height: 1.35; }
 .guide-equipment-card p { margin: 3px 0 0; color: #d1cab2; font-size: 12px; line-height: 1.42; }
+.enemy-analysis { color: #f0d98a; }
 .menu-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .team-screen { height: 100vh; min-height: 680px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; padding-top: 18px; padding-bottom: 12px; }
 .team-screen .topbar { margin-bottom: 10px; }

@@ -31,7 +31,7 @@ import {
   type ResolvedTeam,
   type TeamSelection,
 } from "@raccoon/game-rules";
-import { toCombatAbility } from "./combatAbilities.js";
+import { toCombatAbility, toEquipmentCombatAbility } from "./combatAbilities.js";
 import { chooseEnemyAction } from "./combatAI.js";
 
 type Screen = "menu" | "team" | "encounters" | "guide" | "combat";
@@ -77,6 +77,34 @@ function findAbilityRecord(abilityId: string) {
     .find((ability) => ability.id === abilityId);
 }
 
+function equipmentPassiveId(equipmentId: string): string {
+  return `equipment-${equipmentId}`;
+}
+
+function equipmentHasPassive(equipment: (typeof weapons)[number]): boolean {
+  return /^passiva\b/i.test(equipment.passiveOrActive);
+}
+
+function equipmentForPassive(passiveId: string) {
+  return [...weapons, ...hats].find((equipment) =>
+    equipmentHasPassive(equipment) && equipmentPassiveId(equipment.id) === passiveId,
+  );
+}
+
+function equipmentStatsLabel(equipment: (typeof weapons)[number]): string {
+  const labels: Record<string, string> = {
+    hp: "Vida",
+    attack: "Ataque",
+    imagination: "Imaginação",
+    defense: "Defesa",
+    speed: "Velocidade",
+  };
+  const stats = Object.entries(equipment.stats)
+    .filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] !== 0)
+    .map(([key, value]) => `${value > 0 ? "+" : ""}${value} ${labels[key] ?? key}`);
+  return stats.length > 0 ? stats.join(" · ") : "Nenhum bônus de atributo";
+}
+
 function describeBattleEvent(event: BattleState["events"][number]): { description: string; combatantIds: string[] } | null {
   const entry = (description: string, ...combatantIds: unknown[]) => ({
     description,
@@ -90,6 +118,7 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     malediction: "Maldição",
     cooperation: "Cooperação",
     "grand-band": "Uma banda grandiosa",
+    "hidden-immunity": "Imunidade a Escondido",
     "field-effect-applied": "efeito de campo",
     "stun-immunity": "Imunidade a Atordoamento",
     instability: "Instabilidade",
@@ -101,8 +130,13 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     stat: "alteração de atributo",
     "sala-brincadeira": "Sala da brincadeira",
   };
-  const abilityName = (id: unknown) =>
-    findAbilityRecord(String(id ?? ""))?.name ?? String(id ?? "habilidade");
+  const abilityName = (id: unknown) => {
+    const abilityId = String(id ?? "");
+    return findAbilityRecord(abilityId)?.name
+      ?? equipmentForPassive(abilityId)?.mundaneName
+      ?? weapons.find((weapon) => `equip-${weapon.id}` === abilityId)?.mundaneName
+      ?? (abilityId || "habilidade");
+  };
 
   switch (event.type) {
     case "ability-used":
@@ -230,9 +264,43 @@ function buildPlayerCombatant(
   member: ResolvedTeam["members"][number],
 ): CombatantSetup {
   const character = findCharacterRecord(member.characterId);
-  const passiveIds = character?.abilities
+  const characterPassives = character?.abilities
     .filter((ability) => ability.kind === "passive")
     .map((ability) => ability.id) ?? [];
+  const equippedWeapon = member.weaponId
+    ? weapons.find((weapon) => weapon.id === member.weaponId)
+    : undefined;
+  const equippedHat = member.hatId
+    ? hats.find((hat) => hat.id === member.hatId)
+    : undefined;
+  if (member.weaponId && !equippedWeapon) {
+    throw new Error(`Unknown equipped weapon: ${member.weaponId}`);
+  }
+  if (member.hatId && !equippedHat) {
+    throw new Error(`Unknown equipped hat: ${member.hatId}`);
+  }
+  const equippedItems = [equippedWeapon, equippedHat]
+    .filter((equipment): equipment is (typeof weapons)[number] => equipment !== undefined);
+  const equipmentPassives = equippedItems
+    .filter(equipmentHasPassive)
+    .map((equipment) => equipmentPassiveId(equipment.id));
+  const passives = [...characterPassives, ...equipmentPassives];
+  const isPip = member.characterId.startsWith("pip-");
+  const abilities = character?.abilities.flatMap((ability) => {
+    const combatAbility = toCombatAbility(ability);
+    if (!combatAbility) return [];
+    if (isPip && member.hatId === "boina-vovo" && ability.id === "mochila-suprimentos") {
+      combatAbility.heal = { stat: "imagination", multiplier: 2 };
+    }
+    return [combatAbility];
+  }) ?? [];
+  const weaponAbility = equippedWeapon
+    ? toEquipmentCombatAbility(equippedWeapon.id, equippedWeapon.passiveOrActive)
+    : null;
+  if (equippedWeapon?.passiveOrActive.startsWith("Ativa") && !weaponAbility) {
+    throw new Error(`Missing combat ability mapping for equipped weapon: ${equippedWeapon.id}`);
+  }
+  if (weaponAbility) abilities.push(weaponAbility);
   return {
     id: member.characterId,
     name: member.characterName,
@@ -245,14 +313,12 @@ function buildPlayerCombatant(
     speed: member.stats.speed,
     precision: 100,
     critRate: 10,
-    abilities: character?.abilities.flatMap((ability) => {
-      const combatAbility = toCombatAbility(ability);
-      return combatAbility ? [combatAbility] : [];
-    }) ?? [],
-    passives: passiveIds,
-    usesProof: member.characterId === "falso-profeta",
-    rigido: passiveIds.includes("rigido"),
-    extraFlasks: passiveIds.includes("setup-laboratorio") ? 2 : 0,
+    abilities,
+    passives,
+    usesProof: member.characterId === "falso-profeta" || equipmentPassives.includes(equipmentPassiveId("manto-arauto")),
+    rigido: characterPassives.includes("rigido"),
+    extraFlasks: characterPassives.includes("setup-laboratorio") ? 2 : 0,
+    surviveLethalOnce: member.hatId === "coroa-fast-food",
   };
 }
 
@@ -940,6 +1006,14 @@ function App() {
                       <strong>{equipment.mundaneName}</strong>
                       <small className="equipment-real-name">({equipment.name})</small>
                       <span>{equipment.kind === "weapon" ? "Arma" : "Chapéu"} · Tier {equipment.tier}</span>
+                      <small>Atributos: {equipmentStatsLabel(equipment)}</small>
+                      <small>Classes permitidas: {equipment.restrictions?.join(", ") ?? "Todas"}</small>
+                      {equipment.kind === "hat" && equipment.enablesPipVariation && (
+                        <small>
+                          Pip ativado: {pipVariations.find((pip) => pip.id === equipment.enablesPipVariation)?.name
+                            ?? equipment.enablesPipVariation}
+                        </small>
+                      )}
                       <p>{equipment.passiveOrActive}</p>
                     </div>
                   </section>
@@ -1240,6 +1314,9 @@ function CombatScreen({
   const [historyOpen, setHistoryOpen] = useState(false);
   const enemiesInBattle = battle.combatants.filter((combatant) => combatant.side === "b");
   const allies = battle.combatants.filter((combatant) => combatant.side === "a");
+  const tacticalAnalysisAvailable = allies.some((ally) =>
+    ally.alive && ally.passives.includes(equipmentPassiveId("oculos-natacao")),
+  );
   const [pendingTargetAbilityId, setPendingTargetAbilityId] = useState<string | null>(null);
   const pendingTargetAbility = active?.abilities.find((ability) => ability.id === pendingTargetAbilityId);
   const pendingAttack = active?.pendingAttack;
@@ -1288,6 +1365,12 @@ function CombatScreen({
   const copiedPassives = active?.borrowedPassives
     .map(findAbilityRecord)
     .filter((ability) => ability?.kind === "passive") ?? [];
+  const equipmentPassives = [...new Set([
+    ...(active?.passives ?? []),
+    ...(active?.borrowedPassives ?? []),
+  ])]
+    .map(equipmentForPassive)
+    .filter((equipment): equipment is NonNullable<typeof equipment> => equipment !== undefined);
   const pendingAttackTarget = pendingAttack
     ? battle.combatants.find((combatant) => combatant.id === pendingAttack.targetId)
     : undefined;
@@ -1305,9 +1388,11 @@ function CombatScreen({
       "profecia-fazenda",
       "profecia-inevitavel",
     ].includes(ability.id));
+  const proofEquipment = hats.find((hat) => hat.id === "manto-arauto");
   const proofDetails = [
     `Contador compartilhado da batalha: ${battle.proof} acúmulos.`,
-    "Efeitos que usam a contagem de Prova:",
+    "Fontes e efeitos que participam da Prova:",
+    ...(proofEquipment ? [`${proofEquipment.mundaneName}: ${proofEquipment.passiveOrActive}`] : []),
     ...proofEffects.map((ability) => `${ability.name}: ${ability.description}`),
   ].join("\n\n");
   const eventLog = battle.events.flatMap((event, index) => {
@@ -1455,6 +1540,7 @@ function CombatScreen({
       "imaginary-barrier": { icon: "✨", label: "Barreira Imaginária" },
       "stun-immunity": { icon: "🎵", label: "Imune a Atordoamento" },
       "ability-seal": { icon: "🚫", label: "Habilidade bloqueada" },
+      "hidden-immunity": { icon: "⛓", label: "Não pode ficar Escondido" },
       malediction: { icon: "☠", label: "Maldição" },
       cooperation: { icon: "🤝", label: "Cooperação" },
       "grand-band": { icon: "🎼", label: "Uma banda grandiosa" },
@@ -1694,6 +1780,11 @@ function CombatScreen({
                 <strong>{enemy.name}</strong>
                 <div className="hp-bar"><span style={{ width: `${Math.max(0, enemy.hp / enemy.maxHp * 100)}%` }} /></div>
                 <small>{displayHp(enemy.hp)}/{displayHp(enemy.maxHp)} HP</small>
+                {tacticalAnalysisAvailable && (
+                  <small className="enemy-analysis" aria-label={`${enemy.hp}/${enemy.maxHp} HP, ${enemy.pa} PA, ${stat(enemy, "defense")} Defesa`}>
+                    {enemy.hp}/{enemy.maxHp} HP · {enemy.pa} PA · {stat(enemy, "defense")} Defesa
+                  </small>
+                )}
                 {renderStatuses(enemy)}
               </div>
             </div>
@@ -1783,21 +1874,23 @@ function CombatScreen({
                 ) : !pendingTargetAbility && active.abilities.map((ability) => {
                   const belowHealthThreshold = ability.useBelowHealthFraction === undefined
                     || active.hp / active.maxHp < ability.useBelowHealthFraction;
+                  const cooldownUntil = active.abilityReadyRounds[ability.id] ?? 0;
+                  const onCooldown = cooldownUntil > battle.round;
                   const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
                   const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
                   return (
                     <button
                       key={ability.id}
                       type="button"
-                      disabled={!belowHealthThreshold}
-                      title={source?.description}
+                      disabled={!belowHealthThreshold || onCooldown}
+                      title={source?.description ?? ability.description}
                       onClick={() => {
                         if (hasTarget) setPendingTargetAbilityId(ability.id);
                         else applyAction(ability.id, ability.target === "self" ? active.id : undefined);
                       }}
                     >
                       {ability.name}
-                      <small>{ability.cost ?? 10} PA</small>
+                      <small>{onCooldown ? `Recarga: ${cooldownUntil - battle.round} rodada(s)` : `${ability.cost ?? 10} PA`}</small>
                     </button>
                   );
                 })}
@@ -1821,10 +1914,15 @@ function CombatScreen({
                 )}
               </>
             ) : null}
-            {(activePassives.length > 0 || copiedPassives.length > 0) && !pendingTargetAbility && (
+            {(activePassives.length > 0 || copiedPassives.length > 0 || equipmentPassives.length > 0) && !pendingTargetAbility && (
               <div className="active-passives" aria-label={`Passivas de ${active?.name}`}>
                 <strong>Passivas</strong>
                 <ul>
+                  {equipmentPassives.map((equipment) => (
+                    <li key={equipment.id} title={equipment.passiveOrActive}>
+                      <b>{equipment.mundaneName}</b>
+                    </li>
+                  ))}
                   {activePassives.map((passive) => (
                     <li key={passive.id} title={passive.description}>
                       <b>{passive.name}</b>

@@ -10,6 +10,19 @@ function pickTarget(state: BattleState, enemy: CombatantState, candidates: Comba
   return weakest[Math.min(offset, weakest.length - 1)];
 }
 
+function hasTransferableDebuff(combatant: CombatantState): boolean {
+  return combatant.effects.some((effect) =>
+    effect.kind === "bleed"
+    || effect.kind === "stun"
+    || effect.kind === "corrosion"
+    || effect.kind === "instability"
+    || effect.kind === "malediction"
+    || effect.kind === "serpent-mark"
+    || effect.kind === "ability-seal"
+    || (effect.kind === "stat" && (effect.amount ?? 0) < 0),
+  );
+}
+
 type AbilityChoice = {
   ability: CombatantState["abilities"][number];
   target: CombatantState | undefined;
@@ -75,7 +88,10 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
 export function chooseEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction {
   if (enemy.passives.includes("sono-eterno") || enemy.passives.includes("sono-eterno-chefe")) {
     const previousTurns = state.actions.filter((action) => action.combatantId === enemy.id).length;
-    if (enemy.passives.includes("sono-eterno") && previousTurns > 0 && previousTurns % 2 === 1) {
+    if (enemy.passives.includes("sono-eterno")
+      && !enemy.passives.includes("equipment-pele-besta")
+      && previousTurns > 0
+      && previousTurns % 2 === 1) {
       return { combatantId: enemy.id, kind: "pass" };
     }
 
@@ -96,7 +112,9 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       ? bleedingTargets.sort((left, right) => left.hp - right.hp)[0]
       : pickTarget(state, enemy, validTargets);
     const abilities = enemy.abilities.filter((ability) =>
-      ability.target === "enemy" || ability.target === "enemies",
+      ((ability.target === "enemy" || ability.target === "enemies") || ability.id.startsWith("equip-"))
+      && (enemy.abilityReadyRounds[ability.id] ?? 0) <= state.round
+      && (!ability.transferDebuff || hasTransferableDebuff(enemy)),
     );
     const ability = abilities.length > 0
       ? abilities[Math.abs(state.rng ^ previousTurns) % abilities.length]
@@ -107,7 +125,9 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
         combatantId: enemy.id,
         kind: "ability",
         abilityId: ability.id,
-        targetId: ability.target === "enemy" ? target?.id : undefined,
+        targetId: ability.target === "enemy" || ability.target === "any"
+          ? target?.id
+          : ability.target === "self" ? enemy.id : undefined,
       }
       : { combatantId: enemy.id, kind: "pass" };
   }
@@ -149,6 +169,8 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     && combatant.hp > 0,
   );
   const choices = enemy.abilities.flatMap((ability): AbilityChoice[] => {
+    if ((enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) return [];
+    if (ability.transferDebuff && !hasTransferableDebuff(enemy)) return [];
     if (ability.copyLastAbility && (!state.lastAbility?.power || !state.lastAbility.multiplier)) return [];
     if (ability.useBelowHealthFraction !== undefined
       && enemy.hp / enemy.maxHp >= ability.useBelowHealthFraction) return [];

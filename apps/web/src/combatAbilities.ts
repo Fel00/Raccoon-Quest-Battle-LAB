@@ -627,6 +627,60 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
 };
 
+const equipmentActiveAbilities: Record<string, Omit<AbilityDef, "id" | "description">> = {
+  "guarda-chuva-velho": {
+    name: "Postura Defensiva",
+    cost: 10,
+    target: "self",
+    selfEffects: [{ kind: "stat", stat: "defense", amount: 10, turns: 1 }],
+  },
+  "espelho-mao": {
+    name: "Reflexo Invertido",
+    cost: 10,
+    target: "enemy",
+    transferDebuff: true,
+    cooldownRounds: 2,
+  },
+  "tubo-pvc": {
+    name: "Disparo de Ar Comprimido",
+    cost: 10,
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+    effects: [{ kind: "stat", stat: "speed", amount: -1, rounds: 1 }],
+  },
+  "corrente-cadeado": {
+    name: "Aprisionar Passos",
+    cost: 5,
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "hidden-immunity", rounds: 2 }],
+  },
+  megafone: {
+    name: "Clamor Amplificado",
+    cost: 10,
+    target: "allies",
+    effects: [
+      { kind: "stat", stat: "attack", amount: 5, rounds: 1 },
+      { kind: "stat", stat: "imagination", amount: 5, rounds: 1 },
+    ],
+  },
+};
+
+export function toEquipmentCombatAbility(
+  weaponId: string,
+  description: string,
+): AbilityDef | null {
+  const definition = equipmentActiveAbilities[weaponId];
+  if (!definition) return null;
+  return {
+    id: `equip-${weaponId}`,
+    description,
+    ...definition,
+  };
+}
+
 const statNames: Array<[RegExp, EffectDef["stat"]]> = [
   [/imagina(?:ç|c)[aã]o/i, "imagination"],
   [/defesa/i, "defense"],

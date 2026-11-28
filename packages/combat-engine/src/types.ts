@@ -26,7 +26,8 @@ export type EffectKind =
   | "ability-seal"
   | "malediction"
   | "cooperation"
-  | "grand-band";
+  | "grand-band"
+  | "hidden-immunity";
 
 /**
  * Duração em turnos cai na ação seguinte do portador (não na ação que aplicou).
@@ -47,6 +48,7 @@ export interface EffectDef {
 export interface AbilityDef {
   id: string;
   name: string;
+  description?: string;
   /** Substitui os 10 PA quando presente. R-L11. */
   cost?: number;
   target: "enemy" | "ally" | "any" | "self" | "enemies" | "allies" | "none";
@@ -106,6 +108,8 @@ export interface AbilityDef {
     rounds: number;
     description: string;
   };
+  cooldownRounds?: number;
+  transferDebuff?: boolean;
   summon?: {
     templates: CombatantSetup[];
     count?: number;
@@ -210,6 +214,11 @@ export interface CombatantState {
   lastStunnedRound?: number;
   lastHiddenGainRound?: number;
   nextAttackCritBonus: number;
+  /** Ability id to round index when the ability is available again. */
+  abilityReadyRounds: Record<string, number>;
+  nextRoundPaBonus: number;
+  passedTurnThisRound: boolean;
+  offensiveActionThisRound: boolean;
   pendingAttack?: { abilityId: string; targetId?: string; multiplier: number; area?: boolean };
   stunnedTurnHealingFractions: number[];
   slowSteadyPassCount: number;
