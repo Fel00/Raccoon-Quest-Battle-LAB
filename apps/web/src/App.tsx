@@ -473,13 +473,13 @@ function CatalogPicker({
                   <div className="detail-identity">
                     <Sprite
                       id={selectedEquipment.id}
-                      name={selectedEquipment.name}
+                      name={selectedEquipment.mundaneName}
                       folder={selectedEquipment.kind === "hat" ? "hats" : "weapons"}
                     />
                     <div>
                       <p className="eyebrow">Tier {selectedEquipment.tier}</p>
-                      <h3>{selectedEquipment.name}</h3>
-                      <strong>{selectedEquipment.mundaneName}</strong>
+                      <h3>{selectedEquipment.mundaneName}</h3>
+                      <small className="equipment-real-name">({selectedEquipment.name})</small>
                     </div>
                   </div>
                   <div className="equipment-meta detail-meta">
@@ -546,19 +546,21 @@ function CatalogPicker({
                 >
                   <Sprite
                     id={record.id}
-                    name={record.name}
+                    name={kind === "character" ? record.name : record.mundaneName}
                     folder={kind === "character" ? "characters" : kind === "hat" ? "hats" : "weapons"}
                   />
-                  <strong>{record.name}</strong>
+                  <strong>{kind === "character" ? record.name : record.mundaneName}</strong>
                   {kind === "character" ? (
                     <span>{record.race} · {record.class}</span>
-                  ) : picker.index === 0 && kind === "hat" ? (
-                    <span className="rail-variation">
-                      {pipVariations.find((pip) => pip.id === record.enablesPipVariation)?.name ?? "Pip (Adventure)"}
-                      <small>{record.mundaneName}</small>
-                    </span>
                   ) : (
-                    <span>{record.mundaneName}</span>
+                    <span className="catalog-option-meta">
+                      <small className="equipment-real-name">({record.name})</small>
+                      {picker.index === 0 && kind === "hat" && (
+                        <span className="rail-variation">
+                          {pipVariations.find((pip) => pip.id === record.enablesPipVariation)?.name ?? "Pip (Adventure)"}
+                        </span>
+                      )}
+                    </span>
                   )}
                 </button>
               ))}
@@ -933,9 +935,10 @@ function App() {
               <div className="guide-equipment-grid">
                 {[...weapons, ...hats].map((equipment) => (
                   <section className="guide-equipment-card" key={equipment.id}>
-                    <Sprite id={equipment.id} name={equipment.name} folder={equipment.kind === "weapon" ? "weapons" : "hats"} />
+                    <Sprite id={equipment.id} name={equipment.mundaneName} folder={equipment.kind === "weapon" ? "weapons" : "hats"} />
                     <div>
-                      <strong>{equipment.name}</strong>
+                      <strong>{equipment.mundaneName}</strong>
+                      <small className="equipment-real-name">({equipment.name})</small>
                       <span>{equipment.kind === "weapon" ? "Arma" : "Chapéu"} · Tier {equipment.tier}</span>
                       <p>{equipment.passiveOrActive}</p>
                     </div>
@@ -1001,8 +1004,9 @@ function App() {
             <div className="slots">
               {team.members.map((member, index) => {
                 const pip = index === 0;
-                const pipHat = hats.find((hat) => hat.id === member.hatId);
-                const effectivePipId = pipHat?.enablesPipVariation ?? "pip-adventure";
+                const selectedHat = hats.find((hat) => hat.id === member.hatId);
+                const memberWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
+                const effectivePipId = selectedHat?.enablesPipVariation ?? "pip-adventure";
                 const selected = pip
                   ? pipVariations.find((character) => character.id === effectivePipId)
                   : companions.find((character) => character.id === member.characterId);
@@ -1018,8 +1022,10 @@ function App() {
                       {pip ? (
                         <button className="selection-button" type="button" onClick={() => setPicker({ index, kind: "hat" })}>
                           <span>Pip · {selected?.class}</span>
-                          <strong>{pipHat?.name ?? "Adventure · sem chapéu"}</strong>
-                          <small>Troque o chapéu para mudar a variação, classe e habilidades</small>
+                          <strong>{selectedHat?.mundaneName ?? "Adventure · sem chapéu"}</strong>
+                          {selectedHat
+                            ? <small className="equipment-real-name">({selectedHat.name})</small>
+                            : <small>Troque o chapéu para mudar a variação, classe e habilidades</small>}
                         </button>
                       ) : (
                         <button className="selection-button" type="button" onClick={() => setPicker({ index, kind: "character" })}>
@@ -1036,7 +1042,8 @@ function App() {
                           onClick={() => setPicker({ index, kind: "hat" })}
                         >
                           <span>Chapéu</span>
-                          <strong>{hats.find((item) => item.id === member.hatId)?.name ?? "Nenhum"}</strong>
+                          <strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong>
+                          {selectedHat && <small className="equipment-real-name">({selectedHat.name})</small>}
                         </button>
                       )}
                       <button
@@ -1046,7 +1053,8 @@ function App() {
                         onClick={() => setPicker({ index, kind: "weapon" })}
                       >
                         <span>Arma</span>
-                        <strong>{weapons.find((item) => item.id === member.weaponId)?.name ?? "Nenhuma"}</strong>
+                        <strong>{memberWeapon?.mundaneName ?? "Nenhuma"}</strong>
+                        {memberWeapon && <small className="equipment-real-name">({memberWeapon.name})</small>}
                       </button>
                     </div>
                   </article>
