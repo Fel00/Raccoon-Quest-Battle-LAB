@@ -57,6 +57,27 @@ function hasEquipment(combatant: CombatantState, equipmentId: string): boolean {
   return hasPassive(combatant, `equipment-${equipmentId}`);
 }
 
+function isSerpentVisorEffect(effect: ActiveEffect): boolean {
+  return effect.sourceId === serpentVisorSourceId;
+}
+
+function hasSerpentVisorMark(combatant: CombatantState): boolean {
+  return combatant.effects.some((effect) =>
+    effect.kind === "serpent-mark" && isSerpentVisorEffect(effect),
+  );
+}
+
+function replaceableSerpentMarks(state: BattleState): Array<{
+  combatant: CombatantState;
+  effect: ActiveEffect;
+}> {
+  return state.combatants.flatMap((combatant) =>
+    combatant.effects
+      .filter((effect) => effect.kind === "serpent-mark" && !isSerpentVisorEffect(effect))
+      .map((effect) => ({ combatant, effect })),
+  );
+}
+
 function isPip(combatant: CombatantState): boolean {
   return combatant.spriteId.startsWith("pip-");
 }
@@ -81,6 +102,7 @@ export function getProofSources(state: BattleState): Array<{
   });
 }
 
+const serpentVisorSourceId = "equipment-olhos-serpente";
 const serpentFruitAbilityIds = new Set(["fruto-tentacao", "fruto-chefe"]);
 const serpentKissAbilityIds = new Set(["beijo-judas", "beijo-chefe"]);
 
@@ -212,6 +234,15 @@ function availableSummonSlots(state: BattleState, actor: CombatantState, ability
       (summon.maxAlive ?? Infinity) - sourceCount,
       (summon.teamMaxAlive ?? Infinity) - teamCount,
     ),
+  );
+}
+
+function clearReplaceableSerpentMark(combatant: CombatantState): void {
+  combatant.effects = combatant.effects.filter((effect) =>
+    isSerpentVisorEffect(effect)
+    || (effect.kind !== "serpent-mark"
+      && !serpentFruitAbilityIds.has(effect.sourceId ?? "")
+      && !serpentKissAbilityIds.has(effect.sourceId ?? "")),
   );
 }
 
@@ -895,22 +926,43 @@ function applyEffect(
 }
 
 function reapplySnakeEyeMark(state: BattleState, combatant: CombatantState): void {
-  const sourceId = "equipment-olhos-serpente";
-  combatant.effects = combatant.effects.filter((effect) => effect.sourceId !== sourceId);
-  const markedTargets = state.combatants.flatMap((candidate) =>
-    candidate.effects
-      .filter((effect) => effect.kind === "serpent-mark")
-      .map((effect) => ({ combatant: candidate, effect })),
+  const mark = combatant.effects.find((effect) =>
+    effect.kind === "serpent-mark" && isSerpentVisorEffect(effect),
   );
-  if (markedTargets.length >= 2) {
-    const oldest = markedTargets.sort((left, right) =>
-      (left.effect.sequence ?? 0) - (right.effect.sequence ?? 0),
-    )[0];
-    if (oldest) clearSerpentMark(oldest.combatant);
+  if (!mark) {
+    if (combatant.effects.some((effect) => effect.kind === "serpent-mark")) {
+      clearReplaceableSerpentMark(combatant);
+    }
+    const markedTargets = replaceableSerpentMarks(state);
+    if (markedTargets.length >= 2) {
+      const oldest = markedTargets.sort((left, right) =>
+        (left.effect.sequence ?? 0) - (right.effect.sequence ?? 0),
+      )[0];
+      if (oldest) clearReplaceableSerpentMark(oldest.combatant);
+    }
+    applyEffect(combatant, { kind: "serpent-mark" }, state.round, serpentVisorSourceId);
+  } else {
+    mark.turnsLeft = undefined;
+    mark.roundsLeft = undefined;
   }
-  applyEffect(combatant, { kind: "serpent-mark" }, state.round, sourceId);
   for (const statName of ["attack", "imagination"] as const) {
-    applyEffect(combatant, { kind: "stat", stat: statName, amount: 20 }, state.round, sourceId);
+    const bonus = combatant.effects.find((effect) =>
+      effect.kind === "stat"
+      && effect.stat === statName
+      && isSerpentVisorEffect(effect),
+    );
+    if (bonus) {
+      bonus.amount = 20;
+      bonus.turnsLeft = undefined;
+      bonus.roundsLeft = undefined;
+    } else {
+      applyEffect(
+        combatant,
+        { kind: "stat", stat: statName, amount: 20 },
+        state.round,
+        serpentVisorSourceId,
+      );
+    }
   }
 }
 
@@ -1085,7 +1137,9 @@ function endOfActorAction(
     effect.turnsLeft === undefined || effect.turnsLeft > 0,
   );
   if (actor.neutralizeStatusModsAfterNextAction) {
-    actor.effects = actor.effects.filter((effect) => effect.kind !== "stat");
+    actor.effects = actor.effects.filter((effect) =>
+      effect.kind !== "stat" || isSerpentVisorEffect(effect),
+    );
     actor.neutralizeStatusModsAfterNextAction = false;
   }
 }
@@ -1463,8 +1517,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       const opponents = state.combatants.filter((combatant) =>
         combatant.side !== actor.side && alive(combatant),
       );
-      const removedEffects = opponents.reduce((total, combatant) => total + combatant.effects.length, 0);
-      for (const opponent of opponents) opponent.effects = [];
+      const removedEffects = opponents.reduce((total, combatant) =>
+        total + combatant.effects.filter((effect) => !isSerpentVisorEffect(effect)).length, 0);
+      for (const opponent of opponents) {
+        opponent.effects = opponent.effects.filter(isSerpentVisorEffect);
+      }
       ability = { ...ability, hits: removedEffects };
       for (let index = 0; index < removedEffects; index += 1) {
         heal(state, actor, actor.maxHp * 0.1, actor);
@@ -1621,8 +1678,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       let connected = !ability.power;
       const targetsAlly = ability.target === "any" && target.side === actor.side;
       const allyBehavior = targetsAlly ? ability.allyTargetEffect : undefined;
-      if (isSerpentFruit(ability.id) && target.effects.some((effect) => effect.kind === "serpent-mark")) {
-        clearSerpentMark(target);
+      if (isSerpentFruit(ability.id)
+        && target.effects.some((effect) => effect.kind === "serpent-mark")
+        && !hasSerpentVisorMark(target)) {
+        clearReplaceableSerpentMark(target);
       }
       if (ability.gainPA) {
         target.pa += ability.gainPA;
@@ -2088,6 +2147,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
       for (const effect of ability.effects ?? []) {
         if (ability.power) continue;
+        if (isSerpentFruit(ability.id) && hasSerpentVisorMark(target)) continue;
         if (effect.chance !== undefined) {
           const effectRoll = roll(state.rng, effect.chance);
           state.rng = effectRoll.state;
@@ -2095,16 +2155,12 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         }
         if (isSerpentFruit(ability.id) && effect.kind === "serpent-mark"
           && !target.effects.some((activeEffect) => activeEffect.kind === "serpent-mark")) {
-          const markedTargets = state.combatants.flatMap((combatant) =>
-            combatant.effects
-              .filter((activeEffect) => activeEffect.kind === "serpent-mark")
-              .map((activeEffect) => ({ combatant, effect: activeEffect })),
-          );
+          const markedTargets = replaceableSerpentMarks(state);
           if (markedTargets.length >= 2) {
             const oldest = markedTargets.sort((left, right) =>
               (left.effect.sequence ?? 0) - (right.effect.sequence ?? 0),
             )[0];
-            clearSerpentMark(oldest.combatant);
+            if (oldest) clearReplaceableSerpentMark(oldest.combatant);
           }
         }
         const applied = applyCombatEffect(state, target, effect, state.round, ability.id, ++state.effectSequence, actor.side, actor);
@@ -2126,16 +2182,22 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
       if (ability.removeTargetEffect) {
         const previousLength = target.effects.length;
-        target.effects = target.effects.filter((effect) => effect.kind !== ability.removeTargetEffect);
+        target.effects = target.effects.filter((effect) =>
+          effect.kind !== ability.removeTargetEffect
+          || (ability.removeTargetEffect === "serpent-mark" && isSerpentVisorEffect(effect)),
+        );
         if (target.effects.length !== previousLength) {
           addEvent(state, "effect-ended", { combatantId: target.id, effect: ability.removeTargetEffect });
         }
       }
       if (ability.consumeTargetEffect) {
-        if (ability.consumeTargetEffect === "serpent-mark") {
+        if (ability.consumeTargetEffect === "serpent-mark" && serpentKissAbilityIds.has(ability.id)) {
           clearSerpentMark(target);
         } else {
-          target.effects = target.effects.filter((effect) => effect.kind !== ability.consumeTargetEffect);
+          target.effects = target.effects.filter((effect) =>
+            effect.kind !== ability.consumeTargetEffect
+            || (ability.consumeTargetEffect === "serpent-mark" && isSerpentVisorEffect(effect)),
+          );
         }
       }
       if (allyBehavior && connected) {
@@ -2147,16 +2209,12 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         }
         if (allyBehavior.actorEffects?.some((effect) => effect.kind === "serpent-mark")) {
           clearSerpentMark(actor);
-          const marks = state.combatants.flatMap((combatant) =>
-            combatant.effects
-              .filter((effect) => effect.kind === "serpent-mark")
-              .map((effect) => ({ combatant, effect })),
-          );
+          const marks = replaceableSerpentMarks(state);
           if (marks.length >= 2) {
             const oldest = marks.sort((left, right) =>
               (left.effect.sequence ?? 0) - (right.effect.sequence ?? 0),
             )[0];
-            clearSerpentMark(oldest.combatant);
+            if (oldest) clearReplaceableSerpentMark(oldest.combatant);
           }
         }
         for (const effect of allyBehavior.actorEffects ?? []) {

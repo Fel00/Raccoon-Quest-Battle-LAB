@@ -32,6 +32,192 @@ function combatant(
 }
 
 describe("equipment combat abilities", () => {
+  it("keeps the corruption visor mark and bonuses indefinitely through status neutralization", () => {
+    const state = battleWith(
+      combatant("wearer", "a", {
+        passives: ["equipment-olhos-serpente"],
+        attack: 30,
+        imagination: 30,
+      }),
+      combatant("enemy", "b"),
+    );
+    const wearer = state.combatants[0]!;
+    const visorEffects = () => wearer.effects.filter(
+      (effect) => effect.sourceId === "equipment-olhos-serpente",
+    );
+
+    expect(visorEffects()).toHaveLength(3);
+    expect(visorEffects().every((effect) => effect.turnsLeft === undefined
+      && effect.roundsLeft === undefined)).toBe(true);
+    expect(stat(wearer, "attack")).toBe(50);
+    expect(stat(wearer, "imagination")).toBe(50);
+
+    wearer.neutralizeStatusModsAfterNextAction = true;
+    wearer.pa = 10;
+    state.activeId = wearer.id;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+    applyAction(state, { combatantId: wearer.id, kind: "pass" });
+    for (let round = 0; round < 3; round += 1) startRound(state);
+
+    expect(visorEffects()).toHaveLength(3);
+    expect(stat(wearer, "attack")).toBe(50);
+    expect(stat(wearer, "imagination")).toBe(50);
+  });
+
+  it("clears the corruption visor mark when its wearer receives healing", () => {
+    const state = startRound(createBattle({
+      seed: 817,
+      combatants: [
+        combatant("wearer", "a", {
+          hp: 400,
+          passives: ["equipment-olhos-serpente"],
+        }),
+        combatant("healer", "a", {
+          abilities: [{
+            id: "healing-touch",
+            name: "Healing Touch",
+            target: "ally",
+            heal: { flat: 10 },
+          }],
+        }),
+        combatant("enemy", "b"),
+      ],
+    }));
+    const wearer = state.combatants[0]!;
+    const healer = state.combatants[1]!;
+    healer.pa = 10;
+    state.activeId = healer.id;
+    state.queue = [healer.id];
+    state.queueIndex = 0;
+
+    applyAction(state, {
+      combatantId: healer.id,
+      kind: "ability",
+      abilityId: "healing-touch",
+      targetId: wearer.id,
+    });
+
+    expect(wearer.effects.some((effect) => effect.sourceId === "equipment-olhos-serpente")).toBe(false);
+    expect(stat(wearer, "attack")).toBe(wearer.base.attack);
+    expect(stat(wearer, "imagination")).toBe(wearer.base.imagination);
+  });
+
+  it("clears the corruption visor mark when the Serpent's Kiss consumes it", () => {
+    const state = battleWith(
+      combatant("serpent", "a", {
+        abilities: [{
+          id: "beijo-judas",
+          name: "Beijo de Judas",
+          target: "any",
+          targetMustHaveEffect: "serpent-mark",
+          consumeTargetEffect: "serpent-mark",
+        }],
+      }),
+      combatant("wearer", "b", { passives: ["equipment-olhos-serpente"] }),
+    );
+    const serpent = state.combatants[0]!;
+    const wearer = state.combatants[1]!;
+    serpent.pa = 10;
+    state.activeId = serpent.id;
+    state.queue = [serpent.id];
+    state.queueIndex = 0;
+
+    applyAction(state, {
+      combatantId: serpent.id,
+      kind: "ability",
+      abilityId: "beijo-judas",
+      targetId: wearer.id,
+    });
+
+    expect(wearer.effects.some((effect) => effect.sourceId === "equipment-olhos-serpente")).toBe(false);
+  });
+
+  it("does not let fruit replacement or Condenação remove the visor's mark", () => {
+    const state = startRound(createBattle({
+      seed: 817,
+      combatants: [
+        combatant("serpent", "a", {
+          abilities: [
+            {
+              id: "fruto-tentacao",
+              name: "Fruto da Tentação",
+              target: "any",
+              effects: [
+                { kind: "serpent-mark" },
+                { kind: "stat", stat: "attack", amount: 20 },
+                { kind: "stat", stat: "imagination", amount: 20 },
+              ],
+            },
+            {
+              id: "condenacao",
+              name: "Condenação",
+              target: "enemies",
+              power: "imaginary",
+              multiplier: 0.5,
+              condemnation: true,
+            },
+          ],
+        }),
+        combatant("wearer", "b", { passives: ["equipment-olhos-serpente"] }),
+        combatant("old-mark", "b"),
+        combatant("newer-mark", "b"),
+        combatant("new-target", "b"),
+      ],
+    }));
+    const serpent = state.combatants[0]!;
+    const wearer = state.combatants[1]!;
+    state.combatants[2]!.effects.push({
+      id: "old-mark",
+      kind: "serpent-mark",
+      sourceId: "fruto-tentacao",
+      sequence: 1,
+    });
+    state.combatants[3]!.effects.push({
+      id: "newer-mark",
+      kind: "serpent-mark",
+      sourceId: "fruto-tentacao",
+      sequence: 2,
+    });
+    serpent.pa = 30;
+    state.activeId = serpent.id;
+    state.queue = [serpent.id];
+    state.queueIndex = 0;
+
+    applyAction(state, {
+      combatantId: serpent.id,
+      kind: "ability",
+      abilityId: "fruto-tentacao",
+      targetId: wearer.id,
+    });
+    expect(wearer.effects.some((effect) => effect.sourceId === "equipment-olhos-serpente")).toBe(true);
+    expect(stat(wearer, "attack")).toBe(wearer.base.attack + 20);
+    expect(stat(wearer, "imagination")).toBe(wearer.base.imagination + 20);
+
+    serpent.pa = 20;
+    state.activeId = serpent.id;
+    state.queue = [serpent.id];
+    state.queueIndex = 0;
+    applyAction(state, {
+      combatantId: serpent.id,
+      kind: "ability",
+      abilityId: "fruto-tentacao",
+      targetId: "new-target",
+    });
+    expect(state.combatants[2]!.effects.some((effect) => effect.kind === "serpent-mark")).toBe(false);
+    expect(state.combatants[3]!.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
+    expect(state.combatants[4]!.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
+    expect(wearer.effects.some((effect) => effect.sourceId === "equipment-olhos-serpente")).toBe(true);
+
+    serpent.pa = 10;
+    state.activeId = serpent.id;
+    state.queue = [serpent.id];
+    state.queueIndex = 0;
+    applyAction(state, { combatantId: serpent.id, kind: "ability", abilityId: "condenacao" });
+
+    expect(wearer.effects.some((effect) => effect.sourceId === "equipment-olhos-serpente")).toBe(true);
+  });
+
   it("uses the Manto do Arauto as one source of shared Prova", () => {
     const state = battleWith(
       combatant("bearer", "a", { passives: ["equipment-manto-arauto"] }),

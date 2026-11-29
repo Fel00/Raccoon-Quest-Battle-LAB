@@ -62,7 +62,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "O Julgamento do Profeta",
     difficulty: "Lendário",
     description: "Uma luta longa contra a seita: cada rodada alimenta a Prova compartilhada e fortalece seus devotos.",
-    opponentIds: ["falso-profeta", "devoto-cabra", "fanatico-colheita", "acolita-leite", "touro-furioso"],
+    opponentIds: ["falso-profeta", "devoto-cabra", "fanatico-colheita", "acolita-leite", "acolita-leite", "touro-furioso"],
   },
   {
     id: "revolta-no-submundo",
