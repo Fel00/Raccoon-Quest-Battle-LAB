@@ -1252,7 +1252,7 @@ function onAllyPassed(state: BattleState, passer: CombatantState): void {
     });
   }
   if (hasEquipment(passer, "ponteiro-relogio")) {
-    passer.nextRoundPaBonus += 4;
+    passer.nextRoundPaBonus += 9;
     addEvent(state, "passive-triggered", {
       combatantId: passer.id,
       passiveId: "equipment-ponteiro-relogio",

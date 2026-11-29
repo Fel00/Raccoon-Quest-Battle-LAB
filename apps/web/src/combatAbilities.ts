@@ -36,7 +36,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "none",
     fieldEffect: {
       kind: "sala-brincadeira",
-      rounds: 2,
+      rounds: 3,
       description: "Todos os ataques passam a ser imaginários e usam Imaginação. Todos os participantes recebem +10 de Imaginação; o efeito termina se alguém cair.",
     },
   },
@@ -313,7 +313,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     multiplier: 0.5,
-    effects: [{ kind: "bleed", chance: 0.2 }],
+    effects: [{ kind: "bleed", chance: 0.5, turns: 2 }],
   },
   "morder-rato": { target: "enemy", power: "physical", multiplier: 1 },
   "bola-brilhante": { target: "enemy", power: "imaginary", multiplier: 1 },
@@ -364,24 +364,24 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "mestre-ruas-chefe": { target: "none" },
   "sombra-hazard-chefe": {
     target: "enemy",
-    prepareNextAttackMultiplier: 2,
+    prepareNextAttackMultiplier: 3,
     selfEffects: [{ kind: "hidden", turns: 1 }],
   },
   pium: {
     target: "enemies",
-    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, rounds: 2 }],
+    effects: [{ kind: "stat", stat: "precision", amount: -30, percentage: true, rounds: 2 }],
   },
   "canto-sapo": {
     target: "ally",
-    heal: { stat: "imagination", multiplier: 1.5 },
+    heal: { stat: "imagination", multiplier: 2.5 },
   },
   "meditacao-sapo": {
     target: "self",
-    selfEffects: [{ kind: "stat", stat: "imagination", amount: 30, turns: 1 }],
+    selfEffects: [{ kind: "stat", stat: "imagination", amount: 40, turns: 1 }],
   },
   "meditacao-iniciado": {
     target: "self",
-    selfEffects: [{ kind: "stat", stat: "imagination", amount: 30, turns: 1 }],
+    selfEffects: [{ kind: "stat", stat: "imagination", amount: 40, turns: 1 }],
   },
   "serra-giratoria": {
     target: "enemy",
@@ -405,7 +405,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "uivo-lobo": {
     target: "self",
-    healFractionOfMaxHp: 0.1,
+    healFractionOfMaxHp: 0.25,
   },
   "postura-defesa": {
     target: "self",
@@ -594,11 +594,11 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "leite-sagrado": {
     target: "ally",
-    heal: { stat: "imagination", multiplier: 2 },
+    heal: { stat: "imagination", multiplier: 2.5 },
   },
   "bencao-rebanho": {
     target: "allies",
-    heal: { stat: "imagination", multiplier: 1 },
+    heal: { stat: "imagination", multiplier: 1.5 },
   },
   "investida-violenta": {
     target: "enemy",
@@ -632,7 +632,7 @@ const equipmentActiveAbilities: Record<string, Omit<AbilityDef, "id" | "descript
     name: "Postura Defensiva",
     cost: 10,
     target: "self",
-    selfEffects: [{ kind: "stat", stat: "defense", amount: 10, turns: 1 }],
+    selfEffects: [{ kind: "stat", stat: "defense", amount: 20, turns: 2 }],
   },
   "espelho-mao": {
     name: "Reflexo Invertido",
@@ -647,7 +647,7 @@ const equipmentActiveAbilities: Record<string, Omit<AbilityDef, "id" | "descript
     target: "enemy",
     power: "imaginary",
     multiplier: 1,
-    effects: [{ kind: "stat", stat: "speed", amount: -1, rounds: 1 }],
+    effects: [{ kind: "stat", stat: "speed", amount: -2, rounds: 2 }],
   },
   "corrente-cadeado": {
     name: "Aprisionar Passos",
@@ -662,8 +662,8 @@ const equipmentActiveAbilities: Record<string, Omit<AbilityDef, "id" | "descript
     cost: 10,
     target: "allies",
     effects: [
-      { kind: "stat", stat: "attack", amount: 5, rounds: 1 },
-      { kind: "stat", stat: "imagination", amount: 5, rounds: 1 },
+      { kind: "stat", stat: "attack", amount: 20, rounds: 1 },
+      { kind: "stat", stat: "imagination", amount: 20, rounds: 1 },
     ],
   },
 };
