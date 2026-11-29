@@ -52,7 +52,7 @@ export const pipVariations: PipVariation[] = [
     stats: { hp: 600, attack: 30, imagination: 40, defense: 20, speed: 3, precision: 100, critRate: 10 },
     abilities: [
       { id: "bola-de-fogo", name: "Bola de fogo", kind: "active", paCost: 10, description: "Causa 0.75x de dano imaginário. Esta habilidade possui um bônus de 15% de Taxa Crítica." },
-      { id: "explosao-instavel", name: "Explosão Instável", kind: "active", paCost: 10, description: "Causa 3x de dano imaginário e possui um bônus de 40% de Taxa Crítica. Em caso de crítico, Pip ganha um bônus não acumulável de +30 de Imaginação por 2 turnos; caso contrário, fica Atordoado." },
+      { id: "explosao-instavel", name: "Explosão Instável", kind: "active", paCost: 10, description: "Causa 2x de dano imaginário e possui um bônus de 40% de Taxa Crítica. Em caso de crítico, Pip ganha um bônus não acumulável de +30 de Imaginação por 2 turnos; caso contrário, fica Atordoado." },
       { id: "meteoro", name: "Meteoro!", kind: "active", paCost: 10, description: "Causa 1x de dano imaginário em todos os oponentes. A Precisão de Pip é reduzida em 20% para esta habilidade." },
       { id: "inventando-regras", name: "Inventando regras", kind: "passive", description: "Causar um golpe crítico faz com que a próxima habilidade de Pip não possa errar e acerte obrigatoriamente um golpe crítico. Este efeito não pode ser ativado duas vezes seguidas." },
     ],
@@ -90,8 +90,8 @@ export const pipVariations: PipVariation[] = [
     stats: { hp: 600, attack: 30, imagination: 50, defense: 20, speed: 2, precision: 100, critRate: 10 },
     abilities: [
       { id: "absurdo-alto", name: "Absurdo de alto", kind: "active", description: "Causa 1x de dano imaginário em todos os oponentes." },
-      { id: "melodia-criativa", name: "Melodia criativa", kind: "active", description: "Aumenta a Imaginação de toda a equipe em +10 por 2 turnos." },
-      { id: "mudanca-ritmo", name: "Mudança de ritmo", kind: "active", description: "Todos os oponentes mais rápidos que Pip têm sua Velocidade reduzida em -1 por 2 turnos." },
+      { id: "melodia-criativa", name: "Melodia criativa", kind: "active", description: "Aumenta a Imaginação de toda a equipe em +15 por 2 turnos." },
+      { id: "mudanca-ritmo", name: "Mudança de ritmo", kind: "active", description: "Todos os oponentes mais lentos que Pip têm sua Velocidade reduzida em -1 por 1 turno." },
       { id: "uma-banda-grandiosa", name: "Uma banda grandiosa", kind: "passive", description: "Com dois bardos, a equipe ganha +1 de Velocidade. Com três, sempre que um Bardo usar uma habilidade de suporte, um aliado aleatório recupera 3 PA e todos se tornam imunes a Atordoamento." },
     ],
     enablingHatIds: ["fone-ouvido", "cartola-magico"],
@@ -162,7 +162,7 @@ export const companions: Companion[] = [
   hero("toby", "Toby", "Cachorro (Salsicha)", "Bardo", "Um fiel escudeiro, sempre pronto para a ação.", 400, 10, 30, 40, 4,
     [ability("farejar", "Farejar", "Selecione um oponente Escondido e remova o efeito."),
       ability("latido-motivacional", "Latido Motivacional", "Aumenta a Velocidade de um aliado em +3 por 2 turnos."),
-      ability("avanco-rapido", "Avanço Rápido", "Causa dano físico baseado em 10 vezes a Velocidade de Toby."),
+      ability("avanco-rapido", "Avanço Rápido", "Causa dano físico baseado em 15 vezes a Velocidade de Toby."),
       ability("dancinha", "Dançinha", "A Precisão de todos os ataques desferidos contra Toby é reduzida em 40%.", "passive")], 12),
   hero("henrietta", "Henrietta", "Galinha", "Aventureiro", "Mãe superprotetora da fazenda.", 800, 20, 27, 30, 3,
     [ability("ovo-explosivo", "Ovo Explosivo", "Causa 2x de dano imaginário a um oponente. A Precisão é reduzida em 20%."),

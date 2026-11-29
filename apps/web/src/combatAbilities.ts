@@ -19,7 +19,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "explosao-instavel": {
     target: "enemy",
     power: "imaginary",
-    multiplier: 3,
+    multiplier: 2,
     critBonus: 40,
     onCriticalSelfEffects: [{ kind: "stat", stat: "imagination", amount: 30, turns: 2 }],
     onNonCriticalSelfEffects: [{ kind: "stun", turns: 1 }],
@@ -54,12 +54,12 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "roubo-taticas": { target: "any", copyTargetPassives: true },
   "melodia-criativa": {
     target: "allies",
-    effects: [{ kind: "stat", stat: "imagination", amount: 10, turns: 2 }],
+    effects: [{ kind: "stat", stat: "imagination", amount: 15, turns: 2 }],
   },
   "mudanca-ritmo": {
     target: "enemies",
-    targetSpeedGreaterThanActor: true,
-    effects: [{ kind: "stat", stat: "speed", amount: -1, turns: 2 }],
+    targetSpeedGreaterThanActor: false,
+    effects: [{ kind: "stat", stat: "speed", amount: -1, turns: 1 }],
   },
   "bico-rapido": { target: "enemy", power: "physical", multiplier: 1 },
   "melodia-acao": { target: "ally", gainPA: 7 },
@@ -238,7 +238,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     powerStat: "speed",
-    multiplier: 10,
+    multiplier: 15,
   },
   "aura-inspiracao": {
     target: "allies",
