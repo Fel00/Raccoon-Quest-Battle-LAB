@@ -27,7 +27,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "O Patriarca da Madeireira",
     difficulty: "Chefe",
     description: "O líder dos castores luta ao lado de operários e pode chamar reforços.",
-    opponentIds: ["castor-patriarca", "castor-serrador", "castor-engenheiro"],
+    opponentIds: ["castor-patriarca", "castor-serrador", "castor-engenheiro", "castor-serrador", "castor-engenheiro", "castor-serrador", "castor-engenheiro"],
   },
   {
     id: "submundo-do-rei-rato",
