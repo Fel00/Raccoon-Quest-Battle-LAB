@@ -618,7 +618,7 @@ export const enemies: Enemy[] = [
     [ability("arranhao-veloz", "Arranhão Veloz", "0.8x dano físico."),
     ability("aguardar-palha", "Aguardar na Palha", "Escondido; ataque dele 2x."),
     ability("predador-roedores", "Predador de Roedores", "+50% contra Aventureiros e Ladinos.", "passive")], 42),
-  enemy("rato-celeiro", "Rato de Celeiro", "Rato", "Ladino", "Rato prolífico.", 420, 26, 18, 22, 4, "Fazenda",
+  enemy("rato-celeiro", "Rato de Celeiro", "Rato", "Ladino", "Rato prolífico.", 120, 26, 18, 22, 4, "Fazenda",
     [ability("roer-celeiro", "Roer", "0.5x físico; 20% sangramento."),
     ability("reproducao-acelerada", "Reprodução Acelerada", "Invoca Rato de Celeiro; máximo 4."),
     ability("infestacao", "Infestação", "Cada rato vivo dá +2 Ataque.", "passive")], 43),
