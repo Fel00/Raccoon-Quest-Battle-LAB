@@ -234,15 +234,16 @@ Velocidade 6 do Morcego está fora da escala citada (P-06). A barricada não tem
 ## 10. Cerco
 
 Cinco chefes. As ascensões acumulam (R-041). O jogador pode repetir uma dificuldade já alcançada. Visuais da ascensão 13 não entram como mecânica; ficam registrados como recompensa cosmética, fora do escopo de combate do laboratório.
+No simulador, todas as ascensões podem ser iniciadas sem desbloqueios; recompensas e salvamento de progresso não são implementados.
 
 ### O Castor Patriarca
 
 | Ascensão | Efeito |
 | --- | --- |
-| 1 | Começa com dois castores aleatórios |
-| 2 | Vida do Patriarca +50% |
+| 1 | Começa com quatro castores aleatórios |
+| 2 | Vida do Patriarca +70% |
 | 3 | Barricadas com 40 de defesa |
-| 4 | Aliados do Patriarca com +50% de ataque |
+| 4 | Aliados do Patriarca com +70% de ataque |
 | 5 | Quando um castor cai, o Patriarca ganha 6 PA |
 | 6 | Ataque físico à barricada: 50% de sangramento no atacante por dois turnos. Recompensa: Elmo do Rei Castor |
 | 7 | Barricadas com 80 de defesa |

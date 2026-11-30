@@ -59,10 +59,13 @@ export interface AbilityDef {
   combineAttackAndImagination?: boolean;
   /** Multiplicador do atributo de dano. Cada golpe rola erro e crítico. */
   multiplier?: number;
+  /** Multiplicador usado em vez do normal quando o golpe é crítico. */
+  criticalMultiplier?: number;
   /** Quantidade de golpes. Cada um rola à parte. R-L02. */
   hits?: number;
   /** Soma na taxa crítica do personagem, em pontos percentuais. R-L19. */
   critBonus?: number;
+  critDamageBonus?: number;
   /** Alteração de precisão só deste uso, em pontos percentuais. */
   precisionDelta?: number;
   cannotMiss?: boolean;
@@ -163,11 +166,14 @@ export interface CombatantSetup {
   surviveLethalOnce?: boolean;
   summonSourceId?: string;
   summonTemplateId?: string;
+  startingEffects?: EffectDef[];
 }
 
 export interface BattleSetup {
   seed: number;
   combatants: CombatantSetup[];
+  startingProof?: number;
+  proofVictoryThreshold?: number;
 }
 
 export interface ActiveEffect {
@@ -258,6 +264,7 @@ export interface BattleState {
   endReason: string | null;
   /** Shared, once-per-round count while a living Prova user is present. */
   proof: number;
+  proofVictoryThreshold: number;
   lastAbility: AbilityDef | null;
   effectSequence: number;
   events: BattleEvent[];

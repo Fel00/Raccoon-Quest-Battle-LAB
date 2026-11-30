@@ -60,18 +60,21 @@ export function validateCatalog(): CatalogValidationIssue[] {
     }
   }
 
-  for (const reward of siegeBosses.flatMap((boss) => boss.rewards)) {
-    if (reward.kind === "equipment" && reward.itemId && ![...weapons, ...hats].some((item) => item.id === reward.itemId)) {
-      issues.push({ code: "missing-reference", message: `Siege reward: unknown equipment ${reward.itemId}` });
-    }
-    if (reward.kind === "companion" && reward.itemId && ![...pipVariations, ...companions].some((character) => character.id === reward.itemId)) {
-      issues.push({ code: "missing-reference", message: `Siege reward: unknown companion ${reward.itemId}` });
-    }
-  }
-
+  const characterIds = new Set(characters.map((character) => character.id));
   for (const boss of siegeBosses) {
     if (boss.ascensions.length !== 13) {
       issues.push({ code: "invalid-data", message: `${boss.id}: expected 13 ascensions, found ${boss.ascensions.length}` });
+    }
+    if (!characterIds.has(boss.combatantId)) {
+      issues.push({ code: "missing-reference", message: `${boss.id}: unknown combatant ${boss.combatantId}` });
+    }
+    for (const opponentId of boss.opponentIds) {
+      if (!characterIds.has(opponentId)) {
+        issues.push({ code: "missing-reference", message: `${boss.id}: unknown opponent ${opponentId}` });
+      }
+    }
+    if (boss.ascensions.some((ascension, index) => ascension.level !== index + 1 || !ascension.description.trim())) {
+      issues.push({ code: "invalid-data", message: `${boss.id}: ascensions must be numbered 1–13 and have descriptions.` });
     }
   }
 

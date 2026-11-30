@@ -126,7 +126,8 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
 export function chooseEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction {
   if (enemy.passives.includes("sono-eterno") || enemy.passives.includes("sono-eterno-chefe")) {
     const previousTurns = state.actions.filter((action) => action.combatantId === enemy.id).length;
-    if (enemy.passives.includes("sono-eterno")
+    if ((enemy.passives.includes("sono-eterno") || enemy.passives.includes("sono-eterno-chefe"))
+      && !enemy.passives.includes("siege-no-alternate-skip")
       && !enemy.passives.includes("equipment-pele-besta")
       && previousTurns > 0
       && previousTurns % 2 === 1) {

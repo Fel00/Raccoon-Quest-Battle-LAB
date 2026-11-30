@@ -5,6 +5,119 @@ import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
 import { toCombatAbility, toEquipmentCombatAbility } from "../apps/web/src/combatAbilities.js";
 
 describe("catalog combat ability mapping", () => {
+  it("maps Harold's critical-only Thunder damage and reduced PA cost", () => {
+    const harold = companions.find((character) => character.id === "harold")!;
+    const thunder = harold.abilities.find((ability) => ability.id === "trovao")!;
+
+    expect(thunder.paCost).toBe(10);
+    expect(toCombatAbility(thunder)).toMatchObject({
+      target: "enemy",
+      power: "imaginary",
+      multiplier: 1,
+      criticalMultiplier: 4,
+      cost: 10,
+    });
+  });
+
+  it("selects threatened combatants for direct enemy attacks", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "threatened",
+          name: "Threatened",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          startingEffects: [{ kind: "threat" }],
+        },
+        {
+          id: "other",
+          name: "Other",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+      ],
+    });
+    const enemy = state.combatants.find((combatant) => combatant.id === "enemy")!;
+
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({
+      combatantId: "enemy",
+      kind: "ability",
+      targetId: "threatened",
+    });
+  });
+
+  it("maps the Patriarch's giant axe to an enemy and keeps its self-debuff", () => {
+    const patriarch = enemies.find((enemy) => enemy.id === "castor-patriarca")!;
+    const axe = patriarch.abilities.find((ability) => ability.id === "machado-gigante")!;
+    const mappedAxe = toCombatAbility(axe)!;
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "patriarch",
+          name: patriarch.name,
+          side: "b",
+          maxHp: patriarch.stats.hp,
+          attack: patriarch.stats.attack,
+          imagination: patriarch.stats.imagination,
+          defense: patriarch.stats.defense,
+          speed: patriarch.stats.speed,
+          abilities: mappedAxe ? [mappedAxe] : [],
+        },
+      ],
+    });
+    const boss = state.combatants.find((combatant) => combatant.id === "patriarch")!;
+
+    expect(mappedAxe).toMatchObject({
+      target: "enemy",
+      power: "physical",
+      multiplier: 1.5,
+      selfEffects: [{ kind: "stat", stat: "defense", amount: -10 }],
+    });
+    expect(chooseEnemyAction(state, boss)).toMatchObject({
+      combatantId: boss.id,
+      kind: "ability",
+      abilityId: "machado-gigante",
+      targetId: "hero",
+    });
+  });
+
   it("provides an executable mapping for every playable active ability", () => {
     const unmapped = [...pipVariations, ...companions].flatMap((character) =>
       character.abilities

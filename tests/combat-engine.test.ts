@@ -318,6 +318,222 @@ describe("combat engine core", () => {
     expect(state.combatants[2].hp).toBe(70);
   });
 
+  it("retargets a prepared attack when a new threat makes its locked target illegal", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hazard",
+          name: "Hazard",
+          side: "b",
+          maxHp: 100,
+          attack: 20,
+          imagination: 10,
+          defense: 0,
+          speed: 2,
+          abilities: [{
+            id: "prepared-hit",
+            name: "Prepared Hit",
+            target: "enemy",
+            prepareNextAttackMultiplier: 2,
+          }],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "threatened",
+          name: "Threatened",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const hazard = state.combatants[0]!;
+    hazard.pa = 20;
+    state.queue = [hazard.id];
+    state.activeId = hazard.id;
+    applyAction(state, {
+      combatantId: hazard.id,
+      kind: "ability",
+      abilityId: "prepared-hit",
+      targetId: "target",
+    });
+
+    state.combatants[2]!.effects.push({ id: "new-threat", kind: "threat", turnsLeft: 1 });
+    hazard.pa = 10;
+    state.queue = [hazard.id];
+    state.queueIndex = 0;
+    state.activeId = hazard.id;
+    applyAction(state, {
+      combatantId: hazard.id,
+      kind: "ability",
+      abilityId: "prepared-hit",
+      targetId: "target",
+    });
+
+    expect(state.combatants[1]!.hp).toBe(100);
+    expect(state.combatants[2]!.hp).toBe(60);
+    expect(hazard.pendingAttack).toBeUndefined();
+    expect(state.actions[state.actions.length - 1]).toMatchObject({
+      kind: "ability",
+      targetId: "threatened",
+    });
+  });
+
+  it("applies marked mob passives when they spawn", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "summoner",
+          name: "Summoner",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [{
+            id: "summon-marked",
+            name: "Summon Marked",
+            target: "none",
+            summon: {
+              templates: [{
+                id: "cao-marcado",
+                name: "Cão Marcado",
+                side: "b",
+                maxHp: 600,
+                attack: 38,
+                imagination: 18,
+                defense: 32,
+                speed: 3,
+                passives: ["portador-marca-cao"],
+              }],
+            },
+          }],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const summoner = state.combatants[0]!;
+    summoner.pa = 10;
+    state.queue = [summoner.id];
+    state.activeId = summoner.id;
+
+    applyAction(state, { combatantId: summoner.id, kind: "ability", abilityId: "summon-marked" });
+
+    const summoned = state.combatants.find((combatant) => combatant.spriteId === "cao-marcado")!;
+    expect(stat(summoned, "attack")).toBe(58);
+    expect(stat(summoned, "defense")).toBe(92);
+  });
+
+  it("reapplies the beaver mob damage threshold after healing above it", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "a",
+          maxHp: 100,
+          attack: 1000,
+          imagination: 0,
+          defense: 0,
+          speed: 2,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "heavy-hit",
+            name: "Heavy Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "engineer",
+          name: "Castor Engenheiro",
+          side: "b",
+          maxHp: 620,
+          attack: 78,
+          imagination: 28,
+          defense: 0,
+          speed: 1,
+          passives: ["estrutura-reforcada"],
+        },
+        {
+          id: "sawyer",
+          name: "Castor Serrador",
+          side: "b",
+          maxHp: 500,
+          attack: 92,
+          imagination: 18,
+          defense: 0,
+          speed: 1,
+          passives: ["casca-resistente"],
+        },
+      ],
+    });
+    const attacker = state.combatants[0]!;
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.activeId = attacker.id;
+    applyAction(state, {
+      combatantId: attacker.id,
+      kind: "ability",
+      abilityId: "heavy-hit",
+      targetId: "engineer",
+    });
+    expect(state.combatants[1]!.hp).toBe(62);
+
+    state.combatants[1]!.hp = state.combatants[1]!.maxHp;
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, {
+      combatantId: attacker.id,
+      kind: "ability",
+      abilityId: "heavy-hit",
+      targetId: "sawyer",
+    });
+    expect(state.combatants[2]!.hp).toBe(250);
+
+    state.combatants[2]!.hp = state.combatants[2]!.maxHp;
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, {
+      combatantId: attacker.id,
+      kind: "ability",
+      abilityId: "heavy-hit",
+      targetId: "sawyer",
+    });
+    expect(state.combatants[2]!.hp).toBe(250);
+  });
+
   it("keeps Harold's Meditation bonus until the end of his next turn", () => {
     const state = createBattle(setup({
       speed: 16,
@@ -342,6 +558,59 @@ describe("combat engine core", () => {
 
     expect(stat(state.combatants[0], "critRate")).toBe(50);
     expect(state.events.find((event) => event.type === "damage")).toMatchObject({ critical: true });
+  });
+
+  it("uses Harold's low Thunder multiplier unless the strike is critical", () => {
+    const damageForCritRate = (critRate: number) => {
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "harold",
+            name: "Harold",
+            side: "a",
+            maxHp: 400,
+            attack: 10,
+            imagination: 100,
+            defense: 0,
+            speed: 4,
+            precision: 100,
+            critRate,
+            abilities: [{
+              id: "trovao",
+              name: "Trovão!",
+              target: "enemy",
+              power: "imaginary",
+              multiplier: 1,
+              criticalMultiplier: 4,
+            }],
+          },
+          {
+            id: "enemy",
+            name: "Enemy",
+            side: "b",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+        ],
+      });
+      state.combatants[0]!.pa = 10;
+      state.queue = ["harold"];
+      state.activeId = "harold";
+      applyAction(state, {
+        combatantId: "harold",
+        kind: "ability",
+        abilityId: "trovao",
+        targetId: "enemy",
+      });
+      return state.events.find((event) => event.type === "damage")?.amount;
+    };
+
+    expect(damageForCritRate(0)).toBe(100);
+    expect(damageForCritRate(100)).toBe(400);
   });
 
   it("activates Pip's rules passive after a critical and consumes it on the next attack", () => {
@@ -3629,5 +3898,87 @@ describe("combat engine core", () => {
       );
     }
     expect(counterattackOccurred).toBe(true);
+  });
+
+  it("stops a lethal hit at a Patriarch health threshold and grants PA", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "a",
+          maxHp: 100,
+          attack: 100,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+            cannotMiss: true,
+          }],
+        },
+        {
+          id: "patriarch",
+          name: "Castor Patriarca",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 0,
+          defense: 0,
+          speed: 1,
+          passives: ["siege-beaver-threshold"],
+          abilities: [],
+        },
+      ],
+    });
+    state.combatants[0]!.pa = 10;
+    state.queue = ["attacker"];
+    state.activeId = "attacker";
+
+    applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "hit", targetId: "patriarch" });
+
+    expect(state.combatants[1]).toMatchObject({ hp: 75, pa: 10, alive: true });
+  });
+
+  it("uses the Siege proof threshold and starting count for the False Prophet", () => {
+    const battle = createBattle({
+      seed: 1,
+      startingProof: 10,
+      proofVictoryThreshold: 10,
+      combatants: [
+        {
+          id: "heroes",
+          name: "Heroes",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 1,
+        },
+        {
+          id: "prophet",
+          name: "False Prophet",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 10,
+          passives: ["profecia-fazenda"],
+        },
+      ],
+    });
+
+    startRound(battle);
+
+    expect(battle).toMatchObject({ proof: 10, winner: "b", phase: "ended" });
   });
 });

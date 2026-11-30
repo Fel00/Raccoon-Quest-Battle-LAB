@@ -97,8 +97,11 @@ export type SiegeAscension = {
 export type SiegeBoss = {
   id: string;
   name: string;
+  combatantId: string;
+  opponentIds: string[];
+  background: string;
+  music: string;
   ascensions: SiegeAscension[];
-  rewards: Array<{ ascension: number; kind: "equipment" | "companion" | "visual"; itemId?: string; description: string }>;
 };
 
 export type CatalogValidationIssue = {

@@ -87,7 +87,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "Revolta no Submundo",
     difficulty: "Lendário",
     description: "O Rei Rato e Hazard coordenam uma emboscada com guardas, batedores e cães raivosos.",
-    opponentIds: ["rei-rato", "rei-rato-chefe", "hazard", "rato-guarda-costas", "rato-batedor", "rato-capanga", "cao-raivoso"],
+    opponentIds: ["rei-rato", "hazard", "rato-guarda-costas", "rato-batedor", "rato-capanga", "cao-raivoso"],
     background: "cave1.png",
     music: "Epic imaginary Ballad.mp3",
   },

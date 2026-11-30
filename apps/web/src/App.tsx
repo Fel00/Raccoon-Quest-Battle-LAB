@@ -19,9 +19,11 @@ import {
   hats,
   battleEncounters,
   pipVariations,
+  siegeBosses,
   weapons,
   type BattleEncounter,
   type CharacterRecord,
+  type SiegeBoss,
 } from "@raccoon/game-data";
 import {
   createInMemoryTeam,
@@ -35,7 +37,7 @@ import {
 import { toCombatAbility, toEquipmentCombatAbility } from "./combatAbilities.js";
 import { chooseEnemyAction } from "./combatAI.js";
 
-type Screen = "menu" | "team" | "encounters" | "guide" | "combat";
+type Screen = "menu" | "team" | "encounters" | "siege" | "guide" | "combat";
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "equipamentos";
 
 type SpriteFolder = "characters" | "enemies" | "hats" | "items" | "weapons";
@@ -411,6 +413,279 @@ function buildEncounterCombatants(encounter: BattleEncounter, alliedCharacterIds
   });
 }
 
+function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacterIds: Set<string>): CombatantSetup[] {
+  const opponentIds = [...boss.opponentIds];
+  if (boss.id === "castor-patriarca-siege" && ascension >= 1) {
+    for (let index = 0; index < 4; index += 1) {
+      opponentIds.push(Math.random() < 0.5 ? "castor-serrador" : "castor-engenheiro");
+    }
+  }
+  if (boss.id === "rei-rato-siege" && ascension >= 1) {
+    opponentIds.push("rato-guarda-costas", "rato-guarda-costas", "rato-guarda-costas");
+  }
+  if (boss.id === "serpente-siege" && ascension >= 1) opponentIds.push("porco-obeso");
+  if (boss.id === "falso-profeta-siege" && ascension >= 4) {
+    opponentIds.push("acolita-leite", "fanatico-colheita");
+  }
+  if (boss.id === "besta-siege" && ascension >= 11) opponentIds.push("oswaldo");
+  if (boss.id === "rei-rato-siege" && ascension >= 6) opponentIds.push("bass");
+
+  const occurrences = new Map<string, number>();
+  const combatants = opponentIds.map((id) => {
+    const character = findCharacterRecord(id);
+    if (!character) throw new Error(`Siege boss "${boss.id}" references unknown combatant "${id}".`);
+    const occurrence = (occurrences.get(id) ?? 0) + 1;
+    occurrences.set(id, occurrence);
+    return buildCombatantSetup(character, "b", `${id}-siege-${occurrence}`);
+  });
+  const bossCombatant = combatants.find((combatant) => (combatant.spriteId ?? combatant.id) === boss.combatantId);
+  if (!bossCombatant) throw new Error(`Siege boss "${boss.id}" is missing its configured combatant.`);
+  const bossAbilities = bossCombatant.abilities ?? [];
+  const bossPassives = bossCombatant.passives ?? [];
+  bossCombatant.abilities = bossAbilities;
+  bossCombatant.passives = bossPassives;
+  const allies = combatants.filter((combatant) => combatant.id !== bossCombatant.id);
+  const spriteId = (combatant: CombatantSetup) => combatant.spriteId ?? combatant.id;
+  const has = (level: number) => ascension >= level;
+  const alterAbility = (abilityId: string, change: (ability: AbilityDef) => AbilityDef) => {
+    const ability = bossAbilities.find((candidate) => candidate.id === abilityId);
+    if (ability) Object.assign(ability, change(ability));
+  };
+  const addAbility = (ability: AbilityDef) => bossAbilities.push(ability);
+
+  if (boss.id === "castor-patriarca-siege") {
+    if (has(2)) bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.7);
+    if (has(8)) bossCombatant.speed += 2;
+    if (has(11)) bossCombatant.attack += allies.filter((ally) => spriteId(ally).startsWith("castor-")).length * 10;
+    if (has(4)) for (const ally of allies) ally.attack = Math.round(ally.attack * 1.7);
+    if (has(12)) for (const ally of allies) ally.maxHp *= 2;
+    if (has(3) || has(7)) {
+      alterAbility("barricada-troncos", (ability) => ({
+        ...ability,
+        summon: ability.summon && {
+          ...ability.summon,
+          templates: ability.summon.templates.map((template) => ({
+            ...template,
+            defense: has(7) ? 80 : 40,
+          })),
+        },
+      }));
+    }
+    if (has(9)) bossPassives.push("siege-bleed-stun-immunity");
+    if (has(5)) bossPassives.push("siege-beaver-pa-on-ko");
+    if (has(6)) bossPassives.push("siege-barricade-bleed");
+    if (has(10)) bossPassives.push("siege-barricade-rage");
+    if (has(11)) bossPassives.push("siege-beaver-dynamic-attack");
+    if (has(13)) bossPassives.push("siege-beaver-threshold");
+  }
+
+  if (boss.id === "besta-siege") {
+    if (has(1)) bossPassives.push("siege-bat-wave");
+    if (has(4)) bossPassives.push("siege-no-alternate-skip");
+    if (has(12)) bossPassives.push("siege-below-half-pa");
+    if (has(13)) bossPassives.push("siege-protect-oswaldo");
+    if (has(3)) {
+      bossPassives.push("siege-bat-hp-500");
+      bossCombatant.maxHp += 500;
+      bossCombatant.hp = bossCombatant.maxHp;
+      for (const ally of allies.filter((combatant) => combatant.spriteId === "morcego-vampiro")) {
+        ally.maxHp += 500;
+        ally.hp = ally.maxHp;
+      }
+      alterAbility("ronco-chefe", (ability) => ({
+        ...ability,
+        effects: ability.effects?.map((effect) => ({ ...effect, amount: -30 })),
+      }));
+    }
+    if (has(5)) bossPassives.push("siege-bat-cap-4");
+    if (has(2)) alterAbility("garra-fera-chefe", (ability) => ({
+      ...ability,
+      multiplier: (ability.multiplier ?? 1) * 1.5,
+      conditionalMultiplier: ability.conditionalMultiplier && {
+        ...ability.conditionalMultiplier,
+        amount: ability.conditionalMultiplier.amount * 1.5,
+      },
+    }));
+    if (has(7)) alterAbility("abocanhar-chefe", (ability) => ({ ...ability, multiplier: 2 }));
+    if (has(6)) bossCombatant.speed += 2;
+    if (has(10)) bossCombatant.attack += 20;
+    if (has(8)) bossPassives.push("siege-stat-reduction-immunity");
+    if (has(9)) addAbility({
+      id: "rugido-primordial-siege",
+      name: "Rugido Primordial",
+      target: "enemies",
+      power: "imaginary",
+      multiplier: 0.5,
+      effects: [{ kind: "bleed" }],
+    });
+    if (has(13)) {
+      for (const ability of bossAbilities) {
+        if (ability.power === "physical" && ability.target === "enemy") {
+          ability.effects = [...(ability.effects ?? []), { kind: "bleed", turns: 2 }];
+        }
+      }
+    }
+  }
+
+  if (boss.id === "rei-rato-siege") {
+    if (has(2)) bossCombatant.defense += 20;
+    if (has(3)) bossPassives.push("siege-copy-defense-penetration");
+    if (has(5)) {
+      bossPassives.push("siege-strong-leadership");
+      alterAbility("lideranca-sombria", (ability) => ({
+        ...ability,
+        effects: ability.effects?.map((effect) => ({
+          ...effect,
+          amount: effect.stat === "speed" ? 4 : effect.stat === "critRate" ? 40 : effect.amount,
+        })),
+      }));
+    }
+    if (has(7)) {
+      for (const ally of allies.filter((combatant) => spriteId(combatant) === "rato-esfomeado")) {
+        ally.maxHp = Math.round(ally.maxHp * 1.5);
+      }
+    }
+    if (has(8)) {
+      bossCombatant.attack += allies.filter((ally) => spriteId(ally).startsWith("rato-")).length * 10;
+      bossPassives.push("siege-rat-dynamic-attack");
+    }
+    if (has(9)) bossPassives.push("siege-stun-immunity");
+    if (has(10)) bossPassives.push("siege-king-75-revive");
+    if (has(11)) bossPassives.push("siege-rat-gives-pa");
+    if (has(13)) bossPassives.push("siege-rat-reinforce");
+    if (has(12)) {
+      for (const ability of bossAbilities) {
+        if (ability.multiplier !== undefined) ability.multiplier *= 1.2;
+      }
+    }
+    if (has(4) || has(13)) {
+      const rat = findCharacterRecord("rato-esfomeado");
+      if (!rat) throw new Error("Missing siege summon template: rato-esfomeado");
+      const ratTemplate = buildCombatantSetup(rat, "b");
+      if (has(7)) ratTemplate.maxHp = Math.round(ratTemplate.maxHp * 1.5);
+      addAbility({
+        id: "invocar-ratos-siege",
+        name: "Convocar Ratos",
+        target: "none",
+        cost: 0,
+        summon: {
+          templates: [ratTemplate],
+          maxAlive: 4,
+          teamMaxAlive: has(13) ? 4 : 8,
+        },
+      });
+    }
+  }
+
+  if (boss.id === "serpente-siege") {
+    const pig = allies.find((combatant) => spriteId(combatant) === "porco-obeso");
+    if (pig && has(1)) {
+      pig.maxHp = Math.round(pig.maxHp * 1.5);
+      if (has(4)) pig.maxHp *= 2;
+      pig.hp = pig.maxHp;
+      pig.startingEffects = [
+        { kind: "serpent-mark" },
+        { kind: "stat", stat: "attack", amount: 20 },
+        { kind: "stat", stat: "imagination", amount: 20 },
+      ];
+    }
+    if (has(4)) {
+      bossCombatant.maxHp *= 2;
+      bossCombatant.hp = bossCombatant.maxHp;
+    }
+    if (has(5)) bossCombatant.imagination += 20;
+    if (has(7)) bossCombatant.imagination += allies
+      .filter((ally) => ally.startingEffects?.some((effect) => effect.kind === "serpent-mark"))
+      .length * 10;
+    if (has(8)) {
+      bossCombatant.speed += 1;
+      bossPassives.push("siege-bleed-immunity");
+    }
+    if (has(6)) alterAbility("fruto-chefe", (ability) => ({
+      ...ability,
+      effects: [...(ability.effects ?? []), { kind: "stat", stat: "speed", amount: -1, turns: 1 }],
+    }));
+    if (has(7)) bossPassives.push("siege-serpent-four-marks");
+    if (has(9)) bossPassives.push("siege-condemnation-betrayal");
+    if (has(2)) alterAbility("beijo-chefe", (ability) => ({
+      ...ability,
+      allyTargetEffect: ability.allyTargetEffect && {
+        ...ability.allyTargetEffect,
+        actorGainPA: 20,
+      },
+    }));
+    if (has(3)) alterAbility("condenacao-chefe", (ability) => ({ ...ability, multiplier: 1 }));
+    if (has(10)) alterAbility("beijo-chefe", (ability) => ({ ...ability, multiplier: 3.5 }));
+    if (has(11)) {
+      for (const ability of bossAbilities) {
+        if (ability.power) ability.critDamageBonus = (ability.critDamageBonus ?? 0) + 30;
+      }
+    }
+    if (has(12)) bossPassives.push("siege-serpent-evasion");
+    if (has(13)) {
+      bossPassives.push("siege-serpent-mark-retention");
+      bossPassives.push("siege-no-fruit-status");
+      bossCombatant.startingEffects = [
+        { kind: "serpent-mark" },
+        { kind: "stat", stat: "attack", amount: 20 },
+        { kind: "stat", stat: "imagination", amount: 20 },
+      ];
+      for (const ally of allies) {
+        ally.startingEffects = [
+          { kind: "serpent-mark" },
+          { kind: "stat", stat: "attack", amount: 20 },
+          { kind: "stat", stat: "imagination", amount: 20 },
+        ];
+      }
+    }
+  }
+
+  if (boss.id === "falso-profeta-siege") {
+    if (has(6)) {
+      bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.2);
+      bossCombatant.hp = bossCombatant.maxHp;
+    }
+    if (has(12)) {
+      bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.2);
+      bossCombatant.hp = bossCombatant.maxHp;
+    }
+    if (has(2)) alterAbility("barreira-destino-chefe", (ability) => ({
+      ...ability,
+      selfEffects: ability.selfEffects?.map((effect) => ({ ...effect, amount: 40 })),
+    }));
+    if (has(3)) alterAbility("sopro-vazio-chefe", (ability) => ({ ...ability, precisionDelta: -30 }));
+    if (has(5)) alterAbility("oracao-sombria-chefe", (ability) => ({
+      ...ability,
+      heal: { stat: "defense", multiplier: 2.5 },
+    }));
+    if (has(7)) bossPassives.push("siege-stat-reduction-immunity");
+    if (has(10)) bossPassives.push("siege-proof-defense");
+    if (has(13)) bossPassives.push("siege-proof-reactions");
+    if (has(10)) bossCombatant.startingEffects = [
+      { kind: "stat", stat: "defense", amount: 10 },
+    ];
+    if (has(9)) alterAbility("sopro-vazio-chefe", (ability) => ({ ...ability, defenseReduction: 1 }));
+    if (has(11)) alterAbility("oracao-sombria-chefe", (ability) => ({
+      ...ability,
+      selfEffects: [{ kind: "imaginary-barrier", amount: 100, turns: 2 }],
+    }));
+  }
+
+  const uniqueIds = new Set<string>();
+  for (const combatant of combatants) {
+    if (alliedCharacterIds.has(spriteId(combatant))) {
+      combatant.id = `${combatant.id}-enemy`;
+    }
+    if (uniqueIds.has(combatant.id)) {
+      let suffix = 2;
+      while (uniqueIds.has(`${combatant.id}-${suffix}`)) suffix += 1;
+      combatant.id = `${combatant.id}-${suffix}`;
+    }
+    uniqueIds.add(combatant.id);
+  }
+  return combatants;
+}
+
 function CatalogPicker({
   picker,
   team,
@@ -667,6 +942,9 @@ function App() {
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [currentEncounterTitle, setCurrentEncounterTitle] = useState("");
   const [currentEncounterBackground, setCurrentEncounterBackground] = useState<string | undefined>();
+  const [selectedSiegeBossId, setSelectedSiegeBossId] = useState(siegeBosses[0]?.id ?? "");
+  const [selectedSiegeAscension, setSelectedSiegeAscension] = useState(1);
+  const [siegeRun, setSiegeRun] = useState<{ bossId: string; ascension: number } | null>(null);
   const [battleMusic, setBattleMusic] = useState<HTMLAudioElement | null>(null);
   const [musicVolume, setMusicVolume] = useState(0.35);
   const [picker, setPicker] = useState<{
@@ -678,6 +956,7 @@ function App() {
 
   const issues = useMemo(() => validateTeam({ ...team, mode }), [team, mode]);
   const resolved = useMemo(() => resolveTeam({ ...team, mode }), [team, mode]);
+  const selectedSiegeBoss = siegeBosses.find((boss) => boss.id === selectedSiegeBossId) ?? siegeBosses[0];
 
   function updateMode(next: BattleMode) {
     setMode(next);
@@ -689,21 +968,34 @@ function App() {
     setTeam((previous) => setTeamMember(previous, index, { ...current, ...patch }));
   }
 
-  function startBattle(encounter: BattleEncounter) {
+  function launchBattle(
+    title: string,
+    combatants: CombatantSetup[],
+    background: string | undefined,
+    music: string | undefined,
+    startingProof = 0,
+    proofVictoryThreshold = 13,
+    playerStartingEffects: CombatantSetup["startingEffects"] = [],
+  ) {
     if (!resolved) return;
     const setup: Parameters<typeof createBattle>[0] = {
       seed: 26062026,
       combatants: [
-        ...resolved.members.map((member) => buildPlayerCombatant(member)),
-        ...buildEncounterCombatants(encounter, new Set(resolved.members.map((member) => member.characterId))),
+        ...resolved.members.map((member) => ({
+          ...buildPlayerCombatant(member),
+          startingEffects: playerStartingEffects,
+        })),
+        ...combatants,
       ],
+      startingProof,
+      proofVictoryThreshold,
     };
 
     const created = createBattle(setup);
     const started = startRound(created);
 
-    setCurrentEncounterTitle(encounter.title);
-    setCurrentEncounterBackground(encounter.background);
+    setCurrentEncounterTitle(title);
+    setCurrentEncounterBackground(background);
     setBattle(started);
 
     const base = import.meta.env.BASE_URL;
@@ -719,7 +1011,7 @@ function App() {
       "O Castor Patriarca.mp3",
     ];
 
-    const selectedTrack = encounter.music ?? tracks[Math.floor(Math.random() * tracks.length)];
+    const selectedTrack = music ?? tracks[Math.floor(Math.random() * tracks.length)];
 
     const audio = new Audio(`${base}music/${encodeURIComponent(selectedTrack)}`);
     audio.loop = true;
@@ -728,6 +1020,40 @@ function App() {
     void audio.play().catch(() => undefined);
     setBattleMusic(audio);
     setScreen("combat");
+  }
+
+  function startBattle(encounter: BattleEncounter) {
+    if (!resolved) return;
+    setSiegeRun(null);
+    launchBattle(
+      encounter.title,
+      buildEncounterCombatants(encounter, new Set(resolved.members.map((member) => member.characterId))),
+      encounter.background,
+      encounter.music,
+    );
+  }
+
+  function startSiegeBattle(bossId: string, ascension: number) {
+    if (!resolved) return;
+    const boss = siegeBosses.find((candidate) => candidate.id === bossId);
+    if (!boss) throw new Error(`Unknown siege boss: ${bossId}`);
+    setSiegeRun({ bossId, ascension });
+    const proofProphet = boss.id === "falso-profeta-siege";
+    launchBattle(
+      `${boss.name} · Ascensão ${ascension}`,
+      buildSiegeCombatants(boss, ascension, new Set(resolved.members.map((member) => member.characterId))),
+      boss.background,
+      boss.music,
+      proofProphet && ascension >= 1 ? 2 : 0,
+      proofProphet && ascension >= 8 ? 10 : 13,
+      boss.id === "serpente-siege" && ascension >= 13
+        ? [
+          { kind: "serpent-mark" },
+          { kind: "stat", stat: "attack", amount: 20 },
+          { kind: "stat", stat: "imagination", amount: 20 },
+        ]
+        : [],
+    );
   }
 
   useEffect(() => {
@@ -751,7 +1077,7 @@ function App() {
       battleMusic.currentTime = 0;
       setBattleMusic(null);
     }
-    setScreen("team");
+    setScreen(siegeRun ? "siege" : "team");
   }
 
   function applyPlayerAction(abilityId: string | null, requestedTargetId?: string) {
@@ -1222,6 +1548,9 @@ function App() {
               <p className="eyebrow">PvE · cenários</p>
               <h1>Escolha um encontro</h1>
             </div>
+            <button className="back siege-navigation" type="button" onClick={() => setScreen("siege")}>
+              Cerco →
+            </button>
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
           <div className="encounter-grid">
@@ -1269,6 +1598,79 @@ function App() {
         </section>
       )}
 
+      {screen === "siege" && selectedSiegeBoss && (
+        <section className="encounter-screen siege-screen">
+          <header className="topbar">
+            <button className="back" type="button" onClick={() => setScreen("encounters")}>← Encontros</button>
+            <div>
+              <p className="eyebrow">PvE · Cerco</p>
+              <h1>Escolha um chefe e uma Ascensão</h1>
+            </div>
+            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
+          </header>
+          <div className="siege-layout">
+            <nav className="siege-boss-list" aria-label="Chefes do Cerco">
+              {siegeBosses.map((boss) => (
+                <button
+                  type="button"
+                  key={boss.id}
+                  className={`siege-boss-option${selectedSiegeBoss.id === boss.id ? " selected" : ""}`}
+                  aria-pressed={selectedSiegeBoss.id === boss.id}
+                  onClick={() => {
+                    setSelectedSiegeBossId(boss.id);
+                    setSelectedSiegeAscension(1);
+                  }}
+                >
+                  <Sprite id={boss.combatantId} name={boss.name} folder="enemies" />
+                  <span><strong>{boss.name}</strong><small>13 Ascensões disponíveis</small></span>
+                </button>
+              ))}
+            </nav>
+            <article className="siege-details">
+              <div className="siege-boss-heading">
+                <Sprite id={selectedSiegeBoss.combatantId} name={selectedSiegeBoss.name} folder="enemies" />
+                <div>
+                  <p className="eyebrow">Chefe do Cerco</p>
+                  <h2>{selectedSiegeBoss.name}</h2>
+                  <p>As ascensões acumulam. Você pode iniciar por qualquer nível.</p>
+                </div>
+              </div>
+              <div className="siege-ascension-grid" aria-label="Selecionar Ascensão">
+                {selectedSiegeBoss.ascensions.map((ascension) => (
+                  <button
+                    type="button"
+                    key={ascension.level}
+                    className={selectedSiegeAscension === ascension.level ? "selected" : ""}
+                    aria-pressed={selectedSiegeAscension === ascension.level}
+                    onClick={() => setSelectedSiegeAscension(ascension.level)}
+                  >
+                    {ascension.level}
+                  </button>
+                ))}
+              </div>
+              <div className="siege-modifier-list">
+                <h3>Modificadores acumulados até a Ascensão {selectedSiegeAscension}</h3>
+                <ol>
+                  {selectedSiegeBoss.ascensions
+                    .filter((ascension) => ascension.level <= selectedSiegeAscension)
+                    .map((ascension) => (
+                      <li key={ascension.level}><strong>{ascension.level}.</strong> {ascension.description}</li>
+                    ))}
+                </ol>
+              </div>
+              <button
+                className="primary encounter-start"
+                type="button"
+                disabled={!resolved}
+                onClick={() => startSiegeBattle(selectedSiegeBoss.id, selectedSiegeAscension)}
+              >
+                Iniciar Cerco · Ascensão {selectedSiegeAscension}
+              </button>
+            </article>
+          </div>
+        </section>
+      )}
+
       {screen === "combat" && battle && (
         <CombatScreen
           battle={battle}
@@ -1278,6 +1680,13 @@ function App() {
           onExit={exitCombat}
           musicVolume={musicVolume}
           setMusicVolume={setMusicVolume}
+          siegeRun={siegeRun ? {
+            bossName: siegeBosses.find((boss) => boss.id === siegeRun.bossId)?.name ?? "Chefe do Cerco",
+            ascension: siegeRun.ascension,
+          } : undefined}
+          onContinueSiege={siegeRun && siegeRun.ascension < 13
+            ? () => startSiegeBattle(siegeRun.bossId, siegeRun.ascension + 1)
+            : undefined}
         />
       )}
 
@@ -1306,6 +1715,8 @@ function CombatScreen({
   onExit,
   musicVolume,
   setMusicVolume,
+  siegeRun,
+  onContinueSiege,
 }: {
   battle: BattleState;
   encounterTitle: string;
@@ -1314,9 +1725,12 @@ function CombatScreen({
   onExit: () => void;
   musicVolume: number;
   setMusicVolume: (volume: number) => void;
+  siegeRun?: { bossName: string; ascension: number };
+  onContinueSiege?: () => void;
 }) {
   const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
   const battleHistoryRef = useRef<HTMLOListElement | null>(null);
+  const continueSiegeRef = useRef(onContinueSiege);
   const [historyOpen, setHistoryOpen] = useState(false);
   const enemiesInBattle = battle.combatants.filter((combatant) => combatant.side === "b");
   const allies = battle.combatants.filter((combatant) => combatant.side === "a");
@@ -1332,6 +1746,18 @@ function CombatScreen({
   useEffect(() => {
     setPendingTargetAbilityId(null);
   }, [battle.activeId, battle.phase]);
+  useEffect(() => {
+    continueSiegeRef.current = onContinueSiege;
+  }, [onContinueSiege]);
+  useEffect(() => {
+    if (battle.phase !== "ended"
+      || battle.winner !== "a"
+      || !siegeRun
+      || siegeRun.ascension >= 13
+      || !onContinueSiege) return;
+    const timer = window.setTimeout(() => continueSiegeRef.current?.(), 3000);
+    return () => window.clearTimeout(timer);
+  }, [battle.phase, battle.winner, siegeRun?.ascension]);
 
   const pendingTargets = pendingTargetAbility && active
     ? battle.combatants.filter((combatant) => {
@@ -1342,6 +1768,14 @@ function CombatScreen({
       if (pendingTargetAbility.target === "any" && !combatant.alive) return false;
       if (pendingTargetAbility.targetMustHaveClass
         && combatant.combatClass !== pendingTargetAbility.targetMustHaveClass) return false;
+      if (combatant.spriteId === "oswaldo") {
+        const protectiveBeast = battle.combatants.find((candidate) =>
+          candidate.side === combatant.side
+          && candidate.alive
+          && candidate.passives.includes("siege-protect-oswaldo"),
+        );
+        if (protectiveBeast && protectiveBeast.hp / protectiveBeast.maxHp > 0.75) return false;
+      }
       return true;
     }).filter((combatant, _index, candidates) => {
       if (pendingTargetAbility.target !== "enemy" || pendingTargetAbility.ignoreThreat) return true;
@@ -1662,9 +2096,9 @@ function CombatScreen({
       }}
     >
       <header className="combat-header">
-        <button className="back" type="button" onClick={onExit}>← Equipe</button>
+        <button className="back" type="button" onClick={onExit}>{siegeRun ? "← Cerco" : "← Equipe"}</button>
         <div>
-          <p className="eyebrow">Batalha de teste · Rodada {battle.round}</p>
+          <p className="eyebrow">{siegeRun ? `Cerco · Ascensão ${siegeRun.ascension} · Rodada ${battle.round}` : `Batalha de teste · Rodada ${battle.round}`}</p>
           <h1>{battle.phase === "ended" ? "Combate encerrado" : encounterTitle}</h1>
         </div>
         <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
@@ -1866,9 +2300,31 @@ function CombatScreen({
       </div>
       <footer className="action-bar">
         {battle.phase === "ended" ? (
-          <div className="result">
-            <strong>{battle.winner === "a" ? "Vitória" : battle.winner === "b" ? "Derrota" : "Empate"}</strong>
-            <button className="primary" type="button" onClick={onExit}>Voltar à equipe</button>
+          <div className={`result${siegeRun ? " siege-result" : ""}`}>
+            {siegeRun ? (
+              <>
+                <strong>
+                  {battle.winner === "a"
+                    ? siegeRun.ascension === 13 ? "Cerco concluído · Vitória!" : `Ascensão ${siegeRun.ascension} superada`
+                    : `Sequência encerrada na Ascensão ${siegeRun.ascension}`}
+                </strong>
+                <span>{siegeRun.bossName}</span>
+                {onContinueSiege && battle.winner === "a" ? (
+                  <button className="primary" type="button" onClick={onContinueSiege}>
+                    Avançar para Ascensão {siegeRun.ascension + 1} · próximo em 3s
+                  </button>
+                ) : (
+                  <button className="primary" type="button" onClick={onExit}>
+                    {battle.winner === "a" ? "Voltar ao Cerco" : "Escolher outra Ascensão"}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <strong>{battle.winner === "a" ? "Vitória" : battle.winner === "b" ? "Derrota" : "Empate"}</strong>
+                <button className="primary" type="button" onClick={onExit}>Voltar à equipe</button>
+              </>
+            )}
           </div>
         ) : (
           <>

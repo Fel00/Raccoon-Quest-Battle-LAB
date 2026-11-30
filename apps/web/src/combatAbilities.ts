@@ -62,6 +62,12 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     effects: [{ kind: "stat", stat: "speed", amount: -1, turns: 1 }],
   },
   "bico-rapido": { target: "enemy", power: "physical", multiplier: 1 },
+  trovao: {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+    criticalMultiplier: 4,
+  },
   "melodia-acao": { target: "ally", gainPA: 7 },
   "melodia-graca": { target: "ally", heal: { stat: "speed", multiplier: 10 } },
   "machadada": {
@@ -91,7 +97,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     multiplier: 1,
     instabilityReaction: {
       initialMultiplier: 0.5,
-      chainMultiplier: 0.2,
+      chainMultiplier: 0.5,
       defenseReduction: 2,
       maxDefenseReduction: 40,
     },
@@ -304,6 +310,12 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "fruta-curadora": { target: "self", heal: { flat: 30 }, useBelowHealthFraction: 0.5 },
   "chamar-reforcos": { target: "none" },
+  "machado-gigante": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1.5,
+    selfEffects: [{ kind: "stat", stat: "defense", amount: -10 }],
+  },
   "barricada-troncos": { target: "none" },
   "reproducao-acelerada": { target: "none" },
   imitar: { target: "enemy", copyLastAbility: true },

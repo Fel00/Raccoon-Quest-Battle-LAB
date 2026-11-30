@@ -26,6 +26,32 @@ describe("game data catalog", () => {
     expect(siegeBosses.every((boss) => boss.ascensions.length === 13)).toBe(true);
   });
 
+  it("defines the five siege bosses, their combat rosters, and concrete cumulative modifiers", () => {
+    const knownCombatantIds = new Set([
+      ...pipVariations.map((character) => character.id),
+      ...companions.map((character) => character.id),
+      ...enemies.map((enemy) => enemy.id),
+    ]);
+
+    expect(siegeBosses.map((boss) => boss.combatantId)).toEqual([
+      "castor-patriarca",
+      "besta-chefe",
+      "rei-rato-chefe",
+      "serpente-chefe",
+      "falso-profeta-fazenda",
+    ]);
+    expect(siegeBosses.every((boss) =>
+      boss.opponentIds.includes(boss.combatantId)
+      && boss.opponentIds.every((id) => knownCombatantIds.has(id))
+      && Boolean(boss.background)
+      && Boolean(boss.music)
+      && boss.ascensions.every((ascension) =>
+        ascension.description.length > 5
+        && !ascension.description.includes(`Ascensão ${ascension.level} do`),
+      ),
+    )).toBe(true);
+  });
+
   it("defines encounters using known combatants and supports larger enemy groups", () => {
     const knownCombatantIds = new Set([
       ...pipVariations.map((character) => character.id),
@@ -63,7 +89,7 @@ describe("game data catalog", () => {
     const falseProphet = companions.find((item) => item.id === "falso-profeta");
 
     expect(pip?.abilities.find((item) => item.id === "explosao-instavel")?.description).toContain("Atordoado");
-    expect(harold?.abilities.find((item) => item.id === "trovao")?.description).toContain("15 PA");
+    expect(harold?.abilities.find((item) => item.id === "trovao")?.description).toContain("10 PA");
     expect(falseProphet?.abilities.find((item) => item.id === "profecia-inevitavel")?.description).toContain("13 acúmulos");
   });
 
@@ -79,5 +105,13 @@ describe("game data catalog", () => {
     expect(wolf.stats.attack).toBeGreaterThanOrEqual(82);
     expect(bat.stats.hp).toBeLessThan(wolf.stats.hp);
     expect(pig.stats.hp).toBeGreaterThanOrEqual(700);
+  });
+
+  it("defines the beaver damage-threshold passives", () => {
+    const sawyer = enemies.find((enemy) => enemy.id === "castor-serrador");
+    const engineer = enemies.find((enemy) => enemy.id === "castor-engenheiro");
+
+    expect(sawyer?.abilities.find((item) => item.id === "casca-resistente")?.kind).toBe("passive");
+    expect(engineer?.abilities.find((item) => item.id === "estrutura-reforcada")?.kind).toBe("passive");
   });
 });
