@@ -42,6 +42,15 @@ describe("game data catalog", () => {
     expect(battleEncounters.some((encounter) => encounter.difficulty === "Lendário")).toBe(true);
   });
 
+  it("features every catalog enemy and accepts optional scene art and music", () => {
+    const encounteredEnemyIds = new Set(battleEncounters.flatMap((encounter) => encounter.opponentIds));
+
+    expect(enemies.filter((enemy) => !encounteredEnemyIds.has(enemy.id)).map((enemy) => enemy.id)).toEqual([]);
+    expect(battleEncounters.some((encounter) => Boolean(encounter.background))).toBe(true);
+    expect(battleEncounters.find((encounter) => encounter.id === "madeireira-patriarca")?.music)
+      .toBe("O Castor Patriarca.mp3");
+  });
+
   it("has no duplicate ids or missing equipment and Pip references", () => {
     const issues = validateCatalog();
     expect(issues.filter((issue) => issue.code === "missing-reference")).toEqual([]);

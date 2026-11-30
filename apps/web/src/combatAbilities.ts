@@ -89,12 +89,11 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "imaginary",
     multiplier: 1,
-    conditionalEffects: {
-      targetEffect: "instability",
-      effects: [
-        { kind: "stun", turns: 1 },
-        { kind: "stat", stat: "defense", amount: -10, turns: 1 },
-      ],
+    instabilityReaction: {
+      initialMultiplier: 0.5,
+      chainMultiplier: 0.2,
+      defenseReduction: 2,
+      maxDefenseReduction: 40,
     },
   },
   "fruto-tentacao": {
@@ -355,6 +354,11 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     multiplier: 0.5,
     canTargetHidden: true,
   },
+  "dormir-rei-chefe": {
+    target: "self",
+    selfEffects: [{ kind: "stun", turns: 2 }],
+    stunnedTurnHealingFractions: [0, 0.3],
+  },
   "bote-sombras": {
     target: "enemy",
     power: "imaginary",
@@ -364,8 +368,20 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "mestre-ruas-chefe": { target: "none" },
   "sombra-hazard-chefe": {
     target: "enemy",
-    prepareNextAttackMultiplier: 3,
+    prepareNextAttackMultiplier: 2,
     selfEffects: [{ kind: "hidden", turns: 1 }],
+  },
+  "garras-hazard-chefe": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    effects: [{ kind: "bleed", turns: 3 }],
+  },
+  "perseguidor-hazard-chefe": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    ignoreThreat: true,
   },
   pium: {
     target: "enemies",
@@ -420,10 +436,35 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     multiplier: 2,
     selfEffects: [{ kind: "stun", turns: 1 }],
   },
+  enrolar: {
+    target: "self",
+    selfEffects: [
+      { kind: "stat", stat: "defense", amount: 15, turns: 2 },
+      { kind: "physical-reflection", amount: 10, turns: 2 },
+    ],
+  },
+  espinhos: {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    effects: [{ kind: "bleed", chance: 0.3, turns: 2 }],
+  },
+  "mordida-sanguinaria": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    conditionalMultiplier: { targetEffect: "bleed", amount: 0.5 },
+  },
   "noz-explosiva": {
     target: "enemies",
     power: "imaginary",
     multiplier: 0.5,
+  },
+  planar: {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    selfEffects: [{ kind: "evasion", amount: 30, turns: 1 }],
   },
   "voo-rsante": {
     target: "enemies",
@@ -438,15 +479,33 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
       { kind: "threat", turns: 2 },
     ],
   },
+  "mordida-suja": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    effects: [{ kind: "bleed", chance: 0.2, turns: 2 }],
+  },
+  "arranhao-gato": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "bleed", chance: 0.3, turns: 2 }],
+  },
   "esperar-sombra": {
     target: "self",
     passTurn: true,
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+  },
+  "refugio-altura": {
+    target: "self",
+    healFractionOfMaxHp: 0.1,
     selfEffects: [{ kind: "hidden", turns: 1 }],
   },
   "mao-leve": {
     target: "enemy",
     power: "physical",
     multiplier: 0.5,
+    paDrain: 5,
   },
   "finta": {
     target: "self",
@@ -515,8 +574,8 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     multiplier: 0.8,
   },
   "latido-intimidador": {
-    target: "enemy",
-    effects: [{ kind: "threat", turns: 2 }],
+    target: "self",
+    selfEffects: [{ kind: "threat", turns: 2 }],
   },
   "mordida-defesa": {
     target: "enemy",
@@ -604,6 +663,12 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     multiplier: 2,
+  },
+  "estocada-marcada": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    gainPA: 6,
   },
   chifrada: {
     target: "enemy",

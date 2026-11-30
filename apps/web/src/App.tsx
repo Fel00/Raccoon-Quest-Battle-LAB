@@ -666,6 +666,7 @@ function App() {
   });
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [currentEncounterTitle, setCurrentEncounterTitle] = useState("");
+  const [currentEncounterBackground, setCurrentEncounterBackground] = useState<string | undefined>();
   const [battleMusic, setBattleMusic] = useState<HTMLAudioElement | null>(null);
   const [musicVolume, setMusicVolume] = useState(0.35);
   const [picker, setPicker] = useState<{
@@ -702,22 +703,25 @@ function App() {
     const started = startRound(created);
 
     setCurrentEncounterTitle(encounter.title);
+    setCurrentEncounterBackground(encounter.background);
     setBattle(started);
 
     const base = import.meta.env.BASE_URL;
 
     const tracks = [
-      "Raccoon%20Quest.mp3",
-      "Raccoon%20Quest%20(The%20Serpent).mp3",
-      "Raccoon%20Quest%20(The%20False%20Prophet).mp3",
-      "Raccon%20Quest%20(The%20Beast).mp3",
-      "Epic%20imaginary%20Ballad.mp3",
-      "Festival%20of%20the%20Brave.mp3",
+      "Raccoon Quest.mp3",
+      "Raccoon Quest (Forest).mp3",
+      "Raccoon Quest (The Serpent).mp3",
+      "Raccoon Quest (The False Prophet).mp3",
+      "Raccon Quest (The Beast).mp3",
+      "Epic imaginary Ballad.mp3",
+      "Festival of the Brave.mp3",
+      "O Castor Patriarca.mp3",
     ];
 
-    const selectedTrack = tracks[Math.floor(Math.random() * tracks.length)];
+    const selectedTrack = encounter.music ?? tracks[Math.floor(Math.random() * tracks.length)];
 
-    const audio = new Audio(`${base}music/${selectedTrack}`);
+    const audio = new Audio(`${base}music/${encodeURIComponent(selectedTrack)}`);
     audio.loop = true;
     audio.volume = musicVolume;
 
@@ -1269,6 +1273,7 @@ function App() {
         <CombatScreen
           battle={battle}
           encounterTitle={currentEncounterTitle}
+          background={currentEncounterBackground}
           applyAction={applyPlayerAction}
           onExit={exitCombat}
           musicVolume={musicVolume}
@@ -1296,6 +1301,7 @@ function App() {
 function CombatScreen({
   battle,
   encounterTitle,
+  background,
   applyAction,
   onExit,
   musicVolume,
@@ -1303,6 +1309,7 @@ function CombatScreen({
 }: {
   battle: BattleState;
   encounterTitle: string;
+  background?: string;
   applyAction: (abilityId: string | null, targetId?: string) => void;
   onExit: () => void;
   musicVolume: number;
@@ -1319,6 +1326,9 @@ function CombatScreen({
   const [pendingTargetAbilityId, setPendingTargetAbilityId] = useState<string | null>(null);
   const pendingTargetAbility = active?.abilities.find((ability) => ability.id === pendingTargetAbilityId);
   const pendingAttack = active?.pendingAttack;
+  const backgroundUrl = background
+    ? `${import.meta.env.BASE_URL}sprites/backgrounds/${encodeURIComponent(background)}`
+    : undefined;
   useEffect(() => {
     setPendingTargetAbilityId(null);
   }, [battle.activeId, battle.phase]);
@@ -1640,7 +1650,17 @@ function CombatScreen({
   }
 
   return (
-    <section className="combat-screen">
+    <section
+      className="combat-screen"
+      style={{
+        backgroundColor: "#000",
+        backgroundImage: backgroundUrl
+          ? `linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .55)), url("${backgroundUrl}")`
+          : "none",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+    >
       <header className="combat-header">
         <button className="back" type="button" onClick={onExit}>← Equipe</button>
         <div>

@@ -59,6 +59,60 @@ describe("catalog combat ability mapping", () => {
     expect(unmapped).toEqual([]);
   });
 
+  it("provides executable active abilities for every catalog enemy", () => {
+    const unmapped = enemies.flatMap((enemy) =>
+      enemy.abilities
+        .filter((ability) => ability.kind === "active" && toCombatAbility(ability) === null)
+        .map((ability) => `${enemy.name}: ${ability.name} (${ability.id})`),
+    );
+
+    expect(unmapped).toEqual([]);
+  });
+
+  it("maps the new enemies' healing, PA-drain, and resource-gain actions", () => {
+    const ability = (enemyId: string, abilityId: string) => {
+      const enemy = enemies.find((entry) => entry.id === enemyId)!;
+      return toCombatAbility(enemy.abilities.find((entry) => entry.id === abilityId)!);
+    };
+
+    expect(ability("passaro-tempestade", "refugio-altura")).toMatchObject({
+      target: "self",
+      healFractionOfMaxHp: 0.1,
+      selfEffects: [{ kind: "hidden", turns: 1 }],
+    });
+    expect(ability("rato-batedor", "mao-leve")).toMatchObject({ paDrain: 5 });
+    expect(ability("coelho-marcado", "estocada-marcada")).toMatchObject({ gainPA: 6 });
+    expect(ability("esquilo-voador", "planar")).toMatchObject({
+      selfEffects: [{ kind: "evasion", amount: 30, turns: 1 }],
+    });
+    expect(ability("ourico-espinhoso", "enrolar")).toMatchObject({
+      target: "self",
+      selfEffects: expect.arrayContaining([
+        { kind: "stat", stat: "defense", amount: 15, turns: 2 },
+        { kind: "physical-reflection", amount: 10, turns: 2 },
+      ]),
+    });
+    expect(ability("hazard-chefe", "sombra-hazard-chefe")).toMatchObject({
+      prepareNextAttackMultiplier: 2,
+      selfEffects: [{ kind: "hidden", turns: 1 }],
+    });
+    expect(ability("hazard-chefe", "garras-hazard-chefe")).toMatchObject({
+      effects: [{ kind: "bleed", turns: 3 }],
+    });
+    expect(ability("rei-rato-chefe", "dormir-rei-chefe")).toMatchObject({
+      target: "self",
+      selfEffects: [{ kind: "stun", turns: 2 }],
+      stunnedTurnHealingFractions: [0, 0.3],
+    });
+    expect(ability("cao-guarda", "latido-intimidador")).toMatchObject({
+      target: "self",
+      selfEffects: [{ kind: "threat", turns: 2 }],
+    });
+    expect(ability("cao-guarda", "mordida-defesa")).toMatchObject({
+      conditionalMultiplier: { actorEffect: "threat", amount: 0.3 },
+    });
+  });
+
   it("maps the Serpent's three documented active abilities", () => {
     const serpent = companions.find((character) => character.id === "serpente")!;
     const abilities = serpent.abilities.filter((ability) => ability.kind === "active").map(toCombatAbility);
@@ -180,6 +234,16 @@ describe("catalog combat ability mapping", () => {
       target: "enemy",
       effects: [{ kind: "instability", turns: 3 }],
     });
+    expect(mapped("skunk", "reacao-explosiva")).toMatchObject({
+      power: "imaginary",
+      multiplier: 1,
+      instabilityReaction: {
+        initialMultiplier: 0.5,
+        chainMultiplier: 0.2,
+        defenseReduction: 2,
+        maxDefenseReduction: 40,
+      },
+    });
     expect(mapped("harold", "meditacao-harold")).toMatchObject({
       target: "self",
       selfEffects: [{ kind: "stat", stat: "critRate", amount: 50, turns: 1 }],
@@ -229,97 +293,189 @@ describe("catalog combat ability mapping", () => {
   });
 
   it("chooses a documented heal when the enemy is below its health threshold", () => {
-      const state = createBattle({
-        seed: 1,
-        combatants: [
-          {
-            id: "pip",
-            name: "Pip",
-            side: "a",
-            maxHp: 100,
-            attack: 10,
-            imagination: 10,
-            defense: 0,
-            speed: 5,
-          },
-          {
-            id: "esquilo-coletor",
-            name: "Esquilo Coletor",
-            side: "b",
-            maxHp: 80,
-            hp: 35,
-            attack: 12,
-            imagination: 5,
-            defense: 5,
-            speed: 4,
-            abilities: [
-              { id: "casca", name: "Casca", target: "enemy", power: "physical", multiplier: 0.8 },
-              {
-                id: "fruta-curadora",
-                name: "Fruta Curadora",
-                target: "self",
-                heal: { flat: 30 },
-                useBelowHealthFraction: 0.5,
-              },
-            ],
-          },
-        ],
-      });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "pip",
+          name: "Pip",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "esquilo-coletor",
+          name: "Esquilo Coletor",
+          side: "b",
+          maxHp: 80,
+          hp: 35,
+          attack: 12,
+          imagination: 5,
+          defense: 5,
+          speed: 4,
+          abilities: [
+            { id: "casca", name: "Casca", target: "enemy", power: "physical", multiplier: 0.8 },
+            {
+              id: "fruta-curadora",
+              name: "Fruta Curadora",
+              target: "self",
+              heal: { flat: 30 },
+              useBelowHealthFraction: 0.5,
+            },
+          ],
+        },
+      ],
+    });
 
-      expect(chooseEnemyAction(state, state.combatants[1])).toMatchObject({
-        combatantId: "esquilo-coletor",
-        kind: "ability",
-        abilityId: "fruta-curadora",
-        targetId: "esquilo-coletor",
-      });
+    expect(chooseEnemyAction(state, state.combatants[1])).toMatchObject({
+      combatantId: "esquilo-coletor",
+      kind: "ability",
+      abilityId: "fruta-curadora",
+      targetId: "esquilo-coletor",
+    });
   });
 
   it("uses a defensive buff instead of repeating it when already active", () => {
-      const state = createBattle({
-        seed: 1,
-        combatants: [
-          {
-            id: "pip",
-            name: "Pip",
-            side: "a",
-            maxHp: 100,
-            attack: 10,
-            imagination: 10,
-            defense: 0,
-            speed: 5,
-          },
-          {
-            id: "ladybug",
-            name: "Joaninha Encouraçada",
-            side: "b",
-            maxHp: 100,
-            attack: 5,
-            imagination: 20,
-            defense: 25,
-            speed: 2,
-            abilities: [
-              { id: "bola-brilhante", name: "Bola Brilhante", target: "enemy", power: "imaginary", multiplier: 1 },
-              {
-                id: "encolher",
-                name: "Encolher",
-                target: "self",
-                effects: [{ kind: "stat", stat: "defense", amount: 20, rounds: 2 }],
-              },
-            ],
-          },
-        ],
-      });
-      const action = chooseEnemyAction(state, state.combatants[1]);
-      expect(action.abilityId).toBe("encolher");
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "pip",
+          name: "Pip",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "ladybug",
+          name: "Joaninha Encouraçada",
+          side: "b",
+          maxHp: 100,
+          attack: 5,
+          imagination: 20,
+          defense: 25,
+          speed: 2,
+          abilities: [
+            { id: "bola-brilhante", name: "Bola Brilhante", target: "enemy", power: "imaginary", multiplier: 1 },
+            {
+              id: "encolher",
+              name: "Encolher",
+              target: "self",
+              effects: [{ kind: "stat", stat: "defense", amount: 20, rounds: 2 }],
+            },
+          ],
+        },
+      ],
+    });
+    const action = chooseEnemyAction(state, state.combatants[1]);
+    expect(action.abilityId).toBe("encolher");
 
-      state.combatants[1].effects.push({
-        id: "defense-buff",
-        kind: "stat",
-        stat: "defense",
-        amount: 20,
-        roundsLeft: 2,
-      });
-      expect(chooseEnemyAction(state, state.combatants[1]).abilityId).toBe("bola-brilhante");
+    state.combatants[1].effects.push({
+      id: "defense-buff",
+      kind: "stat",
+      stat: "defense",
+      amount: 20,
+      roundsLeft: 2,
+    });
+    expect(chooseEnemyAction(state, state.combatants[1]).abilityId).toBe("bola-brilhante");
+  });
+
+  it("chooses an available enemy action instead of using a sealed ability", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "pip",
+          name: "Pip",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+          abilities: [
+            { id: "sealed", name: "Sealed", target: "enemy", power: "imaginary", multiplier: 3 },
+            { id: "physical", name: "Physical", target: "enemy", power: "physical", multiplier: 1 },
+          ],
+        },
+      ],
+    });
+    const enemy = state.combatants[1]!;
+    enemy.pa = 10;
+    enemy.effects.push({ id: "seal", kind: "ability-seal", abilityId: "sealed", turnsLeft: 1 });
+    state.activeId = enemy.id;
+    state.queue = [enemy.id];
+    state.queueIndex = 0;
+
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({
+      kind: "ability",
+      abilityId: "physical",
+      targetId: "pip",
+    });
+  });
+
+  it("avoids a Serpent protected from imaginary attacks and only passes if no move remains", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "serpent",
+          name: "Serpent",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+          passives: ["enganadora"],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+          abilities: [
+            { id: "imaginary", name: "Imaginary", target: "enemy", power: "imaginary", multiplier: 3 },
+            { id: "physical", name: "Physical", target: "enemy", power: "physical", multiplier: 1 },
+          ],
+        },
+      ],
+    });
+    const enemy = state.combatants[1]!;
+    enemy.pa = 10;
+    enemy.effects.push({ id: "mark", kind: "serpent-mark", turnsLeft: 1 });
+    state.activeId = enemy.id;
+    state.queue = [enemy.id];
+    state.queueIndex = 0;
+
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({
+      kind: "ability",
+      abilityId: "physical",
+      targetId: "serpent",
+    });
+
+    enemy.abilities = enemy.abilities.filter((ability) => ability.id === "imaginary");
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({ kind: "pass" });
   });
 
   it("maps the Besta's documented conditional attacks and lowered base attack", () => {

@@ -1,4 +1,42 @@
-import { stat, type BattleState, type CombatantState, type PlayerAction } from "@raccoon/combat-engine";
+import {
+  applyAction,
+  IllegalActionError,
+  stat,
+  type AbilityDef,
+  type BattleState,
+  type CombatantState,
+  type PlayerAction,
+} from "@raccoon/combat-engine";
+
+function isLegalAction(state: BattleState, action: PlayerAction): boolean {
+  const simulation = structuredClone(state);
+  simulation.activeId = action.combatantId;
+  try {
+    applyAction(simulation, action);
+    return true;
+  } catch (error) {
+    if (error instanceof IllegalActionError) return false;
+    throw error;
+  }
+}
+
+function isSealed(enemy: CombatantState, ability: AbilityDef): boolean {
+  return enemy.effects.some((effect) =>
+    effect.kind === "ability-seal" && effect.abilityId === ability.id,
+  );
+}
+
+function isProtectedFromImaginaryAttack(
+  enemy: CombatantState,
+  target: CombatantState,
+  ability: AbilityDef,
+): boolean {
+  return ability.power === "imaginary"
+    && target.side !== enemy.side
+    && (target.passives.includes("enganadora") || target.passives.includes("enganadora-chefe")
+      || target.borrowedPassives.includes("enganadora") || target.borrowedPassives.includes("enganadora-chefe"))
+    && enemy.effects.some((effect) => effect.kind === "serpent-mark");
+}
 
 function pickTarget(state: BattleState, enemy: CombatantState, candidates: CombatantState[]): CombatantState | undefined {
   if (candidates.length === 0) return undefined;
@@ -114,45 +152,56 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     const abilities = enemy.abilities.filter((ability) =>
       ((ability.target === "enemy" || ability.target === "enemies") || ability.id.startsWith("equip-"))
       && (enemy.abilityReadyRounds[ability.id] ?? 0) <= state.round
+      && !isSealed(enemy, ability)
       && (!ability.transferDebuff || hasTransferableDebuff(enemy)),
     );
-    const ability = abilities.length > 0
-      ? abilities[Math.abs(state.rng ^ previousTurns) % abilities.length]
-      : undefined;
-
-    return ability
-      ? {
+    const firstAbilityIndex = abilities.length > 0
+      ? Math.abs(state.rng ^ previousTurns) % abilities.length
+      : 0;
+    for (let offset = 0; offset < abilities.length; offset += 1) {
+      const ability = abilities[(firstAbilityIndex + offset) % abilities.length];
+      if (!ability) continue;
+      const abilityTargets = ability.power === "imaginary"
+        ? validTargets.filter((candidate) => !isProtectedFromImaginaryAttack(enemy, candidate, ability))
+        : validTargets;
+      const target = bleedingTargets
+        .filter((candidate) => abilityTargets.some((eligible) => eligible.id === candidate.id))
+        .sort((left, right) => left.hp - right.hp)[0]
+        ?? pickTarget(state, enemy, abilityTargets);
+      const action: PlayerAction = {
         combatantId: enemy.id,
         kind: "ability",
         abilityId: ability.id,
         targetId: ability.target === "enemy" || ability.target === "any"
           ? target?.id
           : ability.target === "self" ? enemy.id : undefined,
-      }
-      : { combatantId: enemy.id, kind: "pass" };
+      };
+      if (isLegalAction(state, action)) return action;
+    }
   }
 
   if (enemy.pendingAttack) {
     if (enemy.pendingAttack.area) {
-      return {
+      const action: PlayerAction = {
         combatantId: enemy.id,
         kind: "ability",
         abilityId: enemy.pendingAttack.abilityId,
       };
+      if (isLegalAction(state, action)) return action;
     }
     const target = state.combatants.find((combatant) => combatant.id === enemy.pendingAttack?.targetId);
     if (target?.alive && !target.effects.some((effect) => effect.kind === "hidden")) {
-      return {
+      const action: PlayerAction = {
         combatantId: enemy.id,
         kind: "ability",
         abilityId: enemy.pendingAttack.abilityId,
         targetId: enemy.pendingAttack.targetId,
       };
+      if (isLegalAction(state, action)) return action;
     }
-    return { combatantId: enemy.id, kind: "pass" };
   }
   const serpentAction = chooseSerpentCombo(state, enemy);
-  if (serpentAction) return serpentAction;
+  if (serpentAction && isLegalAction(state, serpentAction)) return serpentAction;
 
   const livingAllies = state.combatants.filter(
     (combatant) => combatant.side === enemy.side && combatant.alive && combatant.hp > 0,
@@ -170,6 +219,7 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
   );
   const choices = enemy.abilities.flatMap((ability): AbilityChoice[] => {
     if ((enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) return [];
+    if (isSealed(enemy, ability)) return [];
     if (ability.transferDebuff && !hasTransferableDebuff(enemy)) return [];
     if (ability.copyLastAbility && (!state.lastAbility?.power || !state.lastAbility.multiplier)) return [];
     if (ability.useBelowHealthFraction !== undefined
@@ -199,13 +249,18 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
         ? threatened
         : eligibleOpponents;
     } else if (ability.target === "ally" || ability.target === "allies") {
-      targets = livingAllies;
+      targets = ability.target === "ally" && !ability.canTargetHidden
+        ? livingAllies.filter((target) => !target.effects.some((effect) => effect.kind === "hidden"))
+        : livingAllies;
     } else if (ability.target === "self") {
       targets = [enemy];
     } else if (ability.target === "enemies") {
       targets = opponents;
     } else if (ability.target === "any") {
-      targets = [...livingAllies, ...opponents];
+      targets = ability.canTargetHidden
+        ? [...livingAllies, ...allOpponents]
+        : [...livingAllies, ...opponents]
+          .filter((target) => !target.effects.some((effect) => effect.kind === "hidden"));
     }
 
     if ((ability.target === "enemy" || ability.target === "ally" || ability.target === "self")
@@ -223,6 +278,10 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
         target.effects.some((effect) => effect.kind === ability.targetMustHaveEffect),
       );
       if (!targets.length) return [];
+    }
+    if (ability.power === "imaginary") {
+      targets = targets.filter((target) => !isProtectedFromImaginaryAttack(enemy, target, ability));
+      if (targets.length === 0) return [];
     }
 
     const power = ability.copyLastAbility ? state.lastAbility?.power : ability.power;
@@ -264,13 +323,14 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     return [{ ability, target, score }];
   });
   choices.sort((left, right) => right.score - left.score);
-  const choice = choices[0];
-  if (!choice) return { combatantId: enemy.id, kind: "pass" };
-
-  return {
-    combatantId: enemy.id,
-    kind: "ability",
-    abilityId: choice.ability.id,
-    targetId: choice.ability.target === "self" ? enemy.id : choice.target?.id,
-  };
+  for (const choice of choices) {
+    const action: PlayerAction = {
+      combatantId: enemy.id,
+      kind: "ability",
+      abilityId: choice.ability.id,
+      targetId: choice.ability.target === "self" ? enemy.id : choice.target?.id,
+    };
+    if (isLegalAction(state, action)) return action;
+  }
+  return { combatantId: enemy.id, kind: "pass" };
 }

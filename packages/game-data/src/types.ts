@@ -60,6 +60,8 @@ export type BattleEncounter = {
   difficulty: EncounterDifficulty;
   description: string;
   opponentIds: string[];
+  background?: string;
+  music?: string;
 };
 
 export type Equipment = {

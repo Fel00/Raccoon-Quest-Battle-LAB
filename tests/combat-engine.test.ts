@@ -829,6 +829,94 @@ describe("combat engine core", () => {
     })).toThrow("This ability is disabled for this turn.");
   });
 
+  it("allows a prepared attack to resolve after its ability is sealed", () => {
+    const state = createBattle(setup({
+      abilities: [{
+        id: "prepared-hit",
+        name: "Prepared Hit",
+        target: "enemy",
+        power: "physical",
+        multiplier: 1,
+        prepareNextAttackMultiplier: 2,
+      }],
+    }));
+    state.combatants[1]!.passives.push("corpo-amaldicoado");
+    state.combatants[0]!.pa = 10;
+    state.queue = ["pip"];
+    state.queueIndex = 0;
+    state.activeId = "pip";
+
+    applyAction(state, {
+      combatantId: "pip",
+      kind: "ability",
+      abilityId: "prepared-hit",
+      targetId: "enemy",
+    });
+    expect(state.combatants[0]!.pendingAttack).toBeDefined();
+    expect(state.combatants[0]!.effects).toContainEqual(expect.objectContaining({
+      kind: "ability-seal",
+      abilityId: "prepared-hit",
+    }));
+
+    state.combatants[0]!.pa = 10;
+    state.queue = ["pip"];
+    state.queueIndex = 0;
+    state.activeId = "pip";
+    expect(() => applyAction(state, {
+      combatantId: "pip",
+      kind: "ability",
+      abilityId: "prepared-hit",
+      targetId: "enemy",
+    })).not.toThrow();
+    expect(state.combatants[0]!.pendingAttack).toBeUndefined();
+  });
+
+  it("passes the turn when a prepared attack's target was defeated", () => {
+    const state = createBattle(setup({
+      abilities: [{
+        id: "prepared-hit",
+        name: "Prepared Hit",
+        target: "enemy",
+        power: "physical",
+        multiplier: 1,
+        prepareNextAttackMultiplier: 2,
+      }],
+    }));
+    state.combatants[0]!.pa = 10;
+    state.queue = ["pip"];
+    state.queueIndex = 0;
+    state.activeId = "pip";
+
+    applyAction(state, {
+      combatantId: "pip",
+      kind: "ability",
+      abilityId: "prepared-hit",
+      targetId: "enemy",
+    });
+    state.combatants[1]!.hp = 0;
+    state.combatants[1]!.alive = false;
+    state.combatants[0]!.pa = 10;
+    state.queue = ["pip"];
+    state.queueIndex = 0;
+    state.activeId = "pip";
+
+    expect(() => applyAction(state, {
+      combatantId: "pip",
+      kind: "ability",
+      abilityId: "prepared-hit",
+      targetId: "enemy",
+    })).not.toThrow();
+    expect(state.combatants[0]!.pendingAttack).toBeUndefined();
+    expect(state.actions[state.actions.length - 1]).toEqual({
+      combatantId: "pip",
+      kind: "pass",
+    });
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "turn-passed",
+      combatantId: "pip",
+    }));
+  });
+
   it("gives Bass a free attack when an ally hits from Hidden", () => {
     const state = createBattle({
       seed: 1,
@@ -1827,40 +1915,127 @@ describe("combat engine core", () => {
     expect(stat(state.combatants[1], "defense")).toBe(20);
   });
 
-  it("detonates Skunk's unstable target into stun and a defense debuff", () => {
-    const state = createBattle(setup({
-      abilities: [
-        { id: "catalyst", name: "Catalyst", target: "enemy", effects: [{ kind: "instability", turns: 1 }] },
+  it("chains Skunk's unstable target into other enemies and reduces unstable defenses per damage instance", () => {
+    const state = createBattle({
+      seed: 1234,
+      combatants: [
         {
-          id: "reacao-explosiva",
-          name: "Reação Explosiva",
-          target: "enemy",
-          power: "imaginary",
-          multiplier: 1,
-          conditionalEffects: {
-            targetEffect: "instability",
-            effects: [
-              { kind: "stun", turns: 1 },
-              { kind: "stat", stat: "defense", amount: -10, turns: 1 },
-            ],
-          },
+          id: "skunk",
+          name: "Skunk",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 40,
+          defense: 30,
+          speed: 6,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "reacao-explosiva",
+            name: "Reação Explosiva",
+            target: "enemy",
+            power: "imaginary",
+            multiplier: 1,
+            instabilityReaction: {
+              initialMultiplier: 0.2,
+              chainMultiplier: 0.1,
+              defenseReduction: 2,
+              maxDefenseReduction: 40,
+            },
+          }],
         },
+        ...["unstable-main", "unstable-chain", "stable"].map((id) => ({
+          id,
+          name: id,
+          side: "b" as const,
+          maxHp: 400,
+          attack: 20,
+          imagination: 20,
+          defense: 20,
+          speed: 2,
+          precision: 100,
+          critRate: 0,
+        })),
       ],
+    });
+    state.combatants[0]!.pa = 10;
+    state.combatants[1]!.effects.push({ id: "unstable-main", kind: "instability", turnsLeft: 1 });
+    state.combatants[2]!.effects.push({ id: "unstable-chain", kind: "instability", turnsLeft: 1 });
+    state.queue = ["skunk"];
+    state.queueIndex = 0;
+    state.activeId = "skunk";
+
+    applyAction(state, {
+      combatantId: "skunk",
+      kind: "ability",
+      abilityId: "reacao-explosiva",
+      targetId: "unstable-main",
+    });
+
+    const reactionDamage = state.events.filter((event) =>
+      event.type === "damage" && event.abilityId === "reacao-explosiva",
+    );
+    expect(reactionDamage).toHaveLength(6);
+    expect(reactionDamage.map((event) => event.targetId)).toEqual([
+      "unstable-main",
+      "unstable-chain",
+      "stable",
+      "unstable-main",
+      "unstable-chain",
+      "stable",
+    ]);
+    expect(state.combatants[1]!.effects.some((effect) => effect.kind === "stun")).toBe(false);
+    expect(state.combatants[2]!.effects.some((effect) => effect.kind === "stun")).toBe(false);
+    expect(stat(state.combatants[1]!, "defense")).toBe(8);
+    expect(stat(state.combatants[2]!, "defense")).toBe(8);
+  });
+
+  it("caps Skunk's instability defense reduction at forty", () => {
+    const state = createBattle(setup({
+      abilities: [{
+        id: "reacao-explosiva",
+        name: "Reação Explosiva",
+        target: "enemy",
+        power: "imaginary",
+        multiplier: 1,
+        instabilityReaction: {
+          initialMultiplier: 0.2,
+          chainMultiplier: 0.1,
+          defenseReduction: 2,
+          maxDefenseReduction: 40,
+        },
+      }],
     }));
-    state.combatants[0].pa = 10;
+    const target = state.combatants[1]!;
+    target.effects.push(
+      { id: "instability", kind: "instability", turnsLeft: 1 },
+      {
+        id: "existing-reaction-defense",
+        kind: "stat",
+        stat: "defense",
+        amount: -38,
+        turnsLeft: 1,
+        sourceId: "reacao-explosiva",
+      },
+    );
+    state.combatants[0]!.pa = 10;
     state.queue = ["pip"];
     state.queueIndex = 0;
     state.activeId = "pip";
 
-    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "catalyst", targetId: "enemy" });
-    state.combatants[0].pa = 10;
-    state.queue = ["pip"];
-    state.queueIndex = 0;
-    state.activeId = "pip";
-    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "reacao-explosiva", targetId: "enemy" });
+    applyAction(state, {
+      combatantId: "pip",
+      kind: "ability",
+      abilityId: "reacao-explosiva",
+      targetId: target.id,
+    });
 
-    expect(state.combatants[1].effects.some((effect) => effect.kind === "stun")).toBe(true);
-    expect(stat(state.combatants[1], "defense")).toBe(10);
+    const reactionReduction = target.effects
+      .filter((effect) =>
+        effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === "reacao-explosiva",
+      )
+      .reduce((total, effect) => total + (effect.amount ?? 0), 0);
+    expect(reactionReduction).toBe(-40);
   });
 
   it("grants Skunk's conditional critical bonus and caps extra flasks at three", () => {
@@ -2536,6 +2711,31 @@ describe("combat engine core", () => {
     })).toThrow("Hidden combatants");
   });
 
+  it("protects the Serpent boss from marked attackers' imaginary attacks", () => {
+    const state = createBattle(setup());
+    const attacker = state.combatants[0]!;
+    const serpent = state.combatants[1]!;
+    attacker.abilities = [{
+      id: "imaginary-hit",
+      name: "Imaginary Hit",
+      target: "enemy",
+      power: "imaginary",
+      multiplier: 1,
+    }];
+    attacker.effects.push({ id: "serpent-mark", kind: "serpent-mark", turnsLeft: 1 });
+    serpent.passives.push("enganadora-chefe");
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.activeId = attacker.id;
+
+    expect(() => applyAction(state, {
+      combatantId: attacker.id,
+      kind: "ability",
+      abilityId: "imaginary-hit",
+      targetId: serpent.id,
+    })).toThrow("passive prevents this marked attacker");
+  });
+
   it("rejects defeated targets without consuming PA or recording the action", () => {
     const state = createBattle(setup());
     state.combatants[0].pa = 10;
@@ -2947,5 +3147,487 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "stun", targetId: "enemy" });
 
     expect(beast.effects.some((effect) => effect.kind === "stun")).toBe(false);
+  });
+
+  it("refreshes Hungry Rat bonuses and removes marked-animal bonuses when healed", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "healer",
+          name: "Healer",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+          abilities: [{ id: "heal", name: "Heal", target: "ally", heal: { flat: 10 } }],
+        },
+        {
+          id: "hungry-one",
+          spriteId: "rato-esfomeado",
+          name: "Rato Esfomeado",
+          side: "b",
+          maxHp: 100,
+          attack: 28,
+          imagination: 10,
+          defense: 10,
+          speed: 3,
+          passives: ["roer-canos"],
+        },
+        {
+          id: "hungry-two",
+          spriteId: "rato-esfomeado",
+          name: "Rato Esfomeado",
+          side: "b",
+          maxHp: 100,
+          attack: 28,
+          imagination: 10,
+          defense: 10,
+          speed: 3,
+        },
+        {
+          id: "marked-dog",
+          spriteId: "cao-marcado",
+          name: "Cão Marcado",
+          side: "b",
+          maxHp: 100,
+          hp: 50,
+          attack: 38,
+          imagination: 18,
+          defense: 32,
+          speed: 3,
+          passives: ["portador-marca-cao"],
+        },
+        {
+          id: "marked-rabbit",
+          spriteId: "coelho-marcado",
+          name: "Coelho Marcado",
+          side: "b",
+          maxHp: 100,
+          hp: 50,
+          attack: 24,
+          imagination: 38,
+          defense: 32,
+          speed: 4,
+          passives: ["portador-marca-coelho"],
+        },
+        {
+          id: "opponent",
+          name: "Opponent",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+
+    expect(stat(state.combatants[1]!, "attack")).toBe(33);
+    expect(stat(state.combatants[3]!, "attack")).toBe(58);
+    expect(stat(state.combatants[3]!, "defense")).toBe(92);
+    expect(stat(state.combatants[4]!, "attack")).toBe(74);
+    expect(stat(state.combatants[4]!, "defense")).toBe(62);
+
+    state.combatants[0]!.pa = 10;
+    state.queue = ["healer"];
+    state.activeId = "healer";
+    applyAction(state, { combatantId: "healer", kind: "ability", abilityId: "heal", targetId: "marked-dog" });
+
+    expect(stat(state.combatants[3]!, "attack")).toBe(38);
+    expect(stat(state.combatants[3]!, "defense")).toBe(32);
+
+    state.combatants[0]!.pa = 10;
+    state.queue = ["healer"];
+    state.activeId = "healer";
+    applyAction(state, { combatantId: "healer", kind: "ability", abilityId: "heal", targetId: "marked-rabbit" });
+
+    expect(stat(state.combatants[4]!, "attack")).toBe(24);
+    expect(stat(state.combatants[4]!, "defense")).toBe(32);
+  });
+
+  it("applies the marked duck's surprise bonus and the barn cat's class damage bonus", () => {
+    const createDamageState = (passives: string[], targetClass = "Aventureiro", hidden = false) => {
+      const state = createBattle({
+        seed: 17,
+        combatants: [
+          {
+            id: "attacker",
+            name: "Attacker",
+            side: "a",
+            maxHp: 100,
+            attack: 30,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            precision: 100,
+            critRate: 0,
+            passives,
+            abilities: [{
+              id: "hit",
+              name: "Hit",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              cannotMiss: true,
+            }],
+          },
+          {
+            id: "target",
+            name: "Target",
+            side: "b",
+            combatClass: targetClass,
+            maxHp: 500,
+            attack: 10,
+            imagination: 10,
+            defense: 30,
+            speed: 1,
+            precision: 100,
+            critRate: 0,
+          },
+        ],
+      });
+      if (hidden) state.combatants[0]!.effects.push({ id: "hidden", kind: "hidden" });
+      state.combatants[0]!.pa = 10;
+      state.queue = ["attacker"];
+      state.activeId = "attacker";
+      applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "hit", targetId: "target" });
+      return state.events.find((event) => event.type === "damage")?.amount as number;
+    };
+
+    const normalDamage = createDamageState([]);
+    expect(createDamageState(["ataque-surpresa"], undefined, true)).toBeCloseTo(normalDamage * 1.5);
+    expect(createDamageState(["predador-roedores"], "Ladino")).toBeCloseTo(normalDamage * 1.5);
+    expect(createDamageState(["predador-roedores"], "Guerreiro")).toBeCloseTo(normalDamage);
+  });
+
+  it("reduces sheep's physical damage and rejects rural speed reductions", () => {
+    const state = createBattle({
+      seed: 2,
+      combatants: [
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "a",
+          maxHp: 100,
+          attack: 30,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+            cannotMiss: true,
+            effects: [{ kind: "stat", stat: "speed", amount: -1, turns: 2 }],
+          }],
+        },
+        {
+          id: "sheep",
+          name: "Ovelha Teimosa",
+          side: "b",
+          maxHp: 200,
+          attack: 10,
+          imagination: 10,
+          defense: 20,
+          speed: 2,
+          passives: ["barreira-la", "resistencia-rural"],
+        },
+      ],
+    });
+    state.combatants[0]!.pa = 10;
+    state.queue = ["attacker"];
+    state.activeId = "attacker";
+
+    applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "hit", targetId: "sheep" });
+
+    expect(state.events.find((event) => event.type === "damage")?.amount)
+      .toBeCloseTo(strikeDamage(30, 1, 20, false) * 0.8);
+    expect(stat(state.combatants[1]!, "speed")).toBe(2);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "passive-triggered",
+      passiveId: "resistencia-rural",
+    }));
+  });
+
+  it("uses the Batedor's Mão Leve to drain five PA on hit", () => {
+    const state = createBattle(setup({
+      abilities: [{
+        id: "mao-leve",
+        name: "Mão Leve",
+        target: "enemy",
+        power: "physical",
+        multiplier: 0.5,
+        paDrain: 5,
+        cannotMiss: true,
+      }],
+    }));
+    state.combatants[0]!.pa = 10;
+    state.combatants[1]!.pa = 15;
+    state.queue = ["pip"];
+    state.activeId = "pip";
+
+    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "mao-leve", targetId: "enemy" });
+
+    expect(state.combatants[1]!.pa).toBe(10);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "resource-spent",
+      combatantId: "enemy",
+      resource: "pa",
+      amount: 5,
+      sourceId: "mao-leve",
+    }));
+  });
+
+  it("reflects physical damage after the hedgehog uses Enrolar", () => {
+    const state = createBattle(setup({
+      abilities: [{
+        id: "hit",
+        name: "Hit",
+        target: "enemy",
+        power: "physical",
+        multiplier: 1,
+        cannotMiss: true,
+      }],
+    }));
+    const attacker = state.combatants[0]!;
+    const hedgehog = state.combatants[1]!;
+    hedgehog.abilities = [{
+      id: "enrolar",
+      name: "Enrolar",
+      target: "self",
+      selfEffects: [{ kind: "physical-reflection", amount: 10, turns: 2 }],
+    }];
+    hedgehog.pa = 10;
+    state.queue = [hedgehog.id];
+    state.activeId = hedgehog.id;
+    applyAction(state, { combatantId: hedgehog.id, kind: "ability", abilityId: "enrolar" });
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: hedgehog.id });
+
+    const incomingDamage = state.events.find((event) => event.type === "damage" && event.abilityId === "hit");
+    const reflectedDamage = state.events.find((event) => event.type === "damage" && event.abilityId === "enrolar");
+    expect(reflectedDamage?.amount).toBeCloseTo((incomingDamage?.amount as number) * 0.1);
+    expect(attacker.hp).toBeLessThan(attacker.maxHp);
+  });
+
+  it("gives the stray cat its documented twenty-percent evasion chance", () => {
+    let evasionOccurred = false;
+    for (let seed = 1; seed <= 40 && !evasionOccurred; seed += 1) {
+      const state = createBattle({
+        seed,
+        combatants: [
+          {
+            id: "attacker",
+            name: "Attacker",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            precision: 100,
+            critRate: 0,
+            abilities: [{
+              id: "hit",
+              name: "Hit",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              cannotMiss: true,
+            }],
+          },
+          {
+            id: "stray-cat",
+            name: "Gato Vadio",
+            side: "b",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            passives: ["instinto-felino"],
+          },
+        ],
+      });
+      state.combatants[0]!.pa = 10;
+      state.queue = ["attacker"];
+      state.activeId = "attacker";
+      applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "hit", targetId: "stray-cat" });
+      evasionOccurred = state.events.some((event) =>
+        event.type === "passive-triggered" && event.passiveId === "instinto-felino",
+      );
+    }
+
+    expect(evasionOccurred).toBe(true);
+  });
+
+  it("triggers chicken alerts, sheep stun resistance, and guard-dog counters", () => {
+    let chickenBonusApplied = false;
+    for (let seed = 1; seed <= 30 && !chickenBonusApplied; seed += 1) {
+      const state = createBattle({
+        seed,
+        combatants: [
+          {
+            id: "attacker",
+            name: "Attacker",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            precision: 100,
+            critRate: 0,
+            abilities: [{
+              id: "hit",
+              name: "Hit",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              cannotMiss: true,
+            }],
+          },
+          {
+            id: "chicken-target",
+            spriteId: "galinha-frenetica",
+            name: "Galinha",
+            side: "b",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 2,
+          },
+          {
+            id: "chicken-ally",
+            spriteId: "galinha-frenetica",
+            name: "Outra Galinha",
+            side: "b",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            passives: ["cacarejo-alerta"],
+          },
+        ],
+      });
+      state.combatants[0]!.pa = 10;
+      state.queue = ["attacker"];
+      state.activeId = "attacker";
+      applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "hit", targetId: "chicken-target" });
+      chickenBonusApplied = stat(state.combatants[2]!, "attack") === 15;
+    }
+    expect(chickenBonusApplied).toBe(true);
+
+    let sheepResisted = false;
+    let sheepStunned = false;
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const state = createBattle({
+        seed,
+        combatants: [
+          {
+            id: "attacker",
+            name: "Attacker",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            abilities: [{ id: "stun", name: "Stun", target: "enemy", effects: [{ kind: "stun", turns: 1 }] }],
+          },
+          {
+            id: "sheep",
+            name: "Ovelha Teimosa",
+            side: "b",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            passives: ["teimosia"],
+          },
+        ],
+      });
+      state.combatants[0]!.pa = 10;
+      state.queue = ["attacker"];
+      state.activeId = "attacker";
+      applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "stun", targetId: "sheep" });
+      sheepResisted ||= !state.combatants[1]!.effects.some((effect) => effect.kind === "stun");
+      sheepStunned ||= state.combatants[1]!.effects.some((effect) => effect.kind === "stun");
+    }
+    expect(sheepResisted).toBe(true);
+    expect(sheepStunned).toBe(true);
+
+    let counterattackOccurred = false;
+    for (let seed = 1; seed <= 40 && !counterattackOccurred; seed += 1) {
+      const state = createBattle({
+        seed,
+        combatants: [
+          {
+            id: "attacker",
+            name: "Attacker",
+            side: "b",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            precision: 100,
+            critRate: 0,
+            abilities: [{
+              id: "hit",
+              name: "Hit",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              cannotMiss: true,
+            }],
+          },
+          {
+            id: "victim",
+            name: "Ally",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 2,
+          },
+          {
+            id: "guardian",
+            name: "Cão de Guarda",
+            side: "a",
+            maxHp: 100,
+            attack: 20,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            passives: ["reacao-protetora"],
+          },
+        ],
+      });
+      state.combatants[0]!.pa = 10;
+      state.queue = ["attacker"];
+      state.activeId = "attacker";
+      applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "hit", targetId: "victim" });
+      counterattackOccurred = state.events.some((event) =>
+        event.type === "damage" && event.abilityId === "reacao-protetora",
+      );
+    }
+    expect(counterattackOccurred).toBe(true);
   });
 });

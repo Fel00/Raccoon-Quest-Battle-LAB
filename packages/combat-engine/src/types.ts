@@ -27,7 +27,9 @@ export type EffectKind =
   | "malediction"
   | "cooperation"
   | "grand-band"
-  | "hidden-immunity";
+  | "hidden-immunity"
+  | "evasion"
+  | "physical-reflection"
 
 /**
  * Duração em turnos cai na ação seguinte do portador (não na ação que aplicou).
@@ -74,9 +76,16 @@ export interface AbilityDef {
   selfEffects?: EffectDef[];
   conditionalMultiplier?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
   conditionalEffects?: { targetEffect: EffectKind; effects: EffectDef[] };
+  instabilityReaction?: {
+    initialMultiplier: number;
+    chainMultiplier: number;
+    defenseReduction: number;
+    maxDefenseReduction: number;
+  };
   onCriticalSelfEffects?: EffectDef[];
   onNonCriticalSelfEffects?: EffectDef[];
   gainPA?: number;
+  paDrain?: number;
   selfDamageFraction?: number;
   useBelowHealthFraction?: number;
   healFractionOfMaxHp?: number;
