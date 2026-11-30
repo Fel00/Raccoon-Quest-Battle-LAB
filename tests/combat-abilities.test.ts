@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createBattle } from "../packages/combat-engine/src/index.js";
+import { applyAction, createBattle } from "../packages/combat-engine/src/index.js";
 import { battleEncounters, companions, enemies, pipVariations, weapons } from "../packages/game-data/src/index.js";
 import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
 import { toCombatAbility, toEquipmentCombatAbility } from "../apps/web/src/combatAbilities.js";
@@ -258,7 +258,7 @@ describe("catalog combat ability mapping", () => {
           id: "hero",
           name: "Hero",
           side: "a",
-          maxHp: 100,
+          maxHp: 1000,
           attack: 10,
           imagination: 10,
           defense: 0,
@@ -299,12 +299,21 @@ describe("catalog combat ability mapping", () => {
 
     ally.effects.push({ id: "ally-mark", kind: "serpent-mark", turnsLeft: 4 });
     hero.effects.push({ id: "hero-mark", kind: "serpent-mark", turnsLeft: 4 });
-    expect(chooseEnemyAction(state, boss)).toMatchObject({
+    const kissAction = chooseEnemyAction(state, boss);
+    expect(kissAction).toMatchObject({
       abilityId: "beijo-chefe",
-      targetId: "ally",
+      targetId: "hero",
     });
+    const heroHp = hero.hp;
+    boss.pa = 10;
+    state.queue = [boss.id];
+    state.queueIndex = 0;
+    state.activeId = boss.id;
+    applyAction(state, kissAction);
+    expect(hero.hp).toBeLessThan(heroHp);
 
     ally.effects = ally.effects.filter((effect) => effect.kind !== "serpent-mark");
+    hero.effects.push({ id: "hero-mark-again", kind: "serpent-mark", turnsLeft: 4 });
     boss.effects.push({ id: "boss-mark", kind: "serpent-mark", turnsLeft: 4 });
     expect(chooseEnemyAction(state, boss)).toMatchObject({
       abilityId: "beijo-chefe",

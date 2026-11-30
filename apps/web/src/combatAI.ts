@@ -91,7 +91,6 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
   const markedOpponents = opponents.filter(isMarked);
   const unmarkedAllies = allies.filter((combatant) => !isMarked(combatant));
   const unmarkedOpponents = opponents.filter((combatant) => !isMarked(combatant));
-  const serpentHasMark = isMarked(enemy);
   const action = (
     ability: CombatantState["abilities"][number],
     target?: CombatantState,
@@ -102,20 +101,14 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
     targetId: target?.id,
   });
 
-  if (serpentHasMark && markedOpponents.length > 0) {
+  if (markedOpponents.length > 0) {
     return action(kiss, pickTarget(state, enemy, markedOpponents));
-  }
-  if (markedAllies.length > 0 && markedOpponents.length > 0) {
-    return action(kiss, pickTarget(state, enemy, markedAllies));
   }
   if (markedAllies.length === 0 && unmarkedAllies.length > 0) {
     return action(fruit, pickTarget(state, enemy, unmarkedAllies));
   }
   if (markedOpponents.length === 0 && unmarkedOpponents.length > 0) {
     return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
-  }
-  if (markedOpponents.length > 0) {
-    return action(kiss, pickTarget(state, enemy, markedOpponents));
   }
   if (markedAllies.length > 0) {
     return action(kiss, pickTarget(state, enemy, markedAllies));
