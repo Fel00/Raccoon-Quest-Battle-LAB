@@ -22,6 +22,15 @@ export * from "./types.js";
 
 function addEvent(state: BattleState, type: string, payload: Record<string, unknown> = {}): void {
   state.events.push({ type, ...payload });
+  if (type === "damage" && (payload.power === "physical" || payload.power === "imaginary")) {
+    const attacker = state.combatants.find((combatant) => combatant.id === payload.attackerId);
+    if (attacker) {
+      grantCorvusResource(state, attacker.side, payload.power === "physical" ? "gems" : "coins");
+    }
+  } else if (type === "healed") {
+    const healer = state.combatants.find((combatant) => combatant.id === payload.healerId);
+    if (healer) grantCorvusResource(state, healer.side, "gems");
+  }
 }
 function resolveProphecy(state: BattleState): void {
   if (state.proof < state.proofVictoryThreshold) return;
@@ -71,6 +80,91 @@ function isChicken(combatant: CombatantState): boolean {
 
 function hasPassive(combatant: CombatantState, passiveId: string): boolean {
   return combatant.passives.includes(passiveId) || combatant.borrowedPassives.includes(passiveId);
+}
+
+function isCorvus(combatant: CombatantState): boolean {
+  return combatant.spriteId === "corvus" && hasPassive(combatant, "asa-invisivel-mercado");
+}
+
+function applyMarketCrown(state: BattleState, corvus: CombatantState): void {
+  if (corvus.marketCrown) return;
+  corvus.marketCrown = true;
+  corvus.maxHp *= 2;
+  corvus.hp *= 2;
+  corvus.base.attack *= 2;
+  corvus.base.imagination *= 2;
+  corvus.base.defense *= 2;
+  corvus.base.speed *= 2;
+  addEvent(state, "passive-triggered", {
+    combatantId: corvus.id,
+    passiveId: "asa-invisivel-mercado",
+    status: "market-crown",
+  });
+}
+
+function gainCorvusResource(
+  state: BattleState,
+  corvus: CombatantState,
+  resource: "gems" | "coins",
+  amount: number,
+): void {
+  if (amount <= 0) return;
+  const field = resource === "gems" ? "marketGems" : "marketCoins";
+  const previous = corvus[field];
+  corvus[field] = Math.min(100, previous + amount);
+  const gained = corvus[field] - previous;
+  if (gained > 0) {
+    addEvent(state, "resource-gained", {
+      combatantId: corvus.id,
+      resource: resource === "gems" ? "gemas-preciosas" : "moedas-valiosas",
+      amount: gained,
+    });
+  }
+  if (corvus.marketGems >= 100 && corvus.marketCoins >= 100) applyMarketCrown(state, corvus);
+}
+
+function grantCorvusResource(state: BattleState, side: SideId, resource: "gems" | "coins"): void {
+  for (const corvus of state.combatants.filter((combatant) =>
+    combatant.side === side && alive(combatant) && isCorvus(combatant),
+  )) {
+    gainCorvusResource(state, corvus, resource, 1);
+  }
+}
+
+function spendCorvusResource(
+  state: BattleState,
+  corvus: CombatantState,
+  resource: "gems" | "coins",
+  amount: number,
+): void {
+  const field = resource === "gems" ? "marketGems" : "marketCoins";
+  corvus[field] -= amount;
+  addEvent(state, "resource-spent", {
+    combatantId: corvus.id,
+    resource: resource === "gems" ? "gemas-preciosas" : "moedas-valiosas",
+    amount,
+  });
+}
+
+function resolveCorvusSummonTurn(state: BattleState, summoned: CombatantState): void {
+  if (!summoned.summonOwnerId) return;
+  const owner = state.combatants.find((combatant) =>
+    combatant.id === summoned.summonOwnerId && combatant.side === summoned.side && alive(combatant),
+  );
+  if (!owner || !isCorvus(owner)) return;
+  if (hasPassive(summoned, "corvus-manager")) {
+    gainCorvusResource(state, owner, "gems", 5);
+    gainCorvusResource(state, owner, "coins", 5);
+  } else if (hasPassive(summoned, "corvus-counter")) {
+    const higherResource = owner.marketGems > owner.marketCoins ? "gems" : "coins";
+    const lowerResource = higherResource === "gems" ? "coins" : "gems";
+    const higherField = higherResource === "gems" ? "marketGems" : "marketCoins";
+    const lowerField = lowerResource === "gems" ? "marketGems" : "marketCoins";
+    if (owner[higherField] > owner[lowerField] && owner[higherField] >= 5 && owner[lowerField] < 100) {
+      spendCorvusResource(state, owner, higherResource, 5);
+      gainCorvusResource(state, owner, lowerResource, 10);
+    }
+  }
 }
 
 function hasEquipment(combatant: CombatantState, equipmentId: string): boolean {
@@ -134,6 +228,11 @@ function canUseExtraFlask(combatant: CombatantState): boolean {
   return hasPassive(combatant, "setup-laboratorio") && combatant.extraFlasks > 0;
 }
 
+function roundPaGain(combatant: CombatantState): number {
+  return paGain(stat(combatant, "speed"))
+    + (hasPassive(combatant, "corvus-automatic-summon") ? 1 : 0);
+}
+
 function syncMantoProofBonus(state: BattleState): void {
   const sourceId = "equipment-manto-arauto-proof";
   for (const combatant of state.combatants.filter((candidate) => hasEquipment(candidate, "manto-arauto"))) {
@@ -186,7 +285,8 @@ function removeKOs(state: BattleState): void {
 }
 
 function setupCombatant(setup: CombatantSetup): CombatantState {
-  const maxHp = setup.maxHp;
+  const statusMultiplier = setup.marketCrown ? 2 : 1;
+  const maxHp = setup.maxHp * statusMultiplier;
   return {
     id: setup.id,
     spriteId: setup.spriteId ?? setup.id,
@@ -195,13 +295,13 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     side: setup.side,
     combatClass: setup.combatClass,
     maxHp,
-    hp: setup.hp ?? maxHp,
-    alive: (setup.hp ?? maxHp) > 0,
+    hp: (setup.hp ?? setup.maxHp) * statusMultiplier,
+    alive: (setup.hp ?? setup.maxHp) > 0,
     base: {
-      attack: setup.attack,
-      imagination: setup.imagination,
-      defense: setup.defense,
-      speed: setup.speed,
+      attack: setup.attack * statusMultiplier,
+      imagination: setup.imagination * statusMultiplier,
+      defense: setup.defense * statusMultiplier,
+      speed: setup.speed * statusMultiplier,
       precision: setup.precision ?? 100,
       critRate: setup.critRate ?? 10,
     },
@@ -229,6 +329,9 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     surviveLethalUsed: false,
     underworldReviveUsed: false,
     deathExplosionUsed: false,
+    marketGems: setup.marketGems ?? 0,
+    marketCoins: setup.marketCoins ?? 0,
+    marketCrown: setup.marketCrown ?? false,
     nextAttackCritBonus: 0,
     abilityReadyRounds: {},
     nextRoundPaBonus: 0,
@@ -237,6 +340,7 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     stunnedTurnHealingFractions: [],
     slowSteadyPassCount: 0,
     neutralizeStatusModsAfterNextAction: false,
+    summonOwnerId: setup.summonOwnerId,
     summonSourceId: setup.summonSourceId,
     summonTemplateId: setup.summonTemplateId,
   };
@@ -284,11 +388,24 @@ function availableSummonSlots(state: BattleState, actor: CombatantState, ability
     && combatant.alive
     && teamTemplateIds.has(combatant.summonTemplateId ?? combatant.spriteId),
   ).length;
+  const templateSlots = summon.maxAlivePerTemplate === undefined
+    ? Infinity
+    : summon.templates.reduce((sum, template) => {
+      const templateId = template.spriteId ?? template.id;
+      const sourceTemplateCount = state.combatants.filter((combatant) =>
+        combatant.side === actor.side
+        && combatant.alive
+        && combatant.summonSourceId === sourceId
+        && combatant.summonTemplateId === templateId,
+      ).length;
+      return sum + Math.max(0, summon.maxAlivePerTemplate! - sourceTemplateCount);
+    }, 0);
   return Math.max(
     0,
     Math.min(
       summon.count ?? 1,
       (summon.maxAlive ?? Infinity) - sourceCount,
+      templateSlots,
       (summon.teamMaxAlive ?? Infinity) - teamCount,
     ),
   );
@@ -308,20 +425,54 @@ function addSummonedCombatants(state: BattleState, actor: CombatantState, abilit
   if (!summon) return;
   let remaining = Math.min(summon.count ?? 1, availableSummonSlots(state, actor, ability));
   const sourceId = `${actor.id}:${ability.id}`;
+  const selectedTemplates = new Set<string>();
   let index = 0;
   while (remaining > 0) {
-    let template = summon.templates[0];
-    if (summon.templates.length > 1) {
+    let template: CombatantSetup | undefined = summon.templates[0];
+    if (summon.summonEachTemplate && summon.maxAlivePerTemplate !== undefined) {
+      template = summon.templates.find((candidate) => {
+        const templateId = candidate.spriteId ?? candidate.id;
+        const sourceTemplateCount = state.combatants.filter((combatant) =>
+          combatant.side === actor.side
+          && combatant.alive
+          && combatant.summonSourceId === sourceId
+          && combatant.summonTemplateId === templateId,
+        ).length;
+        return !selectedTemplates.has(templateId)
+          && sourceTemplateCount < summon.maxAlivePerTemplate!;
+      });
+    } else if (summon.maxAlivePerTemplate !== undefined) {
+      const availableTemplates = summon.templates.filter((candidate) => {
+        const templateId = candidate.spriteId ?? candidate.id;
+        return state.combatants.filter((combatant) =>
+          combatant.side === actor.side
+          && combatant.alive
+          && combatant.summonSourceId === sourceId
+          && combatant.summonTemplateId === templateId,
+        ).length < summon.maxAlivePerTemplate!;
+      });
+      if (availableTemplates.length > 1) {
+        const random = nextRandom(state.rng);
+        state.rng = random.state;
+        template = availableTemplates[Math.floor(random.value * availableTemplates.length)];
+      } else {
+        template = availableTemplates[0];
+      }
+    } else if (summon.templates.length > 1) {
       const random = nextRandom(state.rng);
       state.rng = random.state;
       template = summon.templates[Math.floor(random.value * summon.templates.length)];
     }
     if (!template) break;
+    if (summon.summonEachTemplate) {
+      selectedTemplates.add(template.spriteId ?? template.id);
+    }
     const summoned = setupCombatant({
       ...template,
       id: `${actor.id}-summon-${ability.id}-${state.actions.length}-${index}`,
       spriteId: template.spriteId ?? template.id,
       side: actor.side,
+      summonOwnerId: actor.id,
       summonSourceId: sourceId,
       summonTemplateId: template.spriteId ?? template.id,
     });
@@ -509,7 +660,7 @@ export function previewNextTurns(state: BattleState, count = 7): TurnForecastEnt
     if (queueIndex >= queue.length) {
       round += 1;
       for (const combatant of combatants) {
-        if (alive(combatant)) combatant.pa += paGain(stat(combatant, "speed"));
+        if (alive(combatant)) combatant.pa += roundPaGain(combatant);
       }
       const nextQueue = orderEligible(combatants, rng);
       rng = nextQueue.rng;
@@ -518,7 +669,7 @@ export function previewNextTurns(state: BattleState, count = 7): TurnForecastEnt
       roundBoundaryPending = true;
 
       if (queue.length === 0) {
-        if (!combatants.some((combatant) => alive(combatant) && paGain(stat(combatant, "speed")) > 0)) break;
+        if (!combatants.some((combatant) => alive(combatant) && roundPaGain(combatant) > 0)) break;
         continue;
       }
     }
@@ -620,7 +771,7 @@ export function startRound(state: BattleState): BattleState {
         passiveId: "equipment-olhos-serpente",
       });
     }
-    combatant.pa += paGain(stat(combatant, "speed"));
+    combatant.pa += roundPaGain(combatant);
     if (combatant.nextRoundPaBonus > 0) {
       combatant.pa += combatant.nextRoundPaBonus;
       addEvent(state, "pa-gained", {
@@ -1962,6 +2113,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       ? Math.max(0, actor.pa)
       : 10;
     payPA(actor, passCost);
+    if (hasPassive(actor, "corvus-manager") || hasPassive(actor, "corvus-counter")) {
+      resolveCorvusSummonTurn(state, actor);
+    }
     addEvent(state, "turn-passed", { combatantId: actor.id });
     onAllyPassed(state, actor);
   } else if (action.kind === "item") {
@@ -2000,6 +2154,28 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     const selectedAbility = actor.abilities.find((candidate) => candidate.id === action.abilityId);
     if (!selectedAbility) throw new IllegalActionError(`Unknown ability: ${action.abilityId}`);
     let ability = selectedAbility;
+    let extraDemandHealing = false;
+    let gemsToSpend = 0;
+    let coinsToSpend = 0;
+    if (isCorvus(actor) && selectedAbility.id === "lanca-da-oferta" && actor.marketGems >= 5) {
+      gemsToSpend = 5;
+      ability = { ...selectedAbility, multiplier: 0.2, hits: 6 };
+    } else if (isCorvus(actor) && selectedAbility.id === "braco-da-demanda" && actor.marketCoins >= 10) {
+      coinsToSpend = 10;
+      extraDemandHealing = true;
+    } else if (isCorvus(actor) && selectedAbility.id === "contratacao") {
+      const requiredSummons = selectedAbility.summon?.templates.length ?? 0;
+      const canHire = actor.marketGems >= 10
+        && actor.marketCoins >= 10
+        && requiredSummons > 0
+        && availableSummonSlots(state, actor, selectedAbility) >= requiredSummons;
+      if (canHire) {
+        gemsToSpend = 10;
+        coinsToSpend = 10;
+      } else {
+        ability = { ...selectedAbility, summon: undefined };
+      }
+    }
     let equipmentSummon = false;
     const sealedAbility = actor.effects.find((effect) =>
       effect.kind === "ability-seal" && effect.abilityId === selectedAbility.id,
@@ -2212,6 +2388,8 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     if (ability.target === "enemy" && targets.length === 0 && !hasPassive(actor, "fanatico")) {
       throw new IllegalActionError("A threatened combatant must be targeted.");
     }
+    if (gemsToSpend > 0) spendCorvusResource(state, actor, "gems", gemsToSpend);
+    if (coinsToSpend > 0) spendCorvusResource(state, actor, "coins", coinsToSpend);
     if (ability.transferDebuff) {
       const target = targets[0];
       const debuffIndex = actor.effects.findIndex(isNegativeEffect);
@@ -2949,6 +3127,24 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         const applied = applyCombatEffect(state, target, effect, state.round, ability.id, ++state.effectSequence, actor.side, actor);
         if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
       }
+      if (isCorvus(actor) && ability.id === "braco-da-demanda") {
+        const applied = applyCombatEffect(
+          state,
+          target,
+          {
+            kind: "stat",
+            stat: "imagination",
+            amount: fieldStat(state, actor, "imagination") * 0.5,
+            turns: 2,
+          },
+          state.round,
+          ability.id,
+          ++state.effectSequence,
+          actor.side,
+          actor,
+        );
+        if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
+      }
       if (ability.power === undefined
         && target.side === actor.side
         && hasEquipment(actor, "fone-ouvido")) {
@@ -3008,6 +3204,14 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           actor.pa += allyBehavior.actorGainPA;
           addEvent(state, "pa-gained", { targetId: actor.id, amount: allyBehavior.actorGainPA });
         }
+      }
+    }
+    if (extraDemandHealing) {
+      const healAmount = fieldStat(state, actor, "imagination") * 0.3;
+      for (const ally of state.combatants.filter((combatant) =>
+        combatant.side === actor.side && alive(combatant),
+      )) {
+        for (let hit = 0; hit < 3; hit += 1) heal(state, ally, healAmount, actor);
       }
     }
     if (ability.power

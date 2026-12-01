@@ -106,6 +106,403 @@ describe("combat engine core", () => {
     })).toThrow("cannot summon any more combatants");
   });
 
+  it("uses five gems for six hits and earns one coin for each imaginary damage instance", () => {
+    const state = createBattle({
+      seed: 9,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 16,
+          passives: ["asa-invisivel-mercado"],
+          marketGems: 5,
+          abilities: [{
+            id: "lanca-da-oferta",
+            name: "Lança da Oferta",
+            target: "enemy",
+            power: "imaginary",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 5000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+
+    applyAction(state, {
+      combatantId: "corvus",
+      kind: "ability",
+      abilityId: "lanca-da-oferta",
+      targetId: "target",
+    });
+
+    const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
+    expect(state.events.filter((event) =>
+      event.type === "damage" && event.abilityId === "lanca-da-oferta",
+    )).toHaveLength(6);
+    expect(corvus.marketGems).toBe(0);
+    expect(corvus.marketCoins).toBe(6);
+  });
+
+  it("keeps Corvus's gems when Offer Spear has an invalid target", () => {
+    const state = createBattle({
+      seed: 10,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 16,
+          passives: ["asa-invisivel-mercado"],
+          marketGems: 5,
+          abilities: [{
+            id: "lanca-da-oferta",
+            name: "Lança da Oferta",
+            target: "enemy",
+            power: "imaginary",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "defeated-target",
+          name: "Defeated target",
+          side: "b",
+          maxHp: 100,
+          attack: 0,
+          imagination: 0,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    const defeatedTarget = state.combatants.find((combatant) => combatant.id === "defeated-target")!;
+    defeatedTarget.hp = 0;
+    defeatedTarget.alive = false;
+
+    expect(() => applyAction(state, {
+      combatantId: "corvus",
+      kind: "ability",
+      abilityId: "lanca-da-oferta",
+      targetId: "defeated-target",
+    })).toThrow("Defeated combatants cannot be targeted.");
+    expect(state.combatants.find((combatant) => combatant.id === "corvus")?.marketGems).toBe(5);
+  });
+
+  it("permanently doubles Corvus's listed stats when both resource stores reach one hundred", () => {
+    const state = createBattle({
+      seed: 13,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 16,
+          passives: ["asa-invisivel-mercado"],
+          marketGems: 99,
+          marketCoins: 99,
+          abilities: [
+            { id: "physical-hit", name: "Physical hit", target: "enemy", power: "physical", multiplier: 1 },
+            { id: "imaginary-hit", name: "Imaginary hit", target: "enemy", power: "imaginary", multiplier: 1 },
+          ],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 5000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    applyAction(state, { combatantId: "corvus", kind: "ability", abilityId: "physical-hit", targetId: "target" });
+    applyAction(state, { combatantId: "corvus", kind: "ability", abilityId: "imaginary-hit", targetId: "target" });
+
+    const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
+    expect(corvus).toMatchObject({
+      marketGems: 100,
+      marketCoins: 100,
+      marketCrown: true,
+      maxHp: 1200,
+      hp: 1200,
+      base: { attack: 60, imagination: 120, defense: 60, speed: 32 },
+    });
+  });
+
+  it("buffs an ally and spends ten coins on three teamwide healing instances", () => {
+    const state = createBattle({
+      seed: 21,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          hp: 500,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 16,
+          passives: ["asa-invisivel-mercado"],
+          marketCoins: 10,
+          abilities: [{ id: "braco-da-demanda", name: "Braço da Demanda", target: "ally" }],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "a",
+          maxHp: 200,
+          hp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 1,
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 5000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+
+    applyAction(state, {
+      combatantId: "corvus",
+      kind: "ability",
+      abilityId: "braco-da-demanda",
+      targetId: "ally",
+    });
+
+    const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
+    const ally = state.combatants.find((combatant) => combatant.id === "ally")!;
+    expect(corvus.marketCoins).toBe(0);
+    expect(corvus.hp).toBe(554);
+    expect(ally.hp).toBe(154);
+    expect(ally.effects).toContainEqual(expect.objectContaining({
+      kind: "stat",
+      stat: "imagination",
+      amount: 30,
+      turnsLeft: 2,
+    }));
+    expect(state.events.filter((event) => event.type === "healed")).toHaveLength(6);
+  });
+
+  it("summons one of each Corvus employee, caps each at two, and preserves their exact owner", () => {
+    const state = createBattle({
+      seed: 34,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 26,
+          passives: ["asa-invisivel-mercado"],
+          marketGems: 100,
+          marketCoins: 100,
+          abilities: [{
+            id: "contratacao",
+            name: "Contratação",
+            target: "self",
+            heal: { stat: "imagination", multiplier: 2 },
+            summon: {
+              templates: [
+                {
+                  id: "gerente",
+                  spriteId: "gerente",
+                  name: "Gerente Alado",
+                  side: "a",
+                  maxHp: 200,
+                  attack: 0,
+                  imagination: 0,
+                  defense: 0,
+                  speed: 5,
+                  passives: ["corvus-automatic-summon", "corvus-manager"],
+                },
+                {
+                  id: "contador",
+                  spriteId: "contador",
+                  name: "Contador Aviano",
+                  side: "a",
+                  maxHp: 200,
+                  attack: 0,
+                  imagination: 0,
+                  defense: 0,
+                  speed: 5,
+                  passives: ["corvus-automatic-summon", "corvus-counter"],
+                },
+              ],
+              count: 2,
+              maxAlive: 4,
+              maxAlivePerTemplate: 2,
+              summonEachTemplate: true,
+            },
+          }],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 5000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      applyAction(state, {
+        combatantId: "corvus",
+        kind: "ability",
+        abilityId: "contratacao",
+        targetId: "corvus",
+      });
+      if (attempt === 0) {
+        const firstHiring = state.combatants.filter((combatant) =>
+          combatant.summonOwnerId === "corvus",
+        );
+        expect(firstHiring.filter((combatant) => combatant.summonTemplateId === "gerente")).toHaveLength(1);
+        expect(firstHiring.filter((combatant) => combatant.summonTemplateId === "contador")).toHaveLength(1);
+      }
+    }
+
+    const employees = state.combatants.filter((combatant) => combatant.summonOwnerId === "corvus");
+    expect(employees.filter((combatant) => combatant.summonTemplateId === "gerente")).toHaveLength(2);
+    expect(employees.filter((combatant) => combatant.summonTemplateId === "contador")).toHaveLength(2);
+    expect(employees.every((combatant) =>
+      combatant.summonSourceId === "corvus:contratacao" && combatant.maxHp === 200 && combatant.base.speed === 5,
+    )).toBe(true);
+  });
+
+  it("runs each employee's economy action against only its owning Corvus", () => {
+    const state = createBattle({
+      seed: 55,
+      combatants: [
+        {
+          id: "corvus-one",
+          spriteId: "corvus",
+          name: "Corvus One",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 0,
+          passives: ["asa-invisivel-mercado"],
+          marketGems: 20,
+          marketCoins: 5,
+        },
+        {
+          id: "corvus-two",
+          spriteId: "corvus",
+          name: "Corvus Two",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 0,
+          passives: ["asa-invisivel-mercado"],
+          marketGems: 40,
+          marketCoins: 30,
+        },
+        {
+          id: "manager",
+          spriteId: "gerente",
+          name: "Manager",
+          side: "a",
+          maxHp: 200,
+          attack: 0,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+          summonOwnerId: "corvus-one",
+          passives: ["corvus-automatic-summon", "corvus-manager"],
+        },
+        {
+          id: "counter",
+          spriteId: "contador",
+          name: "Counter",
+          side: "a",
+          maxHp: 200,
+          attack: 0,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+          summonOwnerId: "corvus-one",
+          passives: ["corvus-automatic-summon", "corvus-counter"],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 5000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    state.queue = ["manager", "counter"];
+    state.queueIndex = 0;
+    state.activeId = "manager";
+    expect(state.combatants.find((combatant) => combatant.id === "manager")?.pa).toBe(10);
+    expect(state.combatants.find((combatant) => combatant.id === "counter")?.pa).toBe(10);
+    expect(state.activeId).toBe("manager");
+    applyAction(state, { combatantId: "manager", kind: "pass" });
+    expect(state.activeId).toBe("counter");
+    applyAction(state, { combatantId: "counter", kind: "pass" });
+
+    expect(state.combatants.find((combatant) => combatant.id === "corvus-one"))
+      .toMatchObject({ marketGems: 20, marketCoins: 20 });
+    expect(state.combatants.find((combatant) => combatant.id === "corvus-two"))
+      .toMatchObject({ marketGems: 40, marketCoins: 30 });
+  });
+
   it("forecasts repeated actions from 20 PA across a round boundary without mutating battle state", () => {
     const state = startRound(createBattle(setup({ speed: 16 })));
     const rngBeforePreview = state.rng;

@@ -128,6 +128,8 @@ export interface AbilityDef {
     templates: CombatantSetup[];
     count?: number;
     maxAlive?: number;
+    maxAlivePerTemplate?: number;
+    summonEachTemplate?: boolean;
     teamMaxAlive?: number;
     initialEffects?: EffectDef[];
   };
@@ -166,6 +168,10 @@ export interface CombatantSetup {
   rigido?: boolean;
   /** Uma vez por batalha, dano letal deixa com 1 de vida e Escondido por 1 rodada. */
   surviveLethalOnce?: boolean;
+  marketGems?: number;
+  marketCoins?: number;
+  marketCrown?: boolean;
+  summonOwnerId?: string;
   summonSourceId?: string;
   summonTemplateId?: string;
   startingEffects?: EffectDef[];
@@ -226,6 +232,9 @@ export interface CombatantState {
   surviveLethalUsed: boolean;
   underworldReviveUsed: boolean;
   deathExplosionUsed: boolean;
+  marketGems: number;
+  marketCoins: number;
+  marketCrown: boolean;
   lastStunnedRound?: number;
   lastHiddenGainRound?: number;
   nextAttackCritBonus: number;
@@ -238,6 +247,7 @@ export interface CombatantState {
   stunnedTurnHealingFractions: number[];
   slowSteadyPassCount: number;
   neutralizeStatusModsAfterNextAction: boolean;
+  summonOwnerId?: string;
   summonSourceId?: string;
   summonTemplateId?: string;
 }

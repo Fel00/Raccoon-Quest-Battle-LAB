@@ -24,6 +24,16 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     onCriticalSelfEffects: [{ kind: "stat", stat: "imagination", amount: 30, turns: 2 }],
     onNonCriticalSelfEffects: [{ kind: "stun", turns: 1 }],
   },
+  "lanca-da-oferta": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+  },
+  "braco-da-demanda": { target: "ally" },
+  contratacao: {
+    target: "self",
+    heal: { stat: "imagination", multiplier: 2 },
+  },
   "mochila-suprimentos": {
     target: "ally",
     effects: [

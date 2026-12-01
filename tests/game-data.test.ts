@@ -14,7 +14,7 @@ import {
 describe("game data catalog", () => {
   it("registers the documented top-level content counts", () => {
     expect(pipVariations).toHaveLength(5);
-    expect(companions).toHaveLength(19);
+    expect(companions).toHaveLength(20);
     expect(weapons).toHaveLength(16);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
@@ -113,5 +113,22 @@ describe("game data catalog", () => {
 
     expect(sawyer?.abilities.find((item) => item.id === "casca-resistente")?.kind).toBe("passive");
     expect(engineer?.abilities.find((item) => item.id === "estrutura-reforcada")?.kind).toBe("passive");
+  });
+
+  it("adds Corvus with his resource-management abilities and market-crown passive", () => {
+    const corvus = companions.find((character) => character.id === "corvus");
+
+    expect(corvus).toMatchObject({
+      race: "Corvo",
+      class: "Aventureiro",
+      stats: { hp: 600, attack: 30, imagination: 60, defense: 30, speed: 3 },
+    });
+    expect(corvus?.abilities.map((ability) => ability.id)).toEqual([
+      "lanca-da-oferta",
+      "braco-da-demanda",
+      "contratacao",
+      "asa-invisivel-mercado",
+    ]);
+    expect(corvus?.abilities.find((ability) => ability.id === "asa-invisivel-mercado")?.kind).toBe("passive");
   });
 });

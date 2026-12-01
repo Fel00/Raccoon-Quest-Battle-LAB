@@ -5,6 +5,20 @@ import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
 import { toCombatAbility, toEquipmentCombatAbility } from "../apps/web/src/combatAbilities.js";
 
 describe("catalog combat ability mapping", () => {
+  it("maps Corvus's three resource abilities", () => {
+    const corvus = companions.find((character) => character.id === "corvus")!;
+
+    expect(toCombatAbility(corvus.abilities.find((ability) => ability.id === "lanca-da-oferta")!)).toMatchObject({
+      target: "enemy",
+      power: "imaginary",
+      multiplier: 1,
+    });
+    expect(toCombatAbility(corvus.abilities.find((ability) => ability.id === "braco-da-demanda")!))
+      .toMatchObject({ target: "ally" });
+    expect(toCombatAbility(corvus.abilities.find((ability) => ability.id === "contratacao")!))
+      .toMatchObject({ target: "self", heal: { stat: "imagination", multiplier: 2 } });
+  });
+
   it("maps Harold's critical-only Thunder damage and reduced PA cost", () => {
     const harold = companions.find((character) => character.id === "harold")!;
     const thunder = harold.abilities.find((ability) => ability.id === "trovao")!;

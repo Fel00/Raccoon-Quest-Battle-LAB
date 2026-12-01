@@ -70,6 +70,12 @@ function displayCombatStat(base: number, modifier: number, percent = false): str
   return `${format(base)}${adjustment}${percent ? "%" : ""}`;
 }
 
+function combatantSpriteId(combatant: CombatantState): string {
+  return combatant.spriteId === "corvus" && combatant.marketCrown
+    ? "corvus-coroa"
+    : combatant.spriteId;
+}
+
 function findCharacterRecord(id: string): CharacterRecord | undefined {
   return [...pipVariations, ...companions, ...enemies].find((character) => character.id === id);
 }
@@ -265,6 +271,43 @@ function ModeCard({
   );
 }
 
+function corvusHiringSummon(side: "a" | "b"): NonNullable<AbilityDef["summon"]> {
+  return {
+    templates: [
+      {
+        id: "gerente",
+        spriteId: "gerente",
+        spriteFolder: "enemies",
+        name: "Gerente Alado",
+        side,
+        maxHp: 200,
+        attack: 0,
+        imagination: 0,
+        defense: 0,
+        speed: 5,
+        passives: ["corvus-automatic-summon", "corvus-manager"],
+      },
+      {
+        id: "contador",
+        spriteId: "contador",
+        spriteFolder: "enemies",
+        name: "Contador Aviano",
+        side,
+        maxHp: 200,
+        attack: 0,
+        imagination: 0,
+        defense: 0,
+        speed: 5,
+        passives: ["corvus-automatic-summon", "corvus-counter"],
+      },
+    ],
+    count: 2,
+    maxAlive: 4,
+    maxAlivePerTemplate: 2,
+    summonEachTemplate: true,
+  };
+}
+
 function buildPlayerCombatant(
   member: ResolvedTeam["members"][number],
 ): CombatantSetup {
@@ -294,6 +337,7 @@ function buildPlayerCombatant(
   const abilities = character?.abilities.flatMap((ability) => {
     const combatAbility = toCombatAbility(ability);
     if (!combatAbility) return [];
+    if (ability.id === "contratacao") combatAbility.summon = corvusHiringSummon("a");
     if (isPip && member.hatId === "boina-vovo" && ability.id === "mochila-suprimentos") {
       combatAbility.heal = { stat: "imagination", multiplier: 2 };
     }
@@ -336,7 +380,9 @@ function buildCombatantSetup(
     if (!enableSummons && source.id === "reproducao-acelerada") return [];
     const combatAbility = toCombatAbility(source);
     if (!combatAbility) return [];
-    if (enableSummons && source.id === "chamar-reforcos") {
+    if (enableSummons && source.id === "contratacao") {
+      combatAbility.summon = corvusHiringSummon(side);
+    } else if (enableSummons && source.id === "chamar-reforcos") {
       const templates = ["castor-serrador", "castor-engenheiro"].map((id) => {
         const record = findCharacterRecord(id);
         if (!record) throw new Error(`Missing summon template in game data: ${id}`);
@@ -1138,6 +1184,7 @@ function App() {
     }
     const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
     if (!active || active.side !== "a"
+      || active.passives.includes("corvus-automatic-summon")
       || active.passives.includes("sono-eterno")
       || active.passives.includes("sono-eterno-chefe")) return;
 
@@ -1185,6 +1232,8 @@ function App() {
     }
 
     const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
+    const automaticCorvusSummon = active?.summonOwnerId !== undefined
+      && active.passives.includes("corvus-automatic-summon");
     const stunned = active?.effects.some((effect) => effect.kind === "stun") === true;
     if (stunned || active?.pendingAttack) {
       const timer = window.setTimeout(() => {
@@ -1209,6 +1258,7 @@ function App() {
     }
 
     const aiControlled = active?.side === "b"
+      || automaticCorvusSummon
       || active?.passives.includes("sono-eterno")
       || active?.passives.includes("sono-eterno-chefe");
     if (!active || !aiControlled) return;
@@ -1780,6 +1830,8 @@ function CombatScreen({
   onContinueSiege?: () => void;
 }) {
   const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
+  const automaticCorvusSummon = active?.summonOwnerId !== undefined
+    && active.passives.includes("corvus-automatic-summon");
   const battleHistoryRef = useRef<HTMLOListElement | null>(null);
   const continueSiegeRef = useRef(onContinueSiege);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -2043,6 +2095,13 @@ function CombatScreen({
       "grand-band": { icon: "🎼", label: "Uma banda grandiosa" },
     };
     const statuses: Array<{ key: string; text: string; title?: string }> = [];
+    if (combatant.marketCrown) {
+      statuses.push({
+        key: "market-crown",
+        text: "👑 Coroa do Mercado",
+        title: "Status permanente: Vida, Ataque, Imaginação, Defesa e Velocidade dobrados.",
+      });
+    }
     const statEffects = new Map<string, {
       stat: StatName;
       amount: number;
@@ -2142,6 +2201,18 @@ function CombatScreen({
     );
   }
 
+  function renderCorvusResources(combatant: CombatantState) {
+    if (combatant.spriteId !== "corvus") return null;
+    return (
+      <div
+        className="fighter-resource"
+        aria-label={`Gemas Preciosas ${combatant.marketGems} de 100; Moedas Valiosas ${combatant.marketCoins} de 100`}
+      >
+        💎 Gemas {combatant.marketGems}/100 · 🪙 Moedas {combatant.marketCoins}/100
+      </div>
+    );
+  }
+
   return (
     <section
       className="combat-screen"
@@ -2194,7 +2265,7 @@ function CombatScreen({
                               title={combatant.name}
                             >
                               <Sprite
-                                id={combatant.spriteId}
+                                id={combatantSpriteId(combatant)}
                                 name={combatant.name}
                                 folder={combatant.spriteFolder ?? (combatant.side === "b" ? "enemies" : "characters")}
                               />
@@ -2219,7 +2290,10 @@ function CombatScreen({
               const priorActions = forecastActionsByCombatant.get(combatant.id) ?? 0;
               forecastActionsByCombatant.set(combatant.id, priorActions + 1);
               const futurePa = Math.max(0, combatant.pa
-                + Math.max(0, entry.round - battle.round) * paGain(stat(combatant, "speed"))
+                + Math.max(0, entry.round - battle.round) * (
+                  paGain(stat(combatant, "speed"))
+                  + (combatant.passives.includes("corvus-automatic-summon") ? 1 : 0)
+                )
                 - priorActions * 10);
               return (
                 <div
@@ -2230,7 +2304,7 @@ function CombatScreen({
                   title={`${combatant.name} · Rodada ${entry.round}${boundaryLabel}`}
                 >
                   <Sprite
-                    id={combatant.spriteId}
+                    id={combatantSpriteId(combatant)}
                     name={combatant.name}
                     folder={combatant.spriteFolder ?? (combatant.side === "b" ? "enemies" : "characters")}
                   />
@@ -2286,7 +2360,7 @@ function CombatScreen({
                 }}
               >
                 <Sprite
-                  id={enemy.spriteId}
+                  id={combatantSpriteId(enemy)}
                   name={enemy.name}
                   folder={enemy.spriteFolder ?? (enemy.side === "b" ? "enemies" : "characters")}
                 />
@@ -2299,6 +2373,7 @@ function CombatScreen({
                   </small>
                 )}
                 {renderStatuses(enemy)}
+                {renderCorvusResources(enemy)}
               </div>
             </div>
           ))}
@@ -2325,7 +2400,7 @@ function CombatScreen({
                 }}
               >
                 <Sprite
-                  id={ally.spriteId}
+                  id={combatantSpriteId(ally)}
                   name={ally.name}
                   folder={ally.spriteFolder ?? (ally.side === "b" ? "enemies" : "characters")}
                 />
@@ -2333,6 +2408,7 @@ function CombatScreen({
                 <div className="hp-bar ally"><span style={{ width: `${Math.max(0, ally.hp / ally.maxHp * 100)}%` }} /></div>
                 <small>{displayHp(ally.hp)}/{displayHp(ally.maxHp)} HP · {ally.pa} PA</small>
                 {renderStatuses(ally)}
+                {renderCorvusResources(ally)}
                 {ally.passives.includes("setup-laboratorio") && (
                   <div className="fighter-resource">🧪 Frascos Extras {ally.extraFlasks}/3</div>
                 )}
@@ -2388,6 +2464,7 @@ function CombatScreen({
         ) : (
           <>
             {active?.side === "a"
+              && !automaticCorvusSummon
               && !active.passives.includes("sono-eterno")
               && !active.passives.includes("sono-eterno-chefe") ? (
               <>
@@ -2449,6 +2526,11 @@ function CombatScreen({
                 )}
               </>
             ) : null}
+            {active?.side === "a" && automaticCorvusSummon && (
+              <p className="pending-abilities" aria-live="polite">
+                {active.name} realizará sua ação automaticamente.
+              </p>
+            )}
             {(activePassives.length > 0 || copiedPassives.length > 0 || equipmentPassives.length > 0) && !pendingTargetAbility && (
               <div className="active-passives" aria-label={`Passivas de ${active?.name}`}>
                 <strong>Passivas</strong>
