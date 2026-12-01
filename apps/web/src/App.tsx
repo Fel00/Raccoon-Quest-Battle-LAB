@@ -119,6 +119,7 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     hidden: "Escondido",
     threat: "Ameaça",
     malediction: "Maldição",
+    "healing-reduction": "Cura recebida reduzida",
     cooperation: "Cooperação",
     "grand-band": "Uma banda grandiosa",
     "hidden-immunity": "Imunidade a Escondido",
@@ -128,6 +129,7 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     corrosion: "Corrosão",
     camouflage: "Camuflagem",
     "imaginary-barrier": "Barreira Imaginária",
+    "next-damage-reduction": "Redução do Próximo Dano",
     "imagination-defense": "Defesa usa Imaginação",
     "ability-seal": "Habilidade bloqueada",
     stat: "alteração de atributo",
@@ -424,9 +426,11 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     opponentIds.push("rato-guarda-costas", "rato-guarda-costas", "rato-guarda-costas");
   }
   if (boss.id === "serpente-siege" && ascension >= 1) opponentIds.push("porco-obeso");
+  if (boss.id === "serpente-siege" && ascension >= 7) opponentIds.push("cao-marcado");
   if (boss.id === "falso-profeta-siege" && ascension >= 4) {
     opponentIds.push("acolita-leite", "fanatico-colheita");
   }
+  if (boss.id === "falso-profeta-siege" && ascension >= 12) opponentIds.push("acolita-leite");
   if (boss.id === "besta-siege" && ascension >= 11) opponentIds.push("oswaldo");
   if (boss.id === "rei-rato-siege" && ascension >= 6) opponentIds.push("bass");
 
@@ -459,6 +463,25 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(11)) bossCombatant.attack += allies.filter((ally) => spriteId(ally).startsWith("castor-")).length * 10;
     if (has(4)) for (const ally of allies) ally.attack = Math.round(ally.attack * 1.7);
     if (has(12)) for (const ally of allies) ally.maxHp *= 2;
+    if (has(7)) {
+      for (const castor of combatants.filter((combatant) => spriteId(combatant).startsWith("castor-"))) {
+        const passives = castor.passives ?? [];
+        castor.passives = passives;
+        if (!passives.includes("siege-beaver-defense-break")) {
+          passives.push("siege-beaver-defense-break");
+        }
+      }
+      alterAbility("chamar-reforcos", (ability) => ({
+        ...ability,
+        summon: ability.summon && {
+          ...ability.summon,
+          templates: ability.summon.templates.map((template) => ({
+            ...template,
+            passives: [...(template.passives ?? []), "siege-beaver-defense-break"],
+          })),
+        },
+      }));
+    }
     if (has(3) || has(7)) {
       alterAbility("barricada-troncos", (ability) => ({
         ...ability,
@@ -471,7 +494,11 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
         },
       }));
     }
-    if (has(9)) bossPassives.push("siege-bleed-stun-immunity");
+    if (has(9)) {
+      bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.7);
+      bossCombatant.hp = bossCombatant.maxHp;
+      bossPassives.push("siege-bleed-stun-immunity");
+    }
     if (has(5)) bossPassives.push("siege-beaver-pa-on-ko");
     if (has(6)) bossPassives.push("siege-barricade-bleed");
     if (has(10)) bossPassives.push("siege-barricade-rage");
@@ -494,7 +521,10 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       }
       alterAbility("ronco-chefe", (ability) => ({
         ...ability,
-        effects: ability.effects?.map((effect) => ({ ...effect, amount: -30 })),
+        effects: [
+          ...(ability.effects?.map((effect) => ({ ...effect, amount: -30 })) ?? []),
+          { kind: "stat", stat: "imagination", amount: -30, percentage: true, turns: 4 },
+        ],
       }));
     }
     if (has(5)) bossPassives.push("siege-bat-cap-4");
@@ -508,7 +538,19 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     }));
     if (has(7)) alterAbility("abocanhar-chefe", (ability) => ({ ...ability, multiplier: 2 }));
     if (has(6)) bossCombatant.speed += 2;
-    if (has(10)) bossCombatant.attack += 20;
+    if (has(9)) bossCombatant.speed += 2;
+    if (has(10))     for (const combatant of combatants) combatant.attack += 20;
+    bossPassives.push(
+      "siege-beast-team-damage",
+      "siege-beast-bleed-heal-reduction",
+      "siege-beast-roar-cap",
+    );
+    }
+    if (has(10)) {
+    alterAbility("ronco-chefe", (ability) => ({
+      ...ability,
+      effects: ability.effects?.map((effect) => ({ ...effect, turns: 2 })),
+    }));
     if (has(8)) bossPassives.push("siege-stat-reduction-immunity");
     if (has(9)) addAbility({
       id: "rugido-primordial-siege",
@@ -530,6 +572,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
   if (boss.id === "rei-rato-siege") {
     if (has(2)) bossCombatant.defense += 20;
     if (has(3)) bossPassives.push("siege-copy-defense-penetration");
+    if (has(7)) bossPassives.push("siege-rat-healing-reduction");
     if (has(5)) {
       bossPassives.push("siege-strong-leadership");
       alterAbility("lideranca-sombria", (ability) => ({
@@ -544,6 +587,10 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       for (const ally of allies.filter((combatant) => spriteId(combatant) === "rato-esfomeado")) {
         ally.maxHp = Math.round(ally.maxHp * 1.5);
       }
+    }
+    if (has(6)) {
+      const bass = allies.find((ally) => spriteId(ally) === "bass");
+      if (bass) bass.speed += 5;
     }
     if (has(8)) {
       bossCombatant.attack += allies.filter((ally) => spriteId(ally).startsWith("rato-")).length * 10;
@@ -589,6 +636,10 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
         { kind: "stat", stat: "imagination", amount: 20 },
       ];
     }
+    if (has(7)) {
+      const markedDog = allies.find((combatant) => spriteId(combatant) === "cao-marcado");
+      if (markedDog) markedDog.startingEffects = [{ kind: "serpent-mark" }];
+    }
     if (has(4)) {
       bossCombatant.maxHp *= 2;
       bossCombatant.hp = bossCombatant.maxHp;
@@ -618,7 +669,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(10)) alterAbility("beijo-chefe", (ability) => ({ ...ability, multiplier: 3.5 }));
     if (has(11)) {
       for (const ability of bossAbilities) {
-        if (ability.power) ability.critDamageBonus = (ability.critDamageBonus ?? 0) + 30;
+        if (ability.power) ability.critDamageBonus = (ability.critDamageBonus ?? 0) + 50;
       }
     }
     if (has(12)) bossPassives.push("siege-serpent-evasion");
@@ -667,7 +718,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(9)) alterAbility("sopro-vazio-chefe", (ability) => ({ ...ability, defenseReduction: 1 }));
     if (has(11)) alterAbility("oracao-sombria-chefe", (ability) => ({
       ...ability,
-      selfEffects: [{ kind: "imaginary-barrier", amount: 100, turns: 2 }],
+      selfEffects: [{ kind: "next-damage-reduction", amount: 20 }],
     }));
   }
 
@@ -1982,6 +2033,8 @@ function CombatScreen({
       camouflage: { icon: "🌫", label: "Camuflado" },
       "imagination-defense": { icon: "🛡", label: "Defesa usa Imaginação" },
       "imaginary-barrier": { icon: "✨", label: "Barreira Imaginária" },
+      "healing-reduction": { icon: "💔", label: "Cura recebida reduzida" },
+      "next-damage-reduction": { icon: "🛡", label: "Redução do Próximo Dano" },
       "stun-immunity": { icon: "🎵", label: "Imune a Atordoamento" },
       "ability-seal": { icon: "🚫", label: "Habilidade bloqueada" },
       "hidden-immunity": { icon: "⛓", label: "Não pode ficar Escondido" },
@@ -2015,6 +2068,12 @@ function CombatScreen({
               ? ` -${effect.amount ?? 35}% Precisão`
               : effect.kind === "imaginary-barrier"
                 ? ` ${effect.amount ?? 20}%`
+                : effect.kind === "next-damage-reduction"
+                  ? ` ${effect.amount ?? 20}%`
+                    : effect.kind === "healing-reduction"
+                      ? ` -${combatant.effects
+                        .filter((activeEffect) => activeEffect.kind === "healing-reduction")
+                        .reduce((sum, activeEffect) => sum + (activeEffect.amount ?? 0), 0)}%`
                 : effect.kind === "ability-seal"
                   ? `: ${combatant.abilities.find((ability) => ability.id === effect.abilityId)?.name ?? "próxima ação"}`
                   : effect.kind === "malediction"

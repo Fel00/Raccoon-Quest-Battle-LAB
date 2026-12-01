@@ -211,6 +211,40 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     && combatant.alive
     && combatant.hp > 0,
   );
+  if (enemy.spriteId.includes("oswaldo")) {
+    const curse = enemy.abilities.find((ability) => ability.id === "maldicao");
+    const threatenedOpponents = opponents.filter((combatant) =>
+      combatant.effects.some((effect) => effect.kind === "threat"),
+    );
+    const curseTargets = threatenedOpponents.length > 0 && !enemy.passives.includes("fanatico")
+      ? threatenedOpponents
+      : opponents;
+    if (curse) {
+      for (const target of curseTargets.filter((combatant) =>
+        !combatant.effects.some((effect) => effect.kind === "malediction" && effect.sourceId === "maldicao"),
+      )) {
+        const action: PlayerAction = {
+          combatantId: enemy.id,
+          kind: "ability",
+          abilityId: curse.id,
+          targetId: target.id,
+        };
+        if (isLegalAction(state, action)) return action;
+      }
+    }
+
+    const barrier = enemy.abilities.find((ability) => ability.id === "barreira-magica");
+    if (barrier && livingAllies.some((ally) =>
+      !ally.effects.some((effect) => effect.kind === "imaginary-barrier"),
+    )) {
+      const action: PlayerAction = {
+        combatantId: enemy.id,
+        kind: "ability",
+        abilityId: barrier.id,
+      };
+      if (isLegalAction(state, action)) return action;
+    }
+  }
   const choices = enemy.abilities.flatMap((ability): AbilityChoice[] => {
     if ((enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) return [];
     if (isSealed(enemy, ability)) return [];

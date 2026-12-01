@@ -4,6 +4,7 @@ import {
   createBattle,
   defenseMultiplier,
   getProofSources,
+  nextRandom,
   paGain,
   previewNextTurns,
   settleRound,
@@ -405,24 +406,44 @@ describe("combat engine core", () => {
           imagination: 10,
           defense: 0,
           speed: 1,
-          abilities: [{
-            id: "summon-marked",
-            name: "Summon Marked",
-            target: "none",
-            summon: {
-              templates: [{
-                id: "cao-marcado",
-                name: "Cão Marcado",
-                side: "b",
-                maxHp: 600,
-                attack: 38,
-                imagination: 18,
-                defense: 32,
-                speed: 3,
-                passives: ["portador-marca-cao"],
-              }],
+          abilities: [
+            {
+              id: "summon-marked",
+              name: "Summon Marked",
+              target: "none",
+              summon: {
+                templates: [{
+                  id: "cao-marcado",
+                  name: "Cão Marcado",
+                  side: "b",
+                  maxHp: 600,
+                  attack: 38,
+                  imagination: 18,
+                  defense: 32,
+                  speed: 3,
+                  passives: ["portador-marca-cao"],
+                }],
+              },
             },
-          }],
+            {
+              id: "beijo-chefe",
+              name: "O Beijo de Judas",
+              target: "any",
+              power: "imaginary",
+              multiplier: 3.5,
+              targetMustHaveEffect: "serpent-mark",
+              consumeTargetEffect: "serpent-mark",
+              allyTargetEffect: {
+                damageMultiplier: 0.5,
+                actorEffects: [
+                  { kind: "serpent-mark", turns: 4 },
+                  { kind: "stat", stat: "attack", amount: 20, turns: 4 },
+                  { kind: "stat", stat: "imagination", amount: 20, turns: 4 },
+                ],
+                actorGainPA: 10,
+              },
+            },
+          ],
         },
         {
           id: "hero",
@@ -446,6 +467,479 @@ describe("combat engine core", () => {
     const summoned = state.combatants.find((combatant) => combatant.spriteId === "cao-marcado")!;
     expect(stat(summoned, "attack")).toBe(58);
     expect(stat(summoned, "defense")).toBe(92);
+    expect(summoned.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
+
+    summoner.pa = 10;
+    state.queue = [summoner.id];
+    state.queueIndex = 0;
+    state.activeId = summoner.id;
+    applyAction(state, {
+      combatantId: summoner.id,
+      kind: "ability",
+      abilityId: "beijo-chefe",
+      targetId: summoned.id,
+    });
+
+    expect(summoned.effects.some((effect) => effect.kind === "serpent-mark")).toBe(false);
+    expect(stat(summoned, "attack")).toBe(38);
+    expect(stat(summoned, "defense")).toBe(32);
+    expect(summoner.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
+  });
+
+  it("removes marked mob bonuses when their mark is cleansed by healing", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "healer",
+          name: "Healer",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [{
+            id: "heal",
+            name: "Heal",
+            target: "ally",
+            heal: { flat: 10 },
+          }],
+        },
+        {
+          id: "cao-marcado",
+          name: "Cão Marcado",
+          side: "a",
+          maxHp: 600,
+          attack: 38,
+          imagination: 18,
+          defense: 32,
+          speed: 3,
+          passives: ["portador-marca-cao"],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const healer = state.combatants[0]!;
+    const marked = state.combatants[1]!;
+    expect(marked.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
+    expect(stat(marked, "attack")).toBe(58);
+    expect(stat(marked, "defense")).toBe(92);
+    healer.pa = 10;
+    state.queue = [healer.id];
+    state.activeId = healer.id;
+
+    applyAction(state, { combatantId: healer.id, kind: "ability", abilityId: "heal", targetId: marked.id });
+
+    expect(marked.effects.some((effect) => effect.kind === "serpent-mark")).toBe(false);
+    expect(stat(marked, "attack")).toBe(38);
+    expect(stat(marked, "defense")).toBe(32);
+  });
+
+  it("retains marked mob bonuses when the Serpent mark resists healing at ascension thirteen", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "healer",
+          name: "Healer",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [{
+            id: "heal",
+            name: "Heal",
+            target: "ally",
+            heal: { flat: 10 },
+          }],
+        },
+        {
+          id: "cao-marcado",
+          name: "Cão Marcado",
+          side: "a",
+          maxHp: 600,
+          attack: 38,
+          imagination: 18,
+          defense: 32,
+          speed: 3,
+          passives: ["portador-marca-cao"],
+        },
+        {
+          id: "serpente",
+          name: "A Serpente",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          passives: ["siege-serpent-mark-retention"],
+        },
+      ],
+    });
+    const healer = state.combatants[0]!;
+    const marked = state.combatants[1]!;
+    const retentionSeed = Array.from({ length: 1000 }, (_, seed) => seed)
+      .find((seed) => {
+        const chance = nextRandom(seed).value;
+        return chance >= 0.33 && chance < 0.7;
+      })!;
+    state.rng = retentionSeed;
+    healer.pa = 10;
+    state.queue = [healer.id];
+    state.activeId = healer.id;
+
+    applyAction(state, { combatantId: healer.id, kind: "ability", abilityId: "heal", targetId: marked.id });
+
+    expect(marked.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
+    expect(stat(marked, "attack")).toBe(58);
+    expect(stat(marked, "defense")).toBe(92);
+  });
+
+  it("lets the Serpent reapply marks without granting Fruit bonuses at ascension 13", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "serpente",
+          name: "A Serpente",
+          side: "b",
+          maxHp: 100,
+          attack: 20,
+          imagination: 50,
+          defense: 20,
+          speed: 4,
+          passives: ["siege-no-fruit-status"],
+          abilities: [{
+            id: "fruto-tentacao",
+            name: "Fruto da Tentação",
+            target: "enemy",
+            effects: [
+              { kind: "serpent-mark" },
+              { kind: "stat", stat: "attack", amount: 20 },
+              { kind: "stat", stat: "imagination", amount: 20 },
+            ],
+          }],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const serpent = state.combatants[0]!;
+    const hero = state.combatants[1]!;
+    serpent.pa = 10;
+    state.queue = [serpent.id];
+    state.activeId = serpent.id;
+
+    applyAction(state, {
+      combatantId: serpent.id,
+      kind: "ability",
+      abilityId: "fruto-tentacao",
+      targetId: hero.id,
+    });
+
+    expect(hero.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
+    expect(stat(hero, "attack")).toBe(10);
+    expect(stat(hero, "imagination")).toBe(10);
+  });
+
+  it("limits the Patriarch castors' shared defense reduction to fifty", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 100,
+          speed: 1,
+        },
+        {
+          id: "castor-serrador",
+          name: "Castor Serrador",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 3,
+          passives: ["siege-beaver-defense-break"],
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+      ],
+    });
+    const castor = state.combatants[1]!;
+    const hero = state.combatants[0]!;
+    castor.pa = 60;
+    for (let attack = 0; attack < 6; attack += 1) {
+      state.queue = [castor.id];
+      state.queueIndex = 0;
+      state.activeId = castor.id;
+      applyAction(state, { combatantId: castor.id, kind: "ability", abilityId: "hit", targetId: hero.id });
+    }
+
+    expect(stat(hero, "defense")).toBe(50);
+    expect(hero.effects.find((effect) =>
+      effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === "siege-beaver-defense-break",
+    )).toMatchObject({ amount: -50, turnsLeft: 3 });
+  });
+
+  it("stacks Rat King healing reduction per rat attack up to sixty percent", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 10000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "rei-rato-chefe",
+          name: "O Rei Rato",
+          side: "b",
+          maxHp: 800,
+          attack: 30,
+          imagination: 10,
+          defense: 40,
+          speed: 3,
+          passives: ["siege-rat-healing-reduction"],
+        },
+        {
+          id: "rato-esfomeado",
+          name: "Rato Esfomeado",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 2,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+      ],
+    });
+    const hero = state.combatants[0]!;
+    const rat = state.combatants[2]!;
+    rat.pa = 120;
+    for (let attack = 0; attack < 12; attack += 1) {
+      state.queue = [rat.id];
+      state.queueIndex = 0;
+      state.activeId = rat.id;
+      applyAction(state, { combatantId: rat.id, kind: "ability", abilityId: "hit", targetId: hero.id });
+    }
+
+    expect(hero.effects.find((effect) => effect.kind === "healing-reduction")).toMatchObject({
+      amount: 60,
+      turnsLeft: 2,
+      sourceId: "siege-rat-healing-reduction",
+    });
+  });
+
+  it("reduces healing by thirty percent for bleeding targets at Besta ascension ten", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "healer",
+          name: "Healer",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [{
+            id: "heal",
+            name: "Heal",
+            target: "ally",
+            heal: { flat: 100 },
+          }],
+        },
+        {
+          id: "patient",
+          name: "Patient",
+          side: "a",
+          maxHp: 200,
+          hp: 50,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "besta-chefe",
+          name: "A Besta",
+          side: "b",
+          maxHp: 1966,
+          attack: 60,
+          imagination: 146,
+          defense: 50,
+          speed: 3,
+          passives: ["siege-beast-bleed-heal-reduction"],
+        },
+      ],
+    });
+    const healer = state.combatants[0]!;
+    const patient = state.combatants[1]!;
+    patient.effects.push({ id: "bleed", kind: "bleed", turnsLeft: 2 });
+    healer.pa = 10;
+    state.queue = [healer.id];
+    state.activeId = healer.id;
+
+    applyAction(state, { combatantId: healer.id, kind: "ability", abilityId: "heal", targetId: patient.id });
+
+    expect(patient.hp).toBe(120);
+  });
+
+  it("caps Besta's Ronco attack and imagination reductions at sixty percent", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 100,
+          imagination: 100,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "besta-chefe",
+          name: "A Besta",
+          side: "b",
+          maxHp: 1966,
+          attack: 60,
+          imagination: 146,
+          defense: 50,
+          speed: 3,
+          passives: ["siege-beast-roar-cap"],
+          abilities: [{
+            id: "ronco-chefe",
+            name: "Ronco",
+            target: "enemies",
+            effects: [
+              { kind: "stat", stat: "attack", amount: -30, percentage: true, turns: 2 },
+              { kind: "stat", stat: "imagination", amount: -30, percentage: true, turns: 2 },
+            ],
+          }],
+        },
+      ],
+    });
+    const hero = state.combatants[0]!;
+    const beast = state.combatants[1]!;
+    beast.pa = 30;
+    for (let roar = 0; roar < 3; roar += 1) {
+      state.queue = [beast.id];
+      state.queueIndex = 0;
+      state.activeId = beast.id;
+      applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "ronco-chefe" });
+    }
+
+    expect(stat(hero, "attack")).toBe(40);
+    expect(stat(hero, "imagination")).toBe(40);
+    const roncoEffects = hero.effects.filter((effect) =>
+      effect.kind === "stat" && effect.sourceId === "ronco-chefe",
+    );
+    expect(roncoEffects.filter((effect) => effect.stat === "attack")
+      .reduce((sum, effect) => sum + (effect.amount ?? 0), 0)).toBe(-60);
+    expect(roncoEffects.filter((effect) => effect.stat === "imagination")
+      .reduce((sum, effect) => sum + (effect.amount ?? 0), 0)).toBe(-60);
+    expect(roncoEffects.every((effect) => effect.turnsLeft === 2)).toBe(true);
+  });
+
+  it("adds Besta's ascension-ten damage bonus to later summons", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "besta-chefe",
+          name: "A Besta",
+          side: "b",
+          maxHp: 1966,
+          attack: 60,
+          imagination: 146,
+          defense: 50,
+          speed: 3,
+          passives: ["siege-beast-team-damage"],
+          abilities: [{
+            id: "summon-bat",
+            name: "Summon Bat",
+            target: "none",
+            summon: {
+              templates: [{
+                id: "morcego-vampiro",
+                name: "Morcego Vampiro",
+                side: "b",
+                maxHp: 580,
+                attack: 62,
+                imagination: 18,
+                defense: 20,
+                speed: 6,
+              }],
+            },
+          }],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const beast = state.combatants[0]!;
+    beast.pa = 10;
+    state.queue = [beast.id];
+    state.activeId = beast.id;
+
+    applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "summon-bat" });
+
+    expect(state.combatants.find((combatant) => combatant.spriteId === "morcego-vampiro")?.base.attack).toBe(82);
   });
 
   it("reapplies the beaver mob damage threshold after healing above it", () => {
@@ -582,7 +1076,7 @@ describe("combat engine core", () => {
               target: "enemy",
               power: "imaginary",
               multiplier: 1,
-              criticalMultiplier: 4,
+              criticalMultiplier: 3,
             }],
           },
           {
@@ -610,7 +1104,7 @@ describe("combat engine core", () => {
     };
 
     expect(damageForCritRate(0)).toBe(100);
-    expect(damageForCritRate(100)).toBe(400);
+    expect(damageForCritRate(100)).toBe(300);
   });
 
   it("activates Pip's rules passive after a critical and consumes it on the next attack", () => {
@@ -2623,6 +3117,129 @@ describe("combat engine core", () => {
 
     expect(state.proof).toBe(1);
     expect(state.events.filter((event) => event.type === "proof-increased")).toHaveLength(1);
+  });
+
+  it("reduces only the next incoming damage by the configured percentage", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "a",
+          maxHp: 1000,
+          attack: 100,
+          imagination: 0,
+          defense: 0,
+          speed: 2,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "prophet",
+          name: "Falso Profeta",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [{
+            id: "prayer",
+            name: "Prayer",
+            target: "self",
+            selfEffects: [{ kind: "next-damage-reduction", amount: 20 }],
+          }],
+        },
+      ],
+    });
+    const attacker = state.combatants[0]!;
+    const prophet = state.combatants[1]!;
+    prophet.pa = 10;
+    state.queue = [prophet.id];
+    state.activeId = prophet.id;
+    applyAction(state, { combatantId: prophet.id, kind: "ability", abilityId: "prayer" });
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: prophet.id });
+    expect(prophet.maxHp - prophet.hp).toBe(80);
+    expect(prophet.effects.some((effect) => effect.kind === "next-damage-reduction")).toBe(false);
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: prophet.id });
+    expect(prophet.maxHp - prophet.hp).toBe(180);
+  });
+
+  it("does not grant Prova when an opponent heals at ascension 13", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "healer",
+          name: "Healer",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 2,
+          abilities: [{
+            id: "heal-ally",
+            name: "Heal Ally",
+            target: "ally",
+            heal: { flat: 20 },
+          }],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "a",
+          maxHp: 100,
+          hp: 50,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "prophet",
+          name: "Falso Profeta",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          passives: ["siege-proof-reactions"],
+        },
+      ],
+    });
+    state.combatants[0]!.pa = 10;
+    state.queue = ["healer"];
+    state.activeId = "healer";
+
+    applyAction(state, {
+      combatantId: "healer",
+      kind: "ability",
+      abilityId: "heal-ally",
+      targetId: "ally",
+    });
+
+    expect(state.proof).toBe(0);
+    expect(state.events.filter((event) => event.type === "proof-increased")).toHaveLength(0);
   });
 
   it("keeps shared Prova active when the prophet falls but other passive users remain", () => {

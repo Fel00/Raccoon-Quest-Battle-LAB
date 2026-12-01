@@ -19,7 +19,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "explosao-instavel": {
     target: "enemy",
     power: "imaginary",
-    multiplier: 2,
+    multiplier: 1.5,
     critBonus: 40,
     onCriticalSelfEffects: [{ kind: "stat", stat: "imagination", amount: 30, turns: 2 }],
     onNonCriticalSelfEffects: [{ kind: "stun", turns: 1 }],
@@ -66,7 +66,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "imaginary",
     multiplier: 1,
-    criticalMultiplier: 4,
+    criticalMultiplier: 3,
   },
   "melodia-acao": { target: "ally", gainPA: 7 },
   "melodia-graca": { target: "ally", heal: { stat: "speed", multiplier: 10 } },
@@ -231,9 +231,15 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "explosao-espinhos": {
     target: "enemies",
     cost: 15,
-    power: "imaginary",
-    multiplier: 0.2,
-    effects: [{ kind: "bleed", chance: 0.2, turns: 3 }],
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "bleed", chance: 0.4, turns: 3 }],
+  },
+  "estilhacos-casca": {
+    target: "enemies",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "bleed", chance: 0.3, turns: 2 }],
   },
   "latido-motivacional": {
     target: "ally",
@@ -292,6 +298,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     effects: [
       { kind: "malediction", amount: 40, rounds: 4 },
+      { kind: "healing-reduction", amount: 20, rounds: 4 },
       { kind: "stat", stat: "attack", amount: -10, rounds: 4 },
       { kind: "stat", stat: "precision", amount: -20, percentage: true, rounds: 4 },
     ],

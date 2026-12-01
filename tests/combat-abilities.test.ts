@@ -14,7 +14,7 @@ describe("catalog combat ability mapping", () => {
       target: "enemy",
       power: "imaginary",
       multiplier: 1,
-      criticalMultiplier: 4,
+      criticalMultiplier: 3,
       cost: 10,
     });
   });
@@ -333,7 +333,7 @@ describe("catalog combat ability mapping", () => {
 
     expect(unstableExplosion).toMatchObject({
       power: "imaginary",
-      multiplier: 3,
+      multiplier: 1.5,
       critBonus: 40,
       onCriticalSelfEffects: [{ kind: "stat", stat: "imagination", amount: 30, turns: 2 }],
       onNonCriticalSelfEffects: [{ kind: "stun", turns: 1 }],
@@ -408,10 +408,102 @@ describe("catalog combat ability mapping", () => {
       passTurn: true,
       selfEffects: [{ kind: "stat", stat: "critRate", amount: 100, turns: 1 }],
     });
+  });
+
+  it("maps the rebalanced Old Sage, Henrietta, and Sophie attacks", () => {
+    const mapped = (characterId: string, abilityId: string) => {
+      const character = [...pipVariations, ...companions].find((entry) => entry.id === characterId)!;
+      return toCombatAbility(character.abilities.find((ability) => ability.id === abilityId)!);
+    };
+
+    expect(mapped("pip-old-sage", "explosao-instavel")).toMatchObject({
+      power: "imaginary",
+      multiplier: 1.5,
+    });
     expect(mapped("sophie", "explosao-espinhos")).toMatchObject({
       cost: 15,
-      multiplier: 0.2,
+      target: "enemies",
+      power: "physical",
+      multiplier: 1,
+      effects: [{ kind: "bleed", chance: 0.4, turns: 3 }],
     });
+    expect(mapped("henrietta", "estilhacos-casca")).toMatchObject({
+      target: "enemies",
+      power: "physical",
+      multiplier: 1,
+      effects: [{ kind: "bleed", chance: 0.3, turns: 2 }],
+    });
+    expect(mapped("henrietta", "ovo-explosivo")).toMatchObject({
+      target: "enemy",
+      power: "physical",
+      multiplier: 2,
+    });
+    expect(mapped("henrietta", "ovo-explosivo")?.precisionDelta).toBeUndefined();
+  });
+
+  it("has Oswaldo curse first and use his barrier when needed", () => {
+    const oswaldo = companions.find((character) => character.id === "oswaldo")!;
+    const abilities = oswaldo.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      return mapped ? [mapped] : [];
+    });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "player",
+          name: "Player",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "oswaldo",
+          name: oswaldo.name,
+          side: "b",
+          maxHp: oswaldo.stats.hp,
+          attack: oswaldo.stats.attack,
+          imagination: oswaldo.stats.imagination,
+          defense: oswaldo.stats.defense,
+          speed: oswaldo.stats.speed,
+          abilities,
+        },
+        {
+          id: "oswaldo-ally",
+          name: "Oswaldo Ally",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const player = state.combatants[0]!;
+    const enemy = state.combatants[1]!;
+    enemy.pa = 10;
+
+    const curse = chooseEnemyAction(state, enemy);
+    expect(curse).toMatchObject({ abilityId: "maldicao", targetId: player.id });
+    state.queue = [enemy.id];
+    state.activeId = enemy.id;
+    applyAction(state, curse);
+    expect(player.effects.some((effect) =>
+      effect.kind === "healing-reduction" && effect.amount === 20,
+    )).toBe(true);
+
+    enemy.pa = 10;
+    state.queue = [enemy.id];
+    state.activeId = enemy.id;
+    const barrier = chooseEnemyAction(state, enemy);
+    expect(barrier).toMatchObject({ abilityId: "barreira-magica" });
+    applyAction(state, barrier);
+    expect(enemy.effects.some((effect) => effect.kind === "imaginary-barrier")).toBe(true);
+    expect(state.combatants[2]!.effects.some((effect) => effect.kind === "imaginary-barrier")).toBe(true);
   });
 
   it("chooses a documented heal when the enemy is below its health threshold", () => {

@@ -1,4 +1,4 @@
-()erro na IA (This ability is disabled for this turn.)
-
-()implementar mais oponentes e encontros
-()implementar o cerco
+() A7 do Rei Rato reduz a cura recebida em 5% para cada ataque dos ratos por dois turnos acumulavel até 60%
+() Limitar a redução de defesa compartilhada dos castores a 50
+() A10 Besta faz com que sangramento reduza a cura recebida em 30%, Ajustar a IA do Oswaldo inimigo para que aplique a maldição (adcionando o efeito na maldição de reduzir a cura em 20%) e a barreira. Reduzir o limite da redução de ATK e IMG do Ronco para 60% por dois turnos. A10 aumentar o dano base de todos na equipe da besta, não só dela.
+() A7 da serpente dar a ela um cão marcado, A13 aumentar a chance de resistencia da marca sair para 70%, A11 aumentar o buff de criticos para +50

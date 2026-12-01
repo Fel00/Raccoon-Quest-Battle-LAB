@@ -253,6 +253,10 @@ function applyMarkedCombatantPassives(state: BattleState, combatant: CombatantSt
   const bonuses = markPassive === "portador-marca-cao"
     ? [["attack", 20], ["defense", 60]] as const
     : [["attack", 50], ["defense", 30]] as const;
+  if (!combatant.effects.some((effect) => effect.kind === "serpent-mark")) {
+    const mark = applyEffect(combatant, { kind: "serpent-mark" }, state.round, markPassive);
+    if (mark) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "serpent-mark" });
+  }
   for (const [statName, amount] of bonuses) {
     const applied = applyEffect(
       combatant,
@@ -321,6 +325,11 @@ function addSummonedCombatants(state: BattleState, actor: CombatantState, abilit
       summonSourceId: sourceId,
       summonTemplateId: template.spriteId ?? template.id,
     });
+    if (state.combatants.some((combatant) =>
+      combatant.side === summoned.side && hasPassive(combatant, "siege-beast-team-damage"),
+    )) {
+      summoned.base.attack += 20;
+    }
     state.combatants.push(summoned);
     applyMarkedCombatantPassives(state, summoned);
     if (summoned.spriteId.startsWith("castor-")) {
@@ -772,6 +781,12 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
     combatant.effects.splice(guard, 1);
     return 0;
   }
+  const nextDamageReduction = combatant.effects.findIndex((effect) => effect.kind === "next-damage-reduction");
+  if (amount > 0 && nextDamageReduction >= 0) {
+    const [reduction] = combatant.effects.splice(nextDamageReduction, 1);
+    amount *= Math.max(0, 1 - (reduction?.amount ?? 20) / 100);
+    addEvent(state, "effect-ended", { combatantId: combatant.id, effect: "next-damage-reduction" });
+  }
   const oldHp = combatant.hp;
   let applied = amount;
   const beaverSurvivalThreshold = hasPassive(combatant, "estrutura-reforcada")
@@ -1031,6 +1046,7 @@ function isNegativeEffect(effect: Pick<EffectDef, "kind" | "amount">): boolean {
     || effect.kind === "corrosion"
     || effect.kind === "instability"
     || effect.kind === "malediction"
+    || effect.kind === "healing-reduction"
     || effect.kind === "serpent-mark"
     || effect.kind === "ability-seal"
     || (effect.kind === "stat" && (effect.amount ?? 0) < 0);
@@ -1121,6 +1137,49 @@ function applyEffect(
       return refreshed;
     }
   }
+  if (effect.kind === "healing-reduction" && sourceId) {
+    const index = combatant.effects.findIndex((current) =>
+      current.kind === "healing-reduction" && current.sourceId === sourceId,
+    );
+    if (index >= 0) {
+      const current = combatant.effects[index]!;
+      const amount = sourceId === "siege-rat-healing-reduction"
+        ? Math.min(60, (current.amount ?? 0) + (effect.amount ?? 0))
+        : effect.amount;
+      const refreshed: ActiveEffect = {
+        ...current,
+        amount,
+        turnsLeft: effect.turns,
+        roundsLeft: effect.rounds,
+        sourceId,
+        sequence,
+      };
+      combatant.effects[index] = refreshed;
+      return refreshed;
+    }
+  }
+  if (effect.kind === "stat"
+    && effect.stat === "defense"
+    && sourceId === "siege-beaver-defense-break") {
+    const index = combatant.effects.findIndex((current) =>
+      current.kind === "stat"
+      && current.stat === "defense"
+      && current.sourceId === sourceId,
+    );
+    if (index >= 0) {
+      const current = combatant.effects[index]!;
+      const refreshed: ActiveEffect = {
+        ...current,
+        amount: Math.max(-50, (current.amount ?? 0) + (effect.amount ?? 0)),
+        turnsLeft: effect.turns,
+        roundsLeft: effect.rounds,
+        sourceId,
+        sequence,
+      };
+      combatant.effects[index] = refreshed;
+      return refreshed;
+    }
+  }
   if (effect.kind === "malediction") {
     const index = combatant.effects.findIndex((current) =>
       current.kind === "malediction" && current.sourceId === sourceId,
@@ -1201,6 +1260,7 @@ function applyEffect(
   if (effect.kind === "camouflage"
     || effect.kind === "imagination-defense"
     || effect.kind === "imaginary-barrier"
+    || effect.kind === "next-damage-reduction"
     || effect.kind === "hidden-immunity") {
     const index = combatant.effects.findIndex((current) => current.kind === effect.kind);
     if (index >= 0) {
@@ -1305,7 +1365,8 @@ function applyCombatEffect(
 ): ActiveEffect | null {
   if (sourceCombatant
     && isSerpentFruit(sourceId ?? "")
-    && hasPassive(sourceCombatant, "siege-no-fruit-status")) {
+    && hasPassive(sourceCombatant, "siege-no-fruit-status")
+    && effect.kind !== "serpent-mark") {
     return null;
   }
   const adjustedEffect = sourceCombatant
@@ -1318,6 +1379,40 @@ function applyCombatEffect(
       rounds: effect.rounds === undefined ? undefined : effect.rounds + 1,
     }
     : effect;
+  if (sourceId === "ronco-chefe"
+    && sourceCombatant
+    && hasPassive(sourceCombatant, "siege-beast-roar-cap")
+    && adjustedEffect.kind === "stat"
+    && (adjustedEffect.stat === "attack" || adjustedEffect.stat === "imagination")
+    && adjustedEffect.percentage
+    && (adjustedEffect.amount ?? 0) < 0) {
+    const existing = combatant.effects.filter((current) =>
+      current.kind === "stat"
+      && current.stat === adjustedEffect.stat
+      && current.sourceId === sourceId
+      && current.percentage,
+    );
+    const currentReduction = existing.reduce((sum, current) => sum + Math.max(0, -(current.amount ?? 0)), 0);
+    const remainingReduction = Math.max(0, 60 - currentReduction);
+    if (remainingReduction === 0) {
+      for (const current of existing) {
+        current.turnsLeft = adjustedEffect.turns;
+        current.roundsLeft = adjustedEffect.rounds;
+      }
+      return existing[0] ?? null;
+    }
+    return applyEffect(
+      combatant,
+      {
+        ...adjustedEffect,
+        amount: -Math.min(remainingReduction, Math.abs(adjustedEffect.amount ?? 0)),
+        turns: adjustedEffect.turns ?? 2,
+      },
+      round,
+      sourceId,
+      sequence,
+    );
+  }
   if (adjustedEffect.kind === "stun" && hasPassive(combatant, "teimosia")) {
     const resistance = roll(state.rng, 0.5);
     state.rng = resistance.state;
@@ -1429,6 +1524,8 @@ function clearSerpentMark(combatant: CombatantState): void {
     effect.kind !== "serpent-mark"
     && !serpentFruitAbilityIds.has(effect.sourceId ?? "")
     && !serpentKissAbilityIds.has(effect.sourceId ?? "")
+    && effect.sourceId !== "portador-marca-cao"
+    && effect.sourceId !== "portador-marca-coelho"
     && !(hasEquipment(combatant, "olhos-serpente") && effect.sourceId === "equipment-olhos-serpente"),
   );
 }
@@ -1444,6 +1541,18 @@ function heal(state: BattleState, combatant: CombatantState, amount: number, hea
     critical = criticalRoll.hit;
     if (critical) healing *= 2;
   }
+  const healingReduction = combatant.effects
+    .filter((effect) => effect.kind === "healing-reduction")
+    .reduce((sum, effect) => sum + (effect.amount ?? 0), 0);
+  const beastBleedReduction = combatant.effects.some((effect) => effect.kind === "bleed")
+    && state.combatants.some((candidate) =>
+      candidate.side !== combatant.side
+      && alive(candidate)
+      && hasPassive(candidate, "siege-beast-bleed-heal-reduction"),
+    )
+    ? 30
+    : 0;
+  healing *= 1 - Math.min(100, healingReduction + beastBleedReduction) / 100;
   const hpBeforeCap = oldHp + healing;
   const overflow = Math.max(0, hpBeforeCap - combatant.maxHp);
   combatant.hp = Math.min(combatant.maxHp, hpBeforeCap);
@@ -1455,17 +1564,16 @@ function heal(state: BattleState, combatant: CombatantState, amount: number, hea
   );
   let retainedMark = false;
   if (isMarked && markRetainer) {
-    const retention = roll(state.rng, 0.33);
+    const retention = roll(state.rng, 0.7);
     state.rng = retention.state;
     retainedMark = retention.hit;
   }
+  const removedPassiveMarks = retainedMark
+    ? []
+    : combatant.effects.filter((effect) =>
+      effect.sourceId === "portador-marca-cao" || effect.sourceId === "portador-marca-coelho",
+    );
   if (!retainedMark) clearSerpentMark(combatant);
-  const removedPassiveMarks = combatant.effects.filter((effect) =>
-    effect.sourceId === "portador-marca-cao" || effect.sourceId === "portador-marca-coelho",
-  );
-  combatant.effects = combatant.effects.filter((effect) =>
-    effect.sourceId !== "portador-marca-cao" && effect.sourceId !== "portador-marca-coelho",
-  );
   for (const mark of removedPassiveMarks) {
     addEvent(state, "passive-triggered", {
       combatantId: combatant.id,
@@ -1479,10 +1587,6 @@ function heal(state: BattleState, combatant: CombatantState, amount: number, hea
     critical,
     overflow,
   });
-  const prophet = state.combatants.find((candidate) =>
-    alive(candidate) && hasPassive(candidate, "siege-proof-reactions"),
-  );
-  if (prophet && healer.side !== prophet.side) addSiegeProof(state, 2, "opponent-healed");
   if (overflow > 0 && hasPassive(healer, "fe-transbordante")) {
     const attackBonus = applyEffect(
       combatant,
@@ -2755,6 +2859,26 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
       if (ability.power
         && connected
+        && target.alive
+        && target.side !== actor.side
+        && isRat(actor)
+        && state.combatants.some((combatant) =>
+          combatant.side === actor.side && hasPassive(combatant, "siege-rat-healing-reduction"),
+        )) {
+        const applied = applyCombatEffect(
+          state,
+          target,
+          { kind: "healing-reduction", amount: 5, turns: 2 },
+          state.round,
+          "siege-rat-healing-reduction",
+          ++state.effectSequence,
+          actor.side,
+          actor,
+        );
+        if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: "healing-reduction" });
+      }
+      if (ability.power
+        && connected
         && actorStartedHidden
         && target.alive
         && target.side !== actor.side) {
@@ -2776,6 +2900,23 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           });
           addEvent(state, "passive-triggered", { combatantId: bass.id, passiveId: "trabalho-sombras" });
         }
+      }
+      if (ability.power
+        && connected
+        && target.alive
+        && target.side !== actor.side
+        && hasPassive(actor, "siege-beaver-defense-break")) {
+        const applied = applyCombatEffect(
+          state,
+          target,
+          { kind: "stat", stat: "defense", amount: -10, turns: 3 },
+          state.round,
+          "siege-beaver-defense-break",
+          ++state.effectSequence,
+          actor.side,
+          actor,
+        );
+        if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: "stat" });
       }
       if (ability.heal) {
         const baseStat = ability.heal.stat;
