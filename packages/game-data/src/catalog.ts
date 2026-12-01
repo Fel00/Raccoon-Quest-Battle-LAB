@@ -514,7 +514,7 @@ export const enemies: Enemy[] = [
     ability("construir-barricada", "Construir Barricada", "Aliado ganha +15 Defesa."),
     ability("casca-resistente", "Casca Resistente", "Quando um golpe o faria cruzar abaixo de 50% da Vida, anula o dano excedente e fica com 50% da Vida. Pode reativar após ser curado acima desse limiar.", "passive")], 30),
   enemy("castor-engenheiro", "Castor Engenheiro", "Castor", "Aventureiro", "Especialista em armadilhas.", 620, 78, 28, 40, 3, "Floresta",
-    [ability("armadilha-galho", "Armadilha de Galho", "0.5x físico ao primeiro herói que agir."),
+    [ability("armadilha-galho", "Armadilha de Galho", "Causa 0.5x de dano físico a um oponente."),
     ability("derrubar-arvore", "Derrubar Árvore", "1.5x dano físico em área; requer 2 turnos."),
     ability("estrutura-reforcada", "Estrutura Reforçada", "Quando um golpe o faria cruzar abaixo de 10% da Vida, anula o dano excedente e fica com 10% da Vida. Pode reativar após ser curado acima desse limiar.", "passive")], 31),
   enemy("lobo-cinzento", "Lobo Cinzento", "Lobo", "Guerreiro", "Predador feroz.", 600, 82, 18, 28, 4, "Floresta",

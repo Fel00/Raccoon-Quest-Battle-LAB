@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createBattle } from "../packages/combat-engine/src/index.js";
+import { applyAction, createBattle, startRound } from "../packages/combat-engine/src/index.js";
 import { battleEncounters, companions, enemies, pipVariations, weapons } from "../packages/game-data/src/index.js";
 import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
 import { toCombatAbility, toEquipmentCombatAbility } from "../apps/web/src/combatAbilities.js";
@@ -17,6 +17,52 @@ describe("catalog combat ability mapping", () => {
       .toMatchObject({ target: "ally" });
     expect(toCombatAbility(corvus.abilities.find((ability) => ability.id === "contratacao")!))
       .toMatchObject({ target: "self", heal: { stat: "imagination", multiplier: 2 } });
+  });
+
+  it("makes the Beaver Engineer's branch trap hit an opponent, not itself", () => {
+    const engineerRecord = enemies.find((character) => character.id === "castor-engenheiro")!;
+    const trap = toCombatAbility(engineerRecord.abilities.find((ability) => ability.id === "armadilha-galho")!)!;
+    expect(trap).toMatchObject({ target: "enemy", power: "physical", multiplier: 0.5 });
+
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          precision: 100,
+        },
+        {
+          id: "engineer",
+          name: engineerRecord.name,
+          side: "b",
+          maxHp: engineerRecord.stats.hp,
+          attack: engineerRecord.stats.attack,
+          imagination: engineerRecord.stats.imagination,
+          defense: engineerRecord.stats.defense,
+          speed: engineerRecord.stats.speed,
+          precision: 100,
+          abilities: [trap],
+        },
+      ],
+    });
+    startRound(state);
+    const engineer = state.combatants.find((combatant) => combatant.id === "engineer")!;
+    engineer.pa = 10;
+    state.activeId = engineer.id;
+
+    const action = chooseEnemyAction(state, engineer);
+    expect(action).toMatchObject({ abilityId: "armadilha-galho", targetId: "hero" });
+    applyAction(state, action);
+
+    expect(state.combatants.find((combatant) => combatant.id === "hero")!.hp).toBeLessThan(500);
+    expect(engineer.hp).toBe(engineer.maxHp);
   });
 
   it("maps Harold's critical-only Thunder damage and reduced PA cost", () => {

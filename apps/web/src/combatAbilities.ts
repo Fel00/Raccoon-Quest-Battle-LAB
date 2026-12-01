@@ -440,7 +440,8 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "armadilha-galho": {
     target: "enemy",
-    prepareNextAttackMultiplier: 0.5,
+    power: "physical",
+    multiplier: 0.5,
   },
   "derrubar-arvore": {
     target: "enemies",
