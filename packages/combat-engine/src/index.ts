@@ -120,7 +120,7 @@ function gainCorvusResource(
       amount: gained,
     });
   }
-  if (corvus.marketGems >= 100 && corvus.marketCoins >= 100) applyMarketCrown(state, corvus);
+  if (corvus.marketGems >= 50 && corvus.marketCoins >= 50) applyMarketCrown(state, corvus);
 }
 
 function grantCorvusResource(state: BattleState, side: SideId, resource: "gems" | "coins"): void {
@@ -153,8 +153,8 @@ function resolveCorvusSummonTurn(state: BattleState, summoned: CombatantState): 
   );
   if (!owner || !isCorvus(owner)) return;
   if (hasPassive(summoned, "corvus-manager")) {
-    gainCorvusResource(state, owner, "gems", 5);
-    gainCorvusResource(state, owner, "coins", 5);
+    gainCorvusResource(state, owner, "gems", 10);
+    gainCorvusResource(state, owner, "coins", 10);
   } else if (hasPassive(summoned, "corvus-counter")) {
     const higherResource = owner.marketGems > owner.marketCoins ? "gems" : "coins";
     const lowerResource = higherResource === "gems" ? "coins" : "gems";
@@ -3134,7 +3134,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           {
             kind: "stat",
             stat: "imagination",
-            amount: fieldStat(state, actor, "imagination") * 0.5,
+            amount: fieldStat(state, actor, "imagination") * 0.3,
             turns: 2,
           },
           state.round,
@@ -3144,6 +3144,21 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           actor,
         );
         if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
+        if (target.summonOwnerId === actor.id) {
+          const promotion = applyCombatEffect(
+            state,
+            target,
+            { kind: "stat", stat: "speed", amount: 6 },
+            state.round,
+            "corvus-promotion",
+            ++state.effectSequence,
+            actor.side,
+            actor,
+          );
+          if (promotion) addEvent(state, "effect-applied", { targetId: target.id, effect: promotion.kind });
+          const healAmount = fieldStat(state, actor, "imagination") * 0.1;
+          for (let hit = 0; hit < 7; hit += 1) heal(state, target, healAmount, actor);
+        }
       }
       if (ability.power === undefined
         && target.side === actor.side

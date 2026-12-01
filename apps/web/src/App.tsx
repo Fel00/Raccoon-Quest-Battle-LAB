@@ -1835,8 +1835,11 @@ function CombatScreen({
   const battleHistoryRef = useRef<HTMLOListElement | null>(null);
   const continueSiegeRef = useRef(onContinueSiege);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const enemiesInBattle = battle.combatants.filter((combatant) => combatant.side === "b");
-  const allies = battle.combatants.filter((combatant) => combatant.side === "a");
+  const combatantsOnField = battle.combatants.filter((combatant) =>
+    combatant.summonOwnerId === undefined || combatant.alive,
+  );
+  const enemiesInBattle = combatantsOnField.filter((combatant) => combatant.side === "b");
+  const allies = combatantsOnField.filter((combatant) => combatant.side === "a");
   const tacticalAnalysisAvailable = allies.some((ally) =>
     ally.alive && ally.passives.includes(equipmentPassiveId("oculos-natacao")),
   );
@@ -2102,6 +2105,13 @@ function CombatScreen({
         title: "Status permanente: Vida, Ataque, Imaginação, Defesa e Velocidade dobrados.",
       });
     }
+    if (combatant.effects.some((effect) => effect.kind === "stat" && effect.sourceId === "corvus-promotion")) {
+      statuses.push({
+        key: "corvus-promotion",
+        text: "⬆️ Promoção",
+        title: "Status permanente: +6 de Velocidade.",
+      });
+    }
     const statEffects = new Map<string, {
       stat: StatName;
       amount: number;
@@ -2206,9 +2216,9 @@ function CombatScreen({
     return (
       <div
         className="fighter-resource"
-        aria-label={`Gemas Preciosas ${combatant.marketGems} de 100; Moedas Valiosas ${combatant.marketCoins} de 100`}
+        aria-label={`Gemas Preciosas ${combatant.marketGems} de 50; Moedas Valiosas ${combatant.marketCoins} de 50`}
       >
-        💎 Gemas {combatant.marketGems}/100 · 🪙 Moedas {combatant.marketCoins}/100
+        💎 Gemas {combatant.marketGems}/50 · 🪙 Moedas {combatant.marketCoins}/50
       </div>
     );
   }
@@ -2284,7 +2294,7 @@ function CombatScreen({
         {battle.phase !== "ended" && (
           <div className="turn-forecast" role="list">
             {turnForecast.map((entry, index) => {
-              const combatant = battle.combatants.find((candidate) => candidate.id === entry.combatantId);
+              const combatant = combatantsOnField.find((candidate) => candidate.id === entry.combatantId);
               if (!combatant) return null;
               const boundaryLabel = entry.roundBoundaryBefore ? " · início da próxima rodada" : "";
               const priorActions = forecastActionsByCombatant.get(combatant.id) ?? 0;

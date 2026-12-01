@@ -209,7 +209,7 @@ describe("combat engine core", () => {
     expect(state.combatants.find((combatant) => combatant.id === "corvus")?.marketGems).toBe(5);
   });
 
-  it("permanently doubles Corvus's listed stats when both resource stores reach one hundred", () => {
+  it("permanently doubles Corvus's listed stats when both resource stores reach fifty", () => {
     const state = createBattle({
       seed: 13,
       combatants: [
@@ -224,8 +224,8 @@ describe("combat engine core", () => {
           defense: 30,
           speed: 16,
           passives: ["asa-invisivel-mercado"],
-          marketGems: 99,
-          marketCoins: 99,
+          marketGems: 49,
+          marketCoins: 49,
           abilities: [
             { id: "physical-hit", name: "Physical hit", target: "enemy", power: "physical", multiplier: 1 },
             { id: "imaginary-hit", name: "Imaginary hit", target: "enemy", power: "imaginary", multiplier: 1 },
@@ -249,8 +249,8 @@ describe("combat engine core", () => {
 
     const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
     expect(corvus).toMatchObject({
-      marketGems: 100,
-      marketCoins: 100,
+      marketGems: 50,
+      marketCoins: 50,
       marketCrown: true,
       maxHp: 1200,
       hp: 1200,
@@ -317,10 +317,77 @@ describe("combat engine core", () => {
     expect(ally.effects).toContainEqual(expect.objectContaining({
       kind: "stat",
       stat: "imagination",
-      amount: 30,
+      amount: 18,
       turnsLeft: 2,
     }));
     expect(state.events.filter((event) => event.type === "healed")).toHaveLength(6);
+  });
+
+  it("promotes and heals Corvus's own summons without stacking the speed bonus", () => {
+    const state = createBattle({
+      seed: 22,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 16,
+          passives: ["asa-invisivel-mercado"],
+          abilities: [{ id: "braco-da-demanda", name: "Braço da Demanda", target: "ally" }],
+        },
+        {
+          id: "manager",
+          name: "Gerente Alado",
+          side: "a",
+          maxHp: 200,
+          hp: 100,
+          attack: 0,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+          summonOwnerId: "corvus",
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 5000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+
+    for (let use = 0; use < 2; use += 1) {
+      if (use > 0) {
+        state.activeId = "corvus";
+        state.combatants.find((combatant) => combatant.id === "corvus")!.pa = 10;
+      }
+      applyAction(state, {
+        combatantId: "corvus",
+        kind: "ability",
+        abilityId: "braco-da-demanda",
+        targetId: "manager",
+      });
+    }
+
+    const manager = state.combatants.find((combatant) => combatant.id === "manager")!;
+    expect(manager.base.speed).toBe(5);
+    expect(manager.effects.filter((effect) =>
+      effect.kind === "stat" && effect.sourceId === "corvus-promotion",
+    )).toEqual([expect.objectContaining({ stat: "speed", amount: 6 })]);
+    expect(manager.hp).toBe(184);
+    expect(state.events.filter((event) =>
+      event.type === "healed" && event.targetId === "manager" && event.healerId === "corvus",
+    )).toHaveLength(14);
   });
 
   it("summons one of each Corvus employee, caps each at two, and preserves their exact owner", () => {
@@ -498,7 +565,7 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "counter", kind: "pass" });
 
     expect(state.combatants.find((combatant) => combatant.id === "corvus-one"))
-      .toMatchObject({ marketGems: 20, marketCoins: 20 });
+      .toMatchObject({ marketGems: 25, marketCoins: 25 });
     expect(state.combatants.find((combatant) => combatant.id === "corvus-two"))
       .toMatchObject({ marketGems: 40, marketCoins: 30 });
   });
