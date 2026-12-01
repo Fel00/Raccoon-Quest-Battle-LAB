@@ -19,6 +19,80 @@ describe("catalog combat ability mapping", () => {
       .toMatchObject({ target: "self", heal: { stat: "imagination", multiplier: 2 } });
   });
 
+  it("resolves Pip (Trash Knight)'s multi-hit attacks and one-turn stat effects", () => {
+    const pipRecord = pipVariations.find((character) => character.id === "pip-trash-knight")!;
+    const cases = [
+      {
+        abilityId: "sequencia-golpes",
+        hits: 5,
+        damagePerHit: 20,
+        effect: { stat: "attack", amount: -10 },
+      },
+      {
+        abilityId: "golpe-vento",
+        hits: 3,
+        damagePerHit: 12,
+        effect: { stat: "imagination", amount: 20 },
+      },
+    ];
+
+    for (const testCase of cases) {
+      const source = pipRecord.abilities.find((ability) => ability.id === testCase.abilityId)!;
+      const ability = toCombatAbility(source)!;
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "pip",
+            name: pipRecord.name,
+            side: "a",
+            maxHp: pipRecord.stats.hp,
+            attack: pipRecord.stats.attack,
+            imagination: pipRecord.stats.imagination,
+            defense: pipRecord.stats.defense,
+            speed: pipRecord.stats.speed,
+            precision: 100,
+            critRate: 0,
+            abilities: [ability],
+          },
+          {
+            id: "target",
+            name: "Target",
+            side: "b",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+        ],
+      });
+      startRound(state);
+      state.queue = ["pip"];
+      state.queueIndex = 0;
+      state.activeId = "pip";
+      state.combatants[0]!.pa = 10;
+
+      applyAction(state, {
+        combatantId: "pip",
+        kind: "ability",
+        abilityId: testCase.abilityId,
+        targetId: "target",
+      });
+
+      const damage = state.events.filter((event) =>
+        event.type === "damage" && event.abilityId === testCase.abilityId,
+      );
+      expect(damage).toHaveLength(testCase.hits);
+      expect(damage.map((event) => event.amount)).toEqual(
+        Array.from({ length: testCase.hits }, () => testCase.damagePerHit),
+      );
+      expect(state.combatants[0]!.effects).toContainEqual(
+        expect.objectContaining({ kind: "stat", ...testCase.effect, turnsLeft: 1 }),
+      );
+    }
+  });
+
   it("makes the Beaver Engineer's branch trap hit an opponent, not itself", () => {
     const engineerRecord = enemies.find((character) => character.id === "castor-engenheiro")!;
     const trap = toCombatAbility(engineerRecord.abilities.find((ability) => ability.id === "armadilha-galho")!)!;

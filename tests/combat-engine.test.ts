@@ -209,7 +209,7 @@ describe("combat engine core", () => {
     expect(state.combatants.find((combatant) => combatant.id === "corvus")?.marketGems).toBe(5);
   });
 
-  it("permanently doubles Corvus's listed stats when both resource stores reach fifty", () => {
+  it("permanently doubles Corvus's listed stats when both resource stores reach seventy", () => {
     const state = createBattle({
       seed: 13,
       combatants: [
@@ -224,8 +224,8 @@ describe("combat engine core", () => {
           defense: 30,
           speed: 16,
           passives: ["asa-invisivel-mercado"],
-          marketGems: 49,
-          marketCoins: 49,
+          marketGems: 69,
+          marketCoins: 69,
           abilities: [
             { id: "physical-hit", name: "Physical hit", target: "enemy", power: "physical", multiplier: 1 },
             { id: "imaginary-hit", name: "Imaginary hit", target: "enemy", power: "imaginary", multiplier: 1 },
@@ -249,8 +249,8 @@ describe("combat engine core", () => {
 
     const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
     expect(corvus).toMatchObject({
-      marketGems: 50,
-      marketCoins: 50,
+      marketGems: 70,
+      marketCoins: 70,
       marketCrown: true,
       maxHp: 1200,
       hp: 1200,

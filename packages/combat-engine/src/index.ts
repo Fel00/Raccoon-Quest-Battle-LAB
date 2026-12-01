@@ -120,7 +120,7 @@ function gainCorvusResource(
       amount: gained,
     });
   }
-  if (corvus.marketGems >= 50 && corvus.marketCoins >= 50) applyMarketCrown(state, corvus);
+  if (corvus.marketGems >= 70 && corvus.marketCoins >= 70) applyMarketCrown(state, corvus);
 }
 
 function grantCorvusResource(state: BattleState, side: SideId, resource: "gems" | "coins"): void {

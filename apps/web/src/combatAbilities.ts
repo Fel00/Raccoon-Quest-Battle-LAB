@@ -50,12 +50,21 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
       description: "Todos os ataques passam a ser imaginários e usam Imaginação. Todos os participantes recebem +10 de Imaginação; o efeito termina se alguém cair.",
     },
   },
+  "golpe-vento": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.3,
+    hits: 3,
+    precisionCannotBeReduced: true,
+    selfEffects: [{ kind: "stat", stat: "imagination", amount: 20, turns: 1 }],
+  },
   "sequencia-golpes": {
     target: "enemy",
     power: "imaginary",
-    multiplier: 1,
+    multiplier: 0.2,
+    hits: 5,
     combineAttackAndImagination: true,
-    selfEffects: [{ kind: "stat", stat: "attack", amount: -10 }],
+    selfEffects: [{ kind: "stat", stat: "attack", amount: -10, turns: 1 }],
   },
   "alta-protecao": {
     target: "self",

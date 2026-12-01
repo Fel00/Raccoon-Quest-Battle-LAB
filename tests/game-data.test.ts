@@ -121,7 +121,7 @@ describe("game data catalog", () => {
     expect(corvus).toMatchObject({
       race: "Corvo",
       class: "Aventureiro",
-      stats: { hp: 600, attack: 30, imagination: 60, defense: 30, speed: 3 },
+      stats: { hp: 500, attack: 30, imagination: 60, defense: 30, speed: 3 },
     });
     expect(corvus?.abilities.map((ability) => ability.id)).toEqual([
       "lanca-da-oferta",
@@ -129,6 +129,8 @@ describe("game data catalog", () => {
       "contratacao",
       "asa-invisivel-mercado",
     ]);
-    expect(corvus?.abilities.find((ability) => ability.id === "asa-invisivel-mercado")?.kind).toBe("passive");
+    const marketCrown = corvus?.abilities.find((ability) => ability.id === "asa-invisivel-mercado");
+    expect(marketCrown?.kind).toBe("passive");
+    expect(marketCrown?.description).toContain("70 de cada");
   });
 });
