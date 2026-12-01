@@ -565,7 +565,7 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "counter", kind: "pass" });
 
     expect(state.combatants.find((combatant) => combatant.id === "corvus-one"))
-      .toMatchObject({ marketGems: 25, marketCoins: 25 });
+      .toMatchObject({ marketGems: 20, marketCoins: 35 });
     expect(state.combatants.find((combatant) => combatant.id === "corvus-two"))
       .toMatchObject({ marketGems: 40, marketCoins: 30 });
   });

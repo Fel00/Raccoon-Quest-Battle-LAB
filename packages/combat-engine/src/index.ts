@@ -160,9 +160,9 @@ function resolveCorvusSummonTurn(state: BattleState, summoned: CombatantState): 
     const lowerResource = higherResource === "gems" ? "coins" : "gems";
     const higherField = higherResource === "gems" ? "marketGems" : "marketCoins";
     const lowerField = lowerResource === "gems" ? "marketGems" : "marketCoins";
-    if (owner[higherField] > owner[lowerField] && owner[higherField] >= 5 && owner[lowerField] < 100) {
-      spendCorvusResource(state, owner, higherResource, 5);
-      gainCorvusResource(state, owner, lowerResource, 10);
+    if (owner[higherField] > owner[lowerField] && owner[higherField] >= 10 && owner[lowerField] < 100) {
+      spendCorvusResource(state, owner, higherResource, 10);
+      gainCorvusResource(state, owner, lowerResource, 20);
     }
   }
 }
