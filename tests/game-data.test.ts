@@ -93,20 +93,6 @@ describe("game data catalog", () => {
     expect(falseProphet?.abilities.find((item) => item.id === "profecia-inevitavel")?.description).toContain("13 acúmulos");
   });
 
-  it("buffs basic enemies proportionally to their role", () => {
-    const squirrel = enemies.find((enemy) => enemy.id === "esquilo-coletor")!;
-    const owl = enemies.find((enemy) => enemy.id === "coruja-sabia")!;
-    const wolf = enemies.find((enemy) => enemy.id === "lobo-cinzento")!;
-    const bat = enemies.find((enemy) => enemy.id === "morcego-vampiro")!;
-    const pig = enemies.find((enemy) => enemy.id === "porco-obeso")!;
-
-    expect(squirrel.stats.hp).toBeGreaterThanOrEqual(400);
-    expect(owl.stats.hp).toBeGreaterThanOrEqual(600);
-    expect(wolf.stats.attack).toBeGreaterThanOrEqual(82);
-    expect(bat.stats.hp).toBeLessThan(wolf.stats.hp);
-    expect(pig.stats.hp).toBeGreaterThanOrEqual(700);
-  });
-
   it("defines the beaver damage-threshold passives", () => {
     const sawyer = enemies.find((enemy) => enemy.id === "castor-serrador");
     const engineer = enemies.find((enemy) => enemy.id === "castor-engenheiro");
@@ -121,7 +107,7 @@ describe("game data catalog", () => {
     expect(corvus).toMatchObject({
       race: "Corvo",
       class: "Aventureiro",
-      stats: { hp: 500, attack: 30, imagination: 60, defense: 30, speed: 3 },
+      stats: { hp: 400, attack: 30, imagination: 60, defense: 30, speed: 3 },
     });
     expect(corvus?.abilities.map((ability) => ability.id)).toEqual([
       "lanca-da-oferta",

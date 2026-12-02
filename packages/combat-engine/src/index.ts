@@ -89,11 +89,11 @@ function isCorvus(combatant: CombatantState): boolean {
 function applyMarketCrown(state: BattleState, corvus: CombatantState): void {
   if (corvus.marketCrown) return;
   corvus.marketCrown = true;
-  corvus.maxHp *= 2;
+  corvus.maxHp *= 1.5;
   corvus.hp *= 2;
   corvus.base.attack *= 2;
   corvus.base.imagination *= 2;
-  corvus.base.defense *= 2;
+  corvus.base.defense *= 1.5;
   corvus.base.speed *= 2;
   addEvent(state, "passive-triggered", {
     combatantId: corvus.id,
