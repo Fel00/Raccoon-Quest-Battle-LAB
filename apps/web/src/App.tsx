@@ -2316,9 +2316,9 @@ function CombatScreen({
     return (
       <div
         className="fighter-resource"
-        aria-label={`Gemas Preciosas ${combatant.marketGems} de 70; Moedas Valiosas ${combatant.marketCoins} de 70`}
+        aria-label={`Gemas Preciosas ${combatant.marketGems} de 100; Moedas Valiosas ${combatant.marketCoins} de 100`}
       >
-        💎 Gemas {combatant.marketGems}/70 · 🪙 Moedas {combatant.marketCoins}/70
+        💎 Gemas {combatant.marketGems}/100 · 🪙 Moedas {combatant.marketCoins}/100
       </div>
     );
   }

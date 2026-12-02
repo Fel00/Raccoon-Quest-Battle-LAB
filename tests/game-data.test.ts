@@ -130,7 +130,7 @@ describe("game data catalog", () => {
     expect(corvus).toMatchObject({
       race: "Corvo",
       class: "Aventureiro",
-      stats: { hp: 400, attack: 30, imagination: 40, defense: 30, speed: 3 },
+      stats: { hp: 400, attack: 30, imagination: 55, defense: 30, speed: 3 },
     });
     expect(corvus?.abilities.map((ability) => ability.id)).toEqual([
       "lanca-da-oferta",
@@ -140,7 +140,7 @@ describe("game data catalog", () => {
     ]);
     const marketCrown = corvus?.abilities.find((ability) => ability.id === "asa-invisivel-mercado");
     expect(marketCrown?.kind).toBe("passive");
-    expect(marketCrown?.description).toContain("70 de cada");
+    expect(marketCrown?.description).toContain("100 de cada");
   });
 
   it("adds Bartholomew as a selectable companion with the Justiceiro transformation on his page", () => {

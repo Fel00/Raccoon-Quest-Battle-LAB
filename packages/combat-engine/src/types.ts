@@ -148,6 +148,7 @@ export interface CombatantTransformationSetup {
   statDeltas: Partial<Record<StatName, number>>;
   abilities: AbilityDef[];
   passives: string[];
+  preserveAbilities?: boolean;
 }
 
 export interface ItemDef {

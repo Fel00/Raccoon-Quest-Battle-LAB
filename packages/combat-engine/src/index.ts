@@ -123,7 +123,7 @@ function gainCorvusResource(
       amount: gained,
     });
   }
-  if (corvus.marketGems >= 70 && corvus.marketCoins >= 70) applyMarketCrown(state, corvus);
+  if (corvus.marketGems >= 100 && corvus.marketCoins >= 100) applyMarketCrown(state, corvus);
 }
 
 function grantCorvusResource(state: BattleState, side: SideId, resource: "gems" | "coins"): void {
@@ -996,12 +996,14 @@ function transformCombatant(state: BattleState, combatant: CombatantState): bool
     const amount = transformation.statDeltas[statName];
     if (amount !== undefined) combatant.base[statName] += amount;
   }
-  const equipmentAbilities = combatant.abilities.filter((ability) => ability.id.startsWith("equip-"));
-  const abilityIds = new Set(transformation.abilities.map((ability) => ability.id));
-  combatant.abilities = [
-    ...transformation.abilities,
-    ...equipmentAbilities.filter((ability) => !abilityIds.has(ability.id)),
-  ];
+  if (!transformation.preserveAbilities) {
+    const equipmentAbilities = combatant.abilities.filter((ability) => ability.id.startsWith("equip-"));
+    const abilityIds = new Set(transformation.abilities.map((ability) => ability.id));
+    combatant.abilities = [
+      ...transformation.abilities,
+      ...equipmentAbilities.filter((ability) => !abilityIds.has(ability.id)),
+    ];
+  }
   combatant.passives = [
     ...combatant.passives.filter((passive) => passive !== "identidade-secreta"),
     ...transformation.passives.filter((passive) => !combatant.passives.includes(passive)),
@@ -2576,6 +2578,28 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         ...targets[0].passives,
         ...targets[0].borrowedPassives,
       ])];
+      if (actor.spriteId === "pip-fool"
+        && ability.id === "roubo-taticas"
+        && targets[0].spriteId === "bartholomew"
+        && actor.borrowedPassives.includes("identidade-secreta")) {
+        actor.transformation = {
+          name: "Pip Justiceiro",
+          spriteId: "pip-justiceiro",
+          combatClass: "Ladino",
+          maxHpDelta: 10,
+          statDeltas: {
+            attack: 10,
+            imagination: 10,
+            defense: 10,
+            speed: 1,
+            critRate: 10,
+          },
+          abilities: [],
+          passives: [],
+          preserveAbilities: true,
+        };
+        transformCombatant(state, actor);
+      }
       addEvent(state, "passives-copied", {
         combatantId: actor.id,
         targetId: targets[0].id,
@@ -2607,7 +2631,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       ability.conditionalMultiplier?.actorEffect
       && actor.effects.some((effect) => effect.kind === ability.conditionalMultiplier?.actorEffect),
     );
-    if (actor.effects.some((effect) => effect.kind === "hidden")) {
+    if (actorStartedHidden && actor.effects.some((effect) => effect.kind === "hidden")) {
       actor.effects = actor.effects.filter((effect) => effect.kind !== "hidden");
       actor.lastHiddenExitRound = state.round;
       addEvent(state, "effect-ended", { combatantId: actor.id, effect: "hidden" });
@@ -3331,7 +3355,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           {
             kind: "stat",
             stat: "imagination",
-            amount: fieldStat(state, actor, "imagination") * 0.1,
+            amount: fieldStat(state, actor, "imagination") * 0.25,
             turns: 2,
           },
           state.round,

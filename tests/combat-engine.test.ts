@@ -349,7 +349,7 @@ describe("combat engine core", () => {
     expect(state.combatants.find((combatant) => combatant.id === "corvus")?.marketGems).toBe(5);
   });
 
-  it("permanently doubles Corvus's listed stats when both resource stores reach seventy", () => {
+  it("permanently doubles Corvus's listed stats when both resource stores reach one hundred", () => {
     const state = createBattle({
       seed: 13,
       combatants: [
@@ -364,8 +364,8 @@ describe("combat engine core", () => {
           defense: 30,
           speed: 16,
           passives: ["asa-invisivel-mercado"],
-          marketGems: 69,
-          marketCoins: 69,
+          marketGems: 99,
+          marketCoins: 99,
           abilities: [
             { id: "physical-hit", name: "Physical hit", target: "enemy", power: "physical", multiplier: 1 },
             { id: "imaginary-hit", name: "Imaginary hit", target: "enemy", power: "imaginary", multiplier: 1 },
@@ -385,16 +385,21 @@ describe("combat engine core", () => {
     });
     startRound(state);
     applyAction(state, { combatantId: "corvus", kind: "ability", abilityId: "physical-hit", targetId: "target" });
+    expect(state.combatants.find((combatant) => combatant.id === "corvus")).toMatchObject({
+      marketGems: 100,
+      marketCoins: 99,
+      marketCrown: false,
+    });
     applyAction(state, { combatantId: "corvus", kind: "ability", abilityId: "imaginary-hit", targetId: "target" });
 
     const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
     expect(corvus).toMatchObject({
-      marketGems: 70,
-      marketCoins: 70,
+      marketGems: 100,
+      marketCoins: 100,
       marketCrown: true,
-      maxHp: 1200,
-      hp: 1200,
-      base: { attack: 60, imagination: 120, defense: 60, speed: 32 },
+      maxHp: 900,
+      hp: 900,
+      base: { attack: 45, imagination: 120, defense: 45, speed: 32 },
     });
   });
 
@@ -4632,6 +4637,134 @@ describe("combat engine core", () => {
     expect(stat(ratKing, "attack")).toBe(40);
     expect(ratKing.abilities.map((ability) => ability.id)).toContain("golpe-final");
     expect(state.events.some((event) => event.type === "combatant-transformed")).toBe(true);
+  });
+
+  it("transforms Pip Fool immediately after stealing Bartholomew's passive and only once", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "pip-fool",
+          spriteId: "pip-fool",
+          name: "Pip (The Fool)",
+          side: "a",
+          combatClass: "Ladino",
+          maxHp: 600,
+          attack: 40,
+          imagination: 50,
+          defense: 25,
+          speed: 3,
+          precision: 100,
+          critRate: 10,
+          abilities: [
+            { id: "roubo-taticas", name: "Roubo de táticas", target: "any", copyTargetPassives: true },
+            { id: "arremesso-adaga", name: "Arremesso de adaga", target: "enemy", power: "physical", multiplier: 1 },
+          ],
+        },
+        {
+          id: "bartholomew",
+          spriteId: "bartholomew",
+          name: "Bartholomew",
+          side: "b",
+          combatClass: "Bardo",
+          maxHp: 100,
+          attack: 1000,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          passives: ["identidade-secreta"],
+          abilities: [{
+            id: "fatal-hit",
+            name: "Fatal Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 10,
+          }],
+        },
+        {
+          id: "other",
+          name: "Other",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          passives: ["another-passive"],
+        },
+      ],
+    });
+    startRound(state);
+    state.queue = ["pip-fool"];
+    state.queueIndex = 0;
+    state.activeId = "pip-fool";
+    state.combatants[0]!.pa = 10;
+
+    applyAction(state, {
+      combatantId: "pip-fool",
+      kind: "ability",
+      abilityId: "roubo-taticas",
+      targetId: "bartholomew",
+    });
+
+    const pip = state.combatants[0]!;
+    expect(pip.borrowedPassives).toContain("identidade-secreta");
+    expect(pip.transformation).toBeUndefined();
+    expect(pip).toMatchObject({
+      name: "Pip Justiceiro",
+      spriteId: "pip-justiceiro",
+      maxHp: 610,
+      hp: 610,
+      alive: true,
+    });
+    expect(pip.effects).toContainEqual(expect.objectContaining({ kind: "hidden" }));
+    expect(pip.abilities.map((ability) => ability.id)).toEqual(["roubo-taticas", "arremesso-adaga"]);
+
+    pip.pa = 10;
+    state.queue = ["pip-fool"];
+    state.queueIndex = 0;
+    state.activeId = "pip-fool";
+    applyAction(state, {
+      combatantId: "pip-fool",
+      kind: "ability",
+      abilityId: "roubo-taticas",
+      targetId: "other",
+    });
+    expect(pip.borrowedPassives).toEqual(["another-passive"]);
+    expect(pip.spriteId).toBe("pip-justiceiro");
+    expect(pip.transformation).toBeUndefined();
+
+    pip.hp = 50;
+    state.queue = ["bartholomew"];
+    state.queueIndex = 0;
+    state.activeId = "bartholomew";
+    state.combatants[1]!.pa = 10;
+
+    applyAction(state, {
+      combatantId: "bartholomew",
+      kind: "ability",
+      abilityId: "fatal-hit",
+      targetId: "pip-fool",
+    });
+
+    expect(pip).toMatchObject({
+      name: "Pip Justiceiro",
+      spriteId: "pip-justiceiro",
+      combatClass: "Ladino",
+      maxHp: 610,
+      hp: 0,
+      alive: false,
+      base: {
+        attack: 50,
+        imagination: 60,
+        defense: 35,
+        speed: 14,
+        precision: 110,
+        critRate: 20,
+      },
+    });
+    expect(pip.abilities.map((ability) => ability.id)).toEqual(["roubo-taticas", "arremesso-adaga"]);
+    expect(state.events.filter((event) => event.type === "combatant-transformed")).toHaveLength(1);
   });
 
   it("resolves witness-conditioned hits and grants Hidden on a critical hit", () => {

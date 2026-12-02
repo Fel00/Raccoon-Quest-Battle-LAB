@@ -49,7 +49,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     powerStat: "speed",
-    multiplier: 6,
+    multiplier: 5,
     hits: 2,
   },
   "investida-da-noite": {
@@ -57,7 +57,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     power: "physical",
     powerStat: "speed",
     multiplier: 5,
-    conditionalMultiplier: { actorEffect: "hidden", amount: 9 },
+    conditionalMultiplier: { actorEffect: "hidden", amount: 6 },
     onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 2 }],
   },
   "golpe-final": {
@@ -65,7 +65,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     power: "physical",
     powerStat: "speed",
     multiplier: 1,
-    conditionalHit: { targetEffect: "witness", multiplier: 13 },
+    conditionalHit: { targetEffect: "witness", multiplier: 10 },
     consumeTargetEffect: "witness",
     consumeTargetEffectGainPA: 10,
   },
