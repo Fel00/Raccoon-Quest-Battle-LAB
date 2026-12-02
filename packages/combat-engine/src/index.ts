@@ -2173,7 +2173,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         ...selectedAbility,
         target: "enemies",
         power: "imaginary",
-        multiplier: 2,
+        multiplier: 1.2,
         hits: 1,
       };
     } else if (isCorvus(actor) && selectedAbility.id === "lanca-da-oferta" && actor.marketGems >= 5) {
