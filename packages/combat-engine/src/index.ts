@@ -2155,6 +2155,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     if (!selectedAbility) throw new IllegalActionError(`Unknown ability: ${action.abilityId}`);
     let ability = selectedAbility;
     let extraDemandHealing = false;
+    let extraDemandSummonHealing = false;
     let gemsToSpend = 0;
     let coinsToSpend = 0;
     let crownedOfferSpearArea = false;
@@ -3164,7 +3165,8 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           actor,
         );
         if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
-        if (target.summonOwnerId === actor.id) {
+        if (target.summonOwnerId === actor.id && extraDemandHealing) {
+          extraDemandSummonHealing = true;
           const promotion = applyCombatEffect(
             state,
             target,
@@ -3241,7 +3243,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         }
       }
     }
-    if (extraDemandHealing) {
+    if (extraDemandHealing && !extraDemandSummonHealing) {
       const healAmount = fieldStat(state, actor, "imagination") * 0.3;
       for (const ally of state.combatants.filter((combatant) =>
         combatant.side === actor.side && alive(combatant),

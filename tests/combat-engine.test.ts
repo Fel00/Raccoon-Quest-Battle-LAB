@@ -460,7 +460,7 @@ describe("combat engine core", () => {
     expect(state.events.filter((event) => event.type === "healed")).toHaveLength(6);
   });
 
-  it("promotes and heals Corvus's own summons without stacking the speed bonus", () => {
+  it("spends ten coins to promote and heal Corvus's summons instead of healing the whole team", () => {
     const state = createBattle({
       seed: 22,
       combatants: [
@@ -475,6 +475,7 @@ describe("combat engine core", () => {
           defense: 30,
           speed: 16,
           passives: ["asa-invisivel-mercado"],
+          marketCoins: 20,
           abilities: [{ id: "braco-da-demanda", name: "Braço da Demanda", target: "ally" }],
         },
         {
@@ -522,9 +523,69 @@ describe("combat engine core", () => {
       effect.kind === "stat" && effect.sourceId === "corvus-promotion",
     )).toEqual([expect.objectContaining({ stat: "speed", amount: 6 })]);
     expect(manager.hp).toBe(184);
+    expect(state.combatants.find((combatant) => combatant.id === "corvus")?.marketCoins).toBe(0);
     expect(state.events.filter((event) =>
       event.type === "healed" && event.targetId === "manager" && event.healerId === "corvus",
     )).toHaveLength(14);
+    expect(state.events.filter((event) => event.type === "healed")).toHaveLength(14);
+  });
+
+  it("does not promote or specially heal Corvus's summon without ten coins", () => {
+    const state = createBattle({
+      seed: 23,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 60,
+          defense: 30,
+          speed: 16,
+          passives: ["asa-invisivel-mercado"],
+          marketCoins: 9,
+          abilities: [{ id: "braco-da-demanda", name: "Braço da Demanda", target: "ally" }],
+        },
+        {
+          id: "manager",
+          name: "Gerente Alado",
+          side: "a",
+          maxHp: 200,
+          hp: 100,
+          attack: 0,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+          summonOwnerId: "corvus",
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 5000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+
+    applyAction(state, {
+      combatantId: "corvus",
+      kind: "ability",
+      abilityId: "braco-da-demanda",
+      targetId: "manager",
+    });
+
+    const manager = state.combatants.find((combatant) => combatant.id === "manager")!;
+    expect(manager.hp).toBe(100);
+    expect(manager.effects.some((effect) => effect.sourceId === "corvus-promotion")).toBe(false);
+    expect(state.events.some((event) => event.type === "healed" && event.targetId === "manager")).toBe(false);
+    expect(state.combatants.find((combatant) => combatant.id === "corvus")?.marketCoins).toBe(9);
   });
 
   it("summons one of each Corvus employee, caps each at two, and preserves their exact owner", () => {
