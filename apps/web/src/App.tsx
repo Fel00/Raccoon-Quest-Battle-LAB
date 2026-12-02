@@ -2178,10 +2178,28 @@ function CombatScreen({
       witness: { icon: "👁", label: "Testemunha" },
       "hidden-immunity": { icon: "⛓", label: "Não pode ficar Escondido" },
       malediction: { icon: "☠", label: "Maldição" },
-      cooperation: { icon: "🤝", label: "Cooperação" },
-      "grand-band": { icon: "🎼", label: "Uma banda grandiosa" },
     };
     const statuses: Array<{ key: string; text: string; title?: string }> = [];
+    const team = battle.combatants.filter((candidate) =>
+      candidate.side === combatant.side && candidate.alive,
+    );
+    const teamCountedPassives = [
+      { id: "uma-banda-grandiosa", combatClass: "Bardo", maxLevel: 3, icon: "🎼", label: "Uma banda grandiosa" },
+      { id: "duetos-amigaveis", combatClass: "Bardo", maxLevel: 2, icon: "🎵", label: "Duetos amigáveis" },
+      { id: "cooperacao-aditiva", combatClass: "Aventureiro", maxLevel: 3, icon: "🤝", label: "Cooperação Aditiva" },
+    ];
+    for (const passive of teamCountedPassives) {
+      if (!combatant.passives.includes(passive.id) && !combatant.borrowedPassives.includes(passive.id)) continue;
+      const level = Math.min(
+        passive.maxLevel,
+        team.filter((member) => member.combatClass === passive.combatClass).length,
+      );
+      statuses.push({
+        key: `passive-level-${passive.id}`,
+        text: `${passive.icon} ${passive.label} · ${level}`,
+        title: findAbilityRecord(passive.id)?.description,
+      });
+    }
     if (combatant.marketCrown) {
       statuses.push({
         key: "market-crown",
@@ -2231,9 +2249,7 @@ function CombatScreen({
                       ? `: ${combatant.abilities.find((ability) => ability.id === effect.abilityId)?.name ?? "próxima ação"}`
                       : effect.kind === "malediction"
                         ? ` (+${Math.round(effect.amount ?? 10)} Sangramento)`
-                        : effect.kind === "cooperation" || effect.kind === "grand-band"
-                          ? ` ${Math.round(effect.amount ?? 0)}`
-                          : "";
+                        : "";
         const source = effect.sourceId ? findAbilityRecord(effect.sourceId) : undefined;
         statuses.push({
           key: effect.kind,

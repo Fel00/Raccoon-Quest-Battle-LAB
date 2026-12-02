@@ -2691,7 +2691,14 @@ describe("combat engine core", () => {
           imagination: 10,
           defense: 0,
           speed: 4,
-          abilities: [{ id: "batedor-carteiras", name: "Batedor", target: "enemy", power: "physical", multiplier: 1 }],
+          abilities: [{
+            id: "batedor-carteiras",
+            name: "Batedor",
+            description: "Causa 1x de dano físico.",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
         },
         {
           id: "chirp",
@@ -2721,6 +2728,8 @@ describe("combat engine core", () => {
     const ratKing = state.combatants[0];
     expect(stat(ratKing, "attack")).toBe(40);
     expect(ratKing.abilities.map((ability) => ability.id)).toContain("batedor-carteiras");
+    expect(ratKing.abilities.find((ability) => ability.id === "batedor-carteiras")?.description)
+      .toBe("Causa 1x de dano físico.");
     expect(ratKing.abilities.map((ability) => ability.id)).not.toContain("melodia-acao");
   });
 
@@ -4650,6 +4659,7 @@ describe("combat engine core", () => {
             multiplier: 1,
             conditionalHit: { targetEffect: "witness", multiplier: 14 },
             consumeTargetEffect: "witness",
+            consumeTargetEffectGainPA: 10,
           }],
         },
         {
@@ -4685,6 +4695,71 @@ describe("combat engine core", () => {
     expect(hits.every((event) => event.critical === true)).toBe(true);
     expect(state.combatants[0]!.effects.some((effect) => effect.kind === "hidden")).toBe(true);
     expect(state.combatants[1]!.effects.some((effect) => effect.kind === "witness")).toBe(false);
+    expect(state.combatants[0]!.pa).toBe(10);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "pa-gained",
+      targetId: "justiceiro",
+      amount: 10,
+      sourceId: "golpe-final",
+    }));
+  });
+
+  it("does not restore PA from Final Blow without Witness", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "justiceiro",
+          name: "Justiceiro",
+          side: "a",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 5,
+          abilities: [{
+            id: "golpe-final",
+            name: "Golpe Final",
+            target: "enemy",
+            power: "physical",
+            powerStat: "speed",
+            multiplier: 1,
+            conditionalHit: { targetEffect: "witness", multiplier: 17 },
+            consumeTargetEffect: "witness",
+            consumeTargetEffectGainPA: 10,
+          }],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    state.queue = ["justiceiro"];
+    state.queueIndex = 0;
+    state.activeId = "justiceiro";
+    state.combatants[0]!.pa = 10;
+
+    applyAction(state, {
+      combatantId: "justiceiro",
+      kind: "ability",
+      abilityId: "golpe-final",
+      targetId: "target",
+    });
+
+    expect(state.combatants[0]!.pa).toBe(0);
+    expect(state.events).not.toContainEqual(expect.objectContaining({
+      type: "pa-gained",
+      targetId: "justiceiro",
+      sourceId: "golpe-final",
+    }));
   });
 
   it("applies Investida da Noite's speed bonus when used from Hidden", () => {
@@ -4709,7 +4784,8 @@ describe("combat engine core", () => {
             target: "enemy",
             power: "physical",
             powerStat: "speed",
-            multiplier: 10,
+            multiplier: 5,
+            conditionalMultiplier: { actorEffect: "hidden", amount: 9 },
             onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 1 }],
           }],
         },
@@ -4740,6 +4816,74 @@ describe("combat engine core", () => {
 
     expect(state.combatants[0]!.effects).toContainEqual(
       expect.objectContaining({ kind: "stat", stat: "speed", amount: 1, turnsLeft: 1 }),
+    );
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      targetId: "target",
+      abilityId: "investida-da-noite",
+      amount: 70,
+    }));
+  });
+
+  it("deals only 5x Speed with Investida da Noite when Justiceiro is not Hidden", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "justiceiro",
+          name: "Justiceiro",
+          side: "a",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 5,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "investida-da-noite",
+            name: "Investida da Noite",
+            target: "enemy",
+            power: "physical",
+            powerStat: "speed",
+            multiplier: 5,
+            conditionalMultiplier: { actorEffect: "hidden", amount: 9 },
+            onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 1 }],
+          }],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    state.queue = ["justiceiro"];
+    state.queueIndex = 0;
+    state.activeId = "justiceiro";
+    state.combatants[0]!.pa = 10;
+
+    applyAction(state, {
+      combatantId: "justiceiro",
+      kind: "ability",
+      abilityId: "investida-da-noite",
+      targetId: "target",
+    });
+
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      targetId: "target",
+      abilityId: "investida-da-noite",
+      amount: 25,
+    }));
+    expect(state.combatants[0]!.effects).not.toContainEqual(
+      expect.objectContaining({ kind: "stat", stat: "speed", amount: 1 }),
     );
   });
 
@@ -4957,7 +5101,7 @@ describe("combat engine core", () => {
     }));
   });
 
-  it("illustrates Sophie’s Cooperação stacks when upgraded bleeding is applied", () => {
+  it("triggers Sophie’s Cooperação without creating an activation counter", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -5014,10 +5158,15 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "sophie", kind: "ability", abilityId: "bleed", targetId: "enemy" });
 
     expect(enemy.effects.find((effect) => effect.kind === "bleed")?.amount).toBe(3);
-    expect(sophie.effects.find((effect) => effect.kind === "cooperation")?.amount).toBe(1);
+    expect(sophie.effects.some((effect) => effect.kind === "cooperation")).toBe(false);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "passive-triggered",
+      combatantId: "sophie",
+      passiveId: "cooperacao-aditiva",
+    }));
   });
 
-  it("illustrates Uma banda grandiosa after a support skill triggers its three-Bard effect", () => {
+  it("triggers Uma banda grandiosa without creating an activation counter", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -5074,7 +5223,12 @@ describe("combat engine core", () => {
 
     applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "support" });
 
-    expect(state.combatants[0].effects.find((effect) => effect.kind === "grand-band")?.amount).toBe(1);
+    expect(state.combatants[0].effects.some((effect) => effect.kind === "grand-band")).toBe(false);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "passive-triggered",
+      combatantId: "pip",
+      passiveId: "uma-banda-grandiosa",
+    }));
     expect(state.combatants.slice(0, 3).every((ally) =>
       ally.effects.some((effect) => effect.kind === "stun-immunity"),
     )).toBe(true);

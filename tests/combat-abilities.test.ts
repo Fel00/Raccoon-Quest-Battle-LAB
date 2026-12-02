@@ -50,6 +50,36 @@ describe("catalog combat ability mapping", () => {
     });
   });
 
+  it("preserves descriptions on Justiceiro's transformed attacks", () => {
+    const barth = companions.find((character) => character.id === "bartholomew")!;
+    const finalBlow = barth.transformation!.abilities.find((ability) => ability.id === "golpe-final")!;
+
+    expect(toCombatAbility(finalBlow)).toHaveProperty("description", finalBlow.description);
+  });
+
+  it("maps Justiceiro's final blow PA refund", () => {
+    const barth = companions.find((character) => character.id === "bartholomew")!;
+    const finalBlow = barth.transformation!.abilities.find((ability) => ability.id === "golpe-final")!;
+
+    expect(toCombatAbility(finalBlow)).toMatchObject({
+      consumeTargetEffect: "witness",
+      consumeTargetEffectGainPA: 10,
+    });
+  });
+
+  it("maps Investida da Noite's 14x multiplier only when Justiceiro is Hidden", () => {
+    const barth = companions.find((character) => character.id === "bartholomew")!;
+    const charge = barth.transformation!.abilities.find((ability) => ability.id === "investida-da-noite")!;
+
+    expect(charge.description).toContain("5x");
+    expect(charge.description).toContain("14x");
+    expect(toCombatAbility(charge)).toMatchObject({
+      multiplier: 5,
+      conditionalMultiplier: { actorEffect: "hidden", amount: 9 },
+      onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 1 }],
+    });
+  });
+
   it("applies Testemunha from Canção Sobre Justiça and lets any critical hit trigger the passive", () => {
     const barth = companions.find((character) => character.id === "bartholomew")!;
     const song = toCombatAbility(barth.abilities.find((ability) =>

@@ -56,16 +56,18 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     powerStat: "speed",
-    multiplier: 14,
-    onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 1 }],
+    multiplier: 5,
+    conditionalMultiplier: { actorEffect: "hidden", amount: 9 },
+    onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 2 }],
   },
   "golpe-final": {
     target: "enemy",
     power: "physical",
     powerStat: "speed",
     multiplier: 1,
-    conditionalHit: { targetEffect: "witness", multiplier: 17 },
+    conditionalHit: { targetEffect: "witness", multiplier: 13 },
     consumeTargetEffect: "witness",
+    consumeTargetEffectGainPA: 10,
   },
   "mochila-suprimentos": {
     target: "ally",
@@ -863,7 +865,14 @@ export function toCombatAbility(source: CatalogAbility): AbilityDef | null {
   const explicit = explicitAbilities[source.id];
   if (explicit === null) return null;
   if (explicit) {
-    return { id: source.id, name: source.name, cost: source.paCost, target: "none", ...explicit };
+    return {
+      id: source.id,
+      name: source.name,
+      description: source.description,
+      cost: source.paCost,
+      target: "none",
+      ...explicit,
+    };
   }
 
   const description = source.description;
@@ -886,6 +895,7 @@ export function toCombatAbility(source: CatalogAbility): AbilityDef | null {
   const definition: AbilityDef = {
     id: source.id,
     name: source.name,
+    description,
     cost: source.paCost,
     target: inferredTarget(description, hasDamage),
     power: damage ? (/imaginário/i.test(damage[2]) ? "imaginary" : "physical") : undefined,

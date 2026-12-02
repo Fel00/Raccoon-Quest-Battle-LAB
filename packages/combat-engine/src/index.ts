@@ -1729,13 +1729,9 @@ function applyCombatEffect(
   const applied = applyAndTrigger({ ...adjustedEffect, amount: upgradedAmount });
   if (applied && hasCooperation && adventureCount >= 2) {
     for (const owner of sourceTeam.filter((ally) => hasPassive(ally, "cooperacao-aditiva"))) {
-      const marker = owner.effects.find((current) => current.kind === "cooperation");
-      if (marker) marker.amount = (marker.amount ?? 0) + 1;
-      else applyEffect(owner, { kind: "cooperation", amount: 1 }, round, "cooperacao-aditiva");
       addEvent(state, "passive-triggered", {
         combatantId: owner.id,
         passiveId: "cooperacao-aditiva",
-        stacks: marker ? marker.amount : 1,
       });
     }
   }
@@ -3387,6 +3383,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         }
       }
       if (ability.consumeTargetEffect) {
+        const hadTargetEffect = target.effects.some((effect) => effect.kind === ability.consumeTargetEffect);
         if (ability.consumeTargetEffect === "serpent-mark" && serpentKissAbilityIds.has(ability.id)) {
           clearSerpentMark(target);
         } else {
@@ -3394,6 +3391,16 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             effect.kind !== ability.consumeTargetEffect
             || (ability.consumeTargetEffect === "serpent-mark" && isSerpentVisorEffect(effect)),
           );
+        }
+        if (ability.consumeTargetEffectGainPA
+          && hadTargetEffect
+          && !target.effects.some((effect) => effect.kind === ability.consumeTargetEffect)) {
+          actor.pa += ability.consumeTargetEffectGainPA;
+          addEvent(state, "pa-gained", {
+            targetId: actor.id,
+            amount: ability.consumeTargetEffectGainPA,
+            sourceId: ability.id,
+          });
         }
       }
       if (allyBehavior && connected) {
@@ -3511,13 +3518,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         addEvent(state, "pa-gained", { targetId: recipient.id, amount: 3, sourceId: "uma-banda-grandiosa" });
       }
       for (const bard of alliedBards.filter((combatant) => hasPassive(combatant, "uma-banda-grandiosa"))) {
-        const marker = bard.effects.find((effect) => effect.kind === "grand-band");
-        if (marker) marker.amount = (marker.amount ?? 0) + 1;
-        else applyEffect(bard, { kind: "grand-band", amount: 1 }, state.round, "uma-banda-grandiosa-trigger");
         addEvent(state, "passive-triggered", {
           combatantId: bard.id,
           passiveId: "uma-banda-grandiosa",
-          stacks: marker ? marker.amount : 1,
         });
       }
       for (const ally of allies) {
