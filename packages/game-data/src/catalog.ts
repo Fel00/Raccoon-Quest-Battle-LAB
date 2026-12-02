@@ -172,9 +172,9 @@ export const companions: Companion[] = [
       profile: "O mascarado que atua nos becos da cidade, equipado com seus sabres gêmeos, protetor dos inocentes. Pouco se sabe sobre essa figura misteriosa, mas os boatos dos becos inspiram os animais de rua para um futuro melhor.",
       stats: { hp: 500, attack: 30, imagination: 30, defense: 30, speed: 7 },
       abilities: [
-        ability("golpe-cruzado", "Golpe Cruzado", "Causa duas instâncias de dano físico, cada uma baseada em 6x a Velocidade do Justiceiro."),
-        ability("investida-da-noite", "Investida da Noite", "Causa 5x de dano físico baseado na Velocidade. Se usada saindo de Escondido, causa 14x de dano e aumenta a própria Velocidade em +1 por 2 turnos."),
-        ability("golpe-final", "Golpe Final", "Causa 1x de dano físico baseado na Velocidade. Se o oponente possuir Testemunha, remove o efeito, causa uma segunda instância de dano físico baseada em 13x a Velocidade e recupera 10 PA."),
+        ability("golpe-cruzado", "Golpe Cruzado", "Causa duas instâncias de dano físico, cada uma baseada em 5x a Velocidade do Justiceiro."),
+        ability("investida-da-noite", "Investida da Noite", "Causa 5x de dano físico baseado na Velocidade. Se usada saindo de Escondido, causa 11x de dano e aumenta a própria Velocidade em +1 por 2 turnos."),
+        ability("golpe-final", "Golpe Final", "Causa 1x de dano físico baseado na Velocidade. Se o oponente possuir Testemunha, remove o efeito, causa uma segunda instância de dano físico baseada em 10x a Velocidade e recupera 10 PA."),
         ability("o-medo-que-impoe", "O Medo que Impõe", "Recebe +30% de chance crítica contra oponentes com Testemunha. Qualquer crítico deixa o Justiceiro Escondido.", "passive"),
       ],
     },
