@@ -1196,11 +1196,17 @@ function App() {
       if (!ability) return;
       const actionTargetId = requestedTargetId
         ?? (ability.target === "self" ? active.id : undefined);
+      const crownedOfferSpearSelfAim = ability.id === "lanca-da-oferta"
+        && active.spriteId === "corvus"
+        && active.marketCrown
+        && active.marketGems >= 50
+        && active.marketCoins >= 50
+        && actionTargetId === active.id;
       if ((ability.target === "enemy" || ability.target === "ally" || ability.target === "any") && !actionTargetId) return;
       if ((ability.target === "enemy" || ability.target === "any") && !battle.combatants.some(
         (combatant) =>
           combatant.id === actionTargetId
-          && (ability.target === "any" || combatant.side === "b")
+          && (ability.target === "any" || combatant.side === "b" || crownedOfferSpearSelfAim)
           && combatant.alive
           && combatant.hp > 0
           && (ability.canTargetHidden || !combatant.effects.some((effect) => effect.kind === "hidden")),
@@ -1845,6 +1851,13 @@ function CombatScreen({
   );
   const [pendingTargetAbilityId, setPendingTargetAbilityId] = useState<string | null>(null);
   const pendingTargetAbility = active?.abilities.find((ability) => ability.id === pendingTargetAbilityId);
+  const crownedOfferSpearSelfAim = Boolean(
+    active?.spriteId === "corvus"
+    && active.marketCrown
+    && active.marketGems >= 50
+    && active.marketCoins >= 50
+    && pendingTargetAbility?.id === "lanca-da-oferta",
+  );
   const pendingAttack = active?.pendingAttack;
   const backgroundUrl = background
     ? `${import.meta.env.BASE_URL}sprites/backgrounds/${encodeURIComponent(background)}`
@@ -1868,8 +1881,12 @@ function CombatScreen({
   const pendingTargets = pendingTargetAbility && active
     ? battle.combatants.filter((combatant) => {
       if (!combatant.alive || combatant.hp <= 0) return false;
-      if (!pendingTargetAbility.canTargetHidden && combatant.effects.some((effect) => effect.kind === "hidden")) return false;
-      if (pendingTargetAbility.target === "enemy" && combatant.side === active.side) return false;
+      if (!pendingTargetAbility.canTargetHidden
+        && combatant.effects.some((effect) => effect.kind === "hidden")
+        && !(crownedOfferSpearSelfAim && combatant.id === active.id)) return false;
+      if (pendingTargetAbility.target === "enemy"
+        && combatant.side === active.side
+        && !(crownedOfferSpearSelfAim && combatant.id === active.id)) return false;
       if (pendingTargetAbility.target === "ally" && combatant.side !== active.side) return false;
       if (pendingTargetAbility.target === "any" && !combatant.alive) return false;
       if (pendingTargetAbility.targetMustHaveClass
@@ -1888,7 +1905,9 @@ function CombatScreen({
       const threatened = candidates.some((candidate) =>
         candidate.side !== active.side && candidate.effects.some((effect) => effect.kind === "threat"),
       );
-      return !threatened || combatant.effects.some((effect) => effect.kind === "threat");
+      return !threatened
+        || (crownedOfferSpearSelfAim && combatant.id === active.id)
+        || combatant.effects.some((effect) => effect.kind === "threat");
     })
       .filter((combatant) => !pendingTargetAbility.targetMustHaveEffect
         || combatant.effects.some((effect) => effect.kind === pendingTargetAbility.targetMustHaveEffect))

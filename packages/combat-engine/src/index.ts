@@ -2157,7 +2157,25 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     let extraDemandHealing = false;
     let gemsToSpend = 0;
     let coinsToSpend = 0;
-    if (isCorvus(actor) && selectedAbility.id === "lanca-da-oferta" && actor.marketGems >= 5) {
+    let crownedOfferSpearArea = false;
+    if (isCorvus(actor)
+      && selectedAbility.id === "lanca-da-oferta"
+      && actor.marketCrown
+      && action.targetId === actor.id) {
+      if (actor.marketGems < 50 || actor.marketCoins < 50) {
+        throw new IllegalActionError("Corvus needs 50 gems and 50 coins to aim the crowned Offer Spear at himself.");
+      }
+      gemsToSpend = 50;
+      coinsToSpend = 50;
+      crownedOfferSpearArea = true;
+      ability = {
+        ...selectedAbility,
+        target: "enemies",
+        power: "imaginary",
+        multiplier: 2,
+        hits: 1,
+      };
+    } else if (isCorvus(actor) && selectedAbility.id === "lanca-da-oferta" && actor.marketGems >= 5) {
       gemsToSpend = 5;
       ability = { ...selectedAbility, multiplier: 0.2, hits: 6 };
     } else if (isCorvus(actor) && selectedAbility.id === "braco-da-demanda" && actor.marketCoins >= 10) {
@@ -2345,9 +2363,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         throw new IllegalActionError("Hidden combatants cannot be targeted.");
       }
     }
-    let targets = action.targetId
-      ? [getCombatant(state, action.targetId)]
-      : targetCandidates(state, actor, ability.target);
+    let targets = crownedOfferSpearArea
+      ? targetCandidates(state, actor, "enemies")
+      : action.targetId
+        ? [getCombatant(state, action.targetId)]
+        : targetCandidates(state, actor, ability.target);
     if (isSerpentFruit(ability.id) && targets.some((target) => target.id === actor.id)) {
       throw new IllegalActionError("The Serpent cannot target herself with Fruto da Tentação.");
     }

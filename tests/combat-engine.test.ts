@@ -159,6 +159,143 @@ describe("combat engine core", () => {
     expect(corvus.marketCoins).toBe(6);
   });
 
+  it("lets crowned Corvus spend fifty of each resource to hit every opponent with Offer Spear", () => {
+    const state = createBattle({
+      seed: 33,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 10,
+          defense: 30,
+          speed: 16,
+          precision: 100,
+          critRate: 0,
+          passives: ["asa-invisivel-mercado"],
+          marketCrown: true,
+          marketGems: 50,
+          marketCoins: 50,
+          abilities: [{
+            id: "lanca-da-oferta",
+            name: "Lança da Oferta",
+            target: "enemy",
+            power: "imaginary",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "target-one",
+          name: "Target One",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "target-two",
+          name: "Target Two",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    state.queue = ["corvus"];
+    state.queueIndex = 0;
+    state.activeId = "corvus";
+    state.combatants[0]!.pa = 10;
+
+    applyAction(state, {
+      combatantId: "corvus",
+      kind: "ability",
+      abilityId: "lanca-da-oferta",
+      targetId: "corvus",
+    });
+
+    const damage = state.events.filter((event) =>
+      event.type === "damage" && event.abilityId === "lanca-da-oferta",
+    );
+    expect(damage).toHaveLength(2);
+    expect(damage.map((event) => [event.targetId, event.amount])).toEqual([
+      ["target-one", 40],
+      ["target-two", 40],
+    ]);
+    expect(state.events.filter((event) =>
+      event.type === "resource-spent" && event.combatantId === "corvus",
+    )).toEqual(expect.arrayContaining([
+      expect.objectContaining({ resource: "gemas-preciosas", amount: 50 }),
+      expect.objectContaining({ resource: "moedas-valiosas", amount: 50 }),
+    ]));
+    expect(state.combatants[0]!.marketGems).toBe(0);
+    expect(state.combatants[0]!.marketCoins).toBe(2);
+  });
+
+  it("does not allow crowned Offer Spear self-aim without fifty of each resource", () => {
+    const state = createBattle({
+      seed: 34,
+      combatants: [
+        {
+          id: "corvus",
+          spriteId: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 600,
+          attack: 30,
+          imagination: 10,
+          defense: 30,
+          speed: 16,
+          passives: ["asa-invisivel-mercado"],
+          marketCrown: true,
+          marketGems: 50,
+          marketCoins: 49,
+          abilities: [{
+            id: "lanca-da-oferta",
+            name: "Lança da Oferta",
+            target: "enemy",
+            power: "imaginary",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    const corvus = state.combatants[0]!;
+    corvus.pa = 10;
+    state.queue = ["corvus"];
+    state.queueIndex = 0;
+    state.activeId = "corvus";
+
+    expect(() => applyAction(state, {
+      combatantId: "corvus",
+      kind: "ability",
+      abilityId: "lanca-da-oferta",
+      targetId: "corvus",
+    })).toThrow("50 gems and 50 coins");
+    expect(corvus.marketGems).toBe(50);
+    expect(corvus.marketCoins).toBe(49);
+    expect(corvus.pa).toBe(10);
+  });
+
   it("keeps Corvus's gems when Offer Spear has an invalid target", () => {
     const state = createBattle({
       seed: 10,
