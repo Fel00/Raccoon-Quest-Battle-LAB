@@ -34,6 +34,39 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "self",
     heal: { stat: "imagination", multiplier: 2 },
   },
+  "cancao-sobre-justica": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+    effects: [{ kind: "witness" }],
+    selfEffects: [{ kind: "threat", turns: 2 }],
+  },
+  "cancao-sobre-coragem": {
+    target: "self",
+    selfEffects: [{ kind: "stat", stat: "speed", amount: 3, turns: 7 }],
+  },
+  "golpe-cruzado": {
+    target: "enemy",
+    power: "physical",
+    powerStat: "speed",
+    multiplier: 6,
+    hits: 2,
+  },
+  "investida-da-noite": {
+    target: "enemy",
+    power: "physical",
+    powerStat: "speed",
+    multiplier: 14,
+    onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 1 }],
+  },
+  "golpe-final": {
+    target: "enemy",
+    power: "physical",
+    powerStat: "speed",
+    multiplier: 1,
+    conditionalHit: { targetEffect: "witness", multiplier: 17 },
+    consumeTargetEffect: "witness",
+  },
   "mochila-suprimentos": {
     target: "ally",
     effects: [
@@ -46,7 +79,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "none",
     fieldEffect: {
       kind: "sala-brincadeira",
-      rounds: 3,
+      rounds: 20,
       description: "Todos os ataques passam a ser imaginários e usam Imaginação. Todos os participantes recebem +10 de Imaginação; o efeito termina se alguém cair.",
     },
   },

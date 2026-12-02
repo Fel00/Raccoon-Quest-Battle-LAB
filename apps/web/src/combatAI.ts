@@ -116,6 +116,195 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
   return null;
 }
 
+function actionFor(
+  enemy: CombatantState,
+  ability: AbilityDef,
+  target?: CombatantState,
+): PlayerAction {
+  return {
+    combatantId: enemy.id,
+    kind: "ability",
+    abilityId: ability.id,
+    targetId: ability.target === "self" ? enemy.id : target?.id,
+  };
+}
+
+function chooseBartholomewMark(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  const ability = enemy.abilities.find((candidate) => candidate.id === "cancao-sobre-justica");
+  if (!ability || isSealed(enemy, ability) || (enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) {
+    return null;
+  }
+  let candidates = state.combatants.filter((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) =>
+      effect.kind === "hidden" || effect.kind === "witness",
+    ),
+  );
+  const threatened = candidates.filter((combatant) =>
+    combatant.effects.some((effect) => effect.kind === "threat"),
+  );
+  if (threatened.length > 0 && !ability.ignoreThreat && !enemy.passives.includes("fanatico")) {
+    candidates = threatened;
+  }
+  const target = pickTarget(state, enemy, candidates);
+  if (!target) return null;
+  const action = actionFor(enemy, ability, target);
+  return isLegalAction(state, action) ? action : null;
+}
+
+function chooseJusticeiroFinisher(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  const ability = enemy.abilities.find((candidate) => candidate.id === "golpe-final");
+  if (!ability || isSealed(enemy, ability) || (enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) {
+    return null;
+  }
+  let targets = state.combatants.filter((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && combatant.hp / combatant.maxHp <= 0.25
+    && !combatant.effects.some((effect) => effect.kind === "hidden")
+    && combatant.effects.some((effect) => effect.kind === "witness"),
+  );
+  const threatened = targets.filter((combatant) =>
+    combatant.effects.some((effect) => effect.kind === "threat"),
+  );
+  if (threatened.length > 0 && !ability.ignoreThreat && !enemy.passives.includes("fanatico")) {
+    targets = threatened;
+  }
+  targets.sort((left, right) => left.hp - right.hp);
+  for (const target of targets) {
+    const action = actionFor(enemy, ability, target);
+    if (isLegalAction(state, action)) return action;
+  }
+  return null;
+}
+
+function isMarketCorvus(enemy: CombatantState): boolean {
+  return enemy.spriteId === "corvus" && enemy.passives.includes("asa-invisivel-mercado");
+}
+
+function hasRoomForCorvusEmployees(
+  state: BattleState,
+  enemy: CombatantState,
+  ability: AbilityDef,
+): boolean {
+  const summon = ability.summon;
+  if (!summon) return false;
+  const sourceId = `${enemy.id}:${ability.id}`;
+  const sourceCount = state.combatants.filter((combatant) =>
+    combatant.side === enemy.side && combatant.alive && combatant.summonSourceId === sourceId,
+  ).length;
+  const templateIds = new Set(summon.templates.map((template) => template.spriteId ?? template.id));
+  const teamCount = state.combatants.filter((combatant) =>
+    combatant.side === enemy.side
+    && combatant.alive
+    && templateIds.has(combatant.summonTemplateId ?? combatant.spriteId),
+  ).length;
+  const templateSlots = summon.maxAlivePerTemplate === undefined
+    ? Number.POSITIVE_INFINITY
+    : summon.templates.reduce((sum, template) => {
+      const templateId = template.spriteId ?? template.id;
+      const count = state.combatants.filter((combatant) =>
+        combatant.side === enemy.side
+        && combatant.alive
+        && combatant.summonSourceId === sourceId
+        && combatant.summonTemplateId === templateId,
+      ).length;
+      return sum + Math.max(0, summon.maxAlivePerTemplate! - count);
+    }, 0);
+  const slots = Math.max(0, Math.min(
+    summon.count ?? 1,
+    (summon.maxAlive ?? Number.POSITIVE_INFINITY) - sourceCount,
+    templateSlots,
+    (summon.teamMaxAlive ?? Number.POSITIVE_INFINITY) - teamCount,
+  ));
+  return slots >= summon.templates.length;
+}
+
+function chooseCorvusEconomyAction(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (!isMarketCorvus(enemy) || enemy.marketCrown) return null;
+
+  const available = (ability: AbilityDef) =>
+    !isSealed(enemy, ability) && (enemy.abilityReadyRounds[ability.id] ?? 0) <= state.round;
+  const contract = enemy.abilities.find((ability) => ability.id === "contratacao");
+  if (contract
+    && available(contract)
+    && enemy.marketGems >= 10
+    && enemy.marketCoins >= 10
+    && hasRoomForCorvusEmployees(state, enemy, contract)) {
+    const action = actionFor(enemy, contract, enemy);
+    if (isLegalAction(state, action)) return action;
+  }
+
+  const beforeGap = Math.abs(enemy.marketGems - enemy.marketCoins);
+  const actions: Array<{ action: PlayerAction; improvement: number }> = [];
+  const consider = (action: PlayerAction, gemsAfter: number, coinsAfter: number) => {
+    if (!isLegalAction(state, action)) return;
+    const improvement = beforeGap - Math.abs(gemsAfter - coinsAfter);
+    if (improvement > 0) actions.push({ action, improvement });
+  };
+
+  const spear = enemy.abilities.find((ability) => ability.id === "lanca-da-oferta");
+  if (spear && available(spear)) {
+    let targets = state.combatants.filter((combatant) =>
+      combatant.side !== enemy.side
+      && combatant.alive
+      && combatant.hp > 0
+      && !combatant.effects.some((effect) => effect.kind === "hidden")
+      && !isProtectedFromImaginaryAttack(enemy, combatant, spear),
+    );
+    const threatened = targets.filter((combatant) =>
+      combatant.effects.some((effect) => effect.kind === "threat"),
+    );
+    if (threatened.length > 0 && !spear.ignoreThreat && !enemy.passives.includes("fanatico")) {
+      targets = threatened;
+    }
+    const target = pickTarget(state, enemy, targets);
+    if (target) {
+      const spendsGems = enemy.marketGems >= 5;
+      const action = actionFor(enemy, spear, target);
+      consider(
+        action,
+        enemy.marketGems - (spendsGems ? 5 : 0),
+        Math.min(100, enemy.marketCoins + (spendsGems ? 7 : 1)),
+      );
+    }
+  }
+
+  const demand = enemy.abilities.find((ability) => ability.id === "braco-da-demanda");
+  if (demand && available(demand) && enemy.marketCoins >= 10) {
+    const allies = state.combatants.filter((combatant) =>
+      combatant.side === enemy.side
+      && combatant.alive
+      && combatant.hp > 0
+      && !combatant.effects.some((effect) => effect.kind === "hidden"),
+    );
+    const target = allies.find((ally) => ally.summonOwnerId !== enemy.id) ?? allies[0];
+    if (target) {
+      const healingInstances = target.summonOwnerId === enemy.id ? 8 : allies.length * 3;
+      const action = actionFor(enemy, demand, target);
+      consider(
+        action,
+        Math.min(100, enemy.marketGems + healingInstances),
+        enemy.marketCoins - 10,
+      );
+    }
+  }
+
+  if (contract && available(contract) && enemy.marketGems < 100) {
+    consider(
+      actionFor(enemy, contract, enemy),
+      enemy.marketGems + 1,
+      enemy.marketCoins,
+    );
+  }
+
+  actions.sort((left, right) => right.improvement - left.improvement);
+  return actions[0]?.action ?? null;
+}
+
 export function chooseEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction {
   if (enemy.passives.includes("sono-eterno") || enemy.passives.includes("sono-eterno-chefe")) {
     const previousTurns = state.actions.filter((action) => action.combatantId === enemy.id).length;
@@ -194,6 +383,16 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       if (isLegalAction(state, action)) return action;
     }
   }
+  if (enemy.spriteId === "bartholomew") {
+    const markingAction = chooseBartholomewMark(state, enemy);
+    if (markingAction) return markingAction;
+  }
+  if (enemy.spriteId === "justiceiro") {
+    const finisherAction = chooseJusticeiroFinisher(state, enemy);
+    if (finisherAction) return finisherAction;
+  }
+  const corvusAction = chooseCorvusEconomyAction(state, enemy);
+  if (corvusAction) return corvusAction;
   const serpentAction = chooseSerpentCombo(state, enemy);
   if (serpentAction && isLegalAction(state, serpentAction)) return serpentAction;
 
@@ -246,6 +445,7 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     }
   }
   const choices = enemy.abilities.flatMap((ability): AbilityChoice[] => {
+    if (enemy.spriteId === "justiceiro" && ability.id === "golpe-final") return [];
     if ((enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) return [];
     if (isSealed(enemy, ability)) return [];
     if (ability.transferDebuff && !hasTransferableDebuff(enemy)) return [];

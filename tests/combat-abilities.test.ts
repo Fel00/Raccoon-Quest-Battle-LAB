@@ -19,6 +19,189 @@ describe("catalog combat ability mapping", () => {
       .toMatchObject({ target: "self", heal: { stat: "imagination", multiplier: 2 } });
   });
 
+  it("maps Bartholomew and Justiceiro abilities without making the transformation selectable", () => {
+    const barth = companions.find((character) => character.id === "bartholomew")!;
+
+    expect(barth.transformation).toMatchObject({
+      name: "Justiceiro da Noite",
+      class: "Ladino",
+      spriteId: "justiceiro",
+      stats: { hp: 500, defense: 30, speed: 5 },
+    });
+    expect(barth.abilities.some((ability) => ability.id === "o-medo-que-impoe")).toBe(false);
+    expect(toCombatAbility(barth.transformation!.abilities.find((ability) =>
+      ability.id === "golpe-final",
+    )!)).toMatchObject({
+      power: "physical",
+      powerStat: "speed",
+      multiplier: 1,
+      conditionalHit: { targetEffect: "witness", multiplier: 14 },
+    });
+    expect(toCombatAbility(barth.abilities.find((ability) =>
+      ability.id === "cancao-sobre-justica",
+    )!)).toMatchObject({
+      power: "imaginary",
+      effects: [{ kind: "witness" }],
+    });
+    expect(toCombatAbility(barth.transformation!.abilities.find((ability) =>
+      ability.id === "investida-da-noite",
+    )!)).toMatchObject({
+      onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 1 }],
+    });
+  });
+
+  it("applies Testemunha from Canção Sobre Justiça and lets any critical hit trigger the passive", () => {
+    const barth = companions.find((character) => character.id === "bartholomew")!;
+    const song = toCombatAbility(barth.abilities.find((ability) =>
+      ability.id === "cancao-sobre-justica",
+    )!)!;
+    const transformation = barth.transformation!;
+    const crossStrike = toCombatAbility(transformation.abilities.find((ability) =>
+      ability.id === "golpe-cruzado",
+    )!)!;
+    const justiceiroPassives = transformation.abilities
+      .filter((ability) => ability.kind === "passive")
+      .map((ability) => ability.id);
+
+    const songBattle = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "barth",
+          name: barth.name,
+          side: "a",
+          combatClass: barth.class,
+          maxHp: 1000,
+          attack: 30,
+          imagination: 30,
+          defense: 5,
+          speed: 4,
+          precision: 100,
+          critRate: 0,
+          abilities: [song],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(songBattle);
+    songBattle.queue = ["barth"];
+    songBattle.activeId = "barth";
+    songBattle.combatants[0]!.pa = 10;
+    applyAction(songBattle, {
+      combatantId: "barth",
+      kind: "ability",
+      abilityId: song.id,
+      targetId: "target",
+    });
+    expect(songBattle.combatants[1]!.effects).toContainEqual(
+      expect.objectContaining({ kind: "witness" }),
+    );
+
+    const justiceiroBattle = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "justiceiro",
+          name: transformation.name,
+          side: "a",
+          combatClass: transformation.class,
+          maxHp: transformation.stats.hp,
+          attack: transformation.stats.attack,
+          imagination: transformation.stats.imagination,
+          defense: transformation.stats.defense,
+          speed: transformation.stats.speed,
+          precision: 100,
+          critRate: 70,
+          passives: justiceiroPassives,
+          abilities: [crossStrike],
+        },
+        {
+          id: "target",
+          name: "Witness",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          startingEffects: [{ kind: "witness" }],
+        },
+      ],
+    });
+    startRound(justiceiroBattle);
+    justiceiroBattle.queue = ["justiceiro"];
+    justiceiroBattle.activeId = "justiceiro";
+    justiceiroBattle.combatants[0]!.pa = 10;
+    applyAction(justiceiroBattle, {
+      combatantId: "justiceiro",
+      kind: "ability",
+      abilityId: crossStrike.id,
+      targetId: "target",
+    });
+    expect(justiceiroBattle.events.some((event) =>
+      event.type === "damage" && event.critical === true,
+    )).toBe(true);
+    expect(justiceiroBattle.combatants[0]!.effects).toContainEqual(
+      expect.objectContaining({ kind: "hidden" }),
+    );
+
+    const unmarkedBattle = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "justiceiro",
+          name: transformation.name,
+          side: "a",
+          combatClass: transformation.class,
+          maxHp: transformation.stats.hp,
+          attack: transformation.stats.attack,
+          imagination: transformation.stats.imagination,
+          defense: transformation.stats.defense,
+          speed: transformation.stats.speed,
+          precision: 100,
+          critRate: 100,
+          passives: justiceiroPassives,
+          abilities: [crossStrike],
+        },
+        {
+          id: "target",
+          name: "Unmarked",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(unmarkedBattle);
+    unmarkedBattle.queue = ["justiceiro"];
+    unmarkedBattle.activeId = "justiceiro";
+    unmarkedBattle.combatants[0]!.pa = 10;
+    applyAction(unmarkedBattle, {
+      combatantId: "justiceiro",
+      kind: "ability",
+      abilityId: crossStrike.id,
+      targetId: "target",
+    });
+    expect(unmarkedBattle.events.some((event) =>
+      event.type === "damage" && event.critical === true,
+    )).toBe(true);
+    expect(unmarkedBattle.combatants[0]!.effects).toContainEqual(
+      expect.objectContaining({ kind: "hidden" }),
+    );
+  });
+
   it("resolves Pip (Trash Knight)'s multi-hit attacks and one-turn stat effects", () => {
     const pipRecord = pipVariations.find((character) => character.id === "pip-trash-knight")!;
     const cases = [
@@ -775,6 +958,215 @@ describe("catalog combat ability mapping", () => {
       kind: "ability",
       abilityId: "physical",
       targetId: "pip",
+    });
+  });
+
+  it("Bartholomew marks unmarked targets and Justiceiro saves his finisher for low-health witnesses", () => {
+    const barth = companions.find((character) => character.id === "bartholomew")!;
+    const song = toCombatAbility(barth.abilities.find((ability) =>
+      ability.id === "cancao-sobre-justica",
+    )!)!;
+    const barthState = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "witnessed",
+          name: "Already Witnessed",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          startingEffects: [{ kind: "witness" }],
+        },
+        {
+          id: "unmarked",
+          name: "Unmarked",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          startingEffects: [{ kind: "threat" }],
+        },
+        {
+          id: "bartholomew",
+          spriteId: "bartholomew",
+          name: barth.name,
+          side: "b",
+          maxHp: 100,
+          attack: 30,
+          imagination: 30,
+          defense: 1,
+          speed: 4,
+          abilities: [song],
+        },
+      ],
+    });
+    const bartholomew = barthState.combatants[2]!;
+    bartholomew.pa = 10;
+
+    expect(chooseEnemyAction(barthState, bartholomew)).toMatchObject({
+      abilityId: "cancao-sobre-justica",
+      targetId: "unmarked",
+    });
+
+    const transformation = barth.transformation!;
+    const finalBlow = toCombatAbility(transformation.abilities.find((ability) =>
+      ability.id === "golpe-final",
+    )!)!;
+    const crossStrike = toCombatAbility(transformation.abilities.find((ability) =>
+      ability.id === "golpe-cruzado",
+    )!)!;
+    const justiceiroState = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "witnessed",
+          name: "Witnessed",
+          side: "a",
+          maxHp: 100,
+          hp: 30,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          startingEffects: [
+            { kind: "witness" },
+            { kind: "stat", stat: "attack", amount: -5, rounds: 2 },
+          ],
+        },
+        {
+          id: "unmarked",
+          name: "Unmarked",
+          side: "a",
+          maxHp: 100,
+          hp: 5,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "justiceiro",
+          spriteId: "justiceiro",
+          name: transformation.name,
+          side: "b",
+          maxHp: transformation.stats.hp,
+          attack: transformation.stats.attack,
+          imagination: transformation.stats.imagination,
+          defense: transformation.stats.defense,
+          speed: transformation.stats.speed,
+          abilities: [finalBlow, crossStrike],
+        },
+      ],
+    });
+    const justiceiro = justiceiroState.combatants[2]!;
+    justiceiro.pa = 10;
+
+    expect(chooseEnemyAction(justiceiroState, justiceiro)).toMatchObject({
+      abilityId: "golpe-cruzado",
+    });
+
+    justiceiroState.combatants[0]!.hp = 20;
+    expect(chooseEnemyAction(justiceiroState, justiceiro)).toMatchObject({
+      abilityId: "golpe-final",
+      targetId: "witnessed",
+    });
+  });
+
+  it("Corvus hires employees when possible and chooses actions that balance his resources", () => {
+    const corvus = companions.find((character) => character.id === "corvus")!;
+    const abilities = corvus.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      return mapped ? [mapped] : [];
+    });
+    const hiring = abilities.find((ability) => ability.id === "contratacao")!;
+    hiring.summon = {
+      templates: [
+        {
+          id: "gerente",
+          spriteId: "gerente",
+          name: "Gerente Alado",
+          side: "b",
+          maxHp: 150,
+          attack: 0,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "contador",
+          spriteId: "contador",
+          name: "Contador Aviano",
+          side: "b",
+          maxHp: 150,
+          attack: 0,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+        },
+      ],
+      count: 2,
+      maxAlive: 4,
+      maxAlivePerTemplate: 2,
+      summonEachTemplate: true,
+    };
+    const passives = corvus.abilities
+      .filter((ability) => ability.kind === "passive")
+      .map((ability) => ability.id);
+    const createCorvusBattle = (marketGems: number, marketCoins: number) => {
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "player",
+            name: "Player",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+          {
+            id: "corvus",
+            spriteId: "corvus",
+            name: corvus.name,
+            side: "b",
+            maxHp: corvus.stats.hp,
+            hp: corvus.stats.hp - 50,
+            attack: corvus.stats.attack,
+            imagination: corvus.stats.imagination,
+            defense: corvus.stats.defense,
+            speed: corvus.stats.speed,
+            abilities,
+            passives,
+            marketGems,
+            marketCoins,
+          },
+        ],
+      });
+      state.combatants[1]!.pa = 10;
+      state.queue = ["corvus"];
+      state.activeId = "corvus";
+      return state;
+    };
+
+    const hiringState = createCorvusBattle(20, 20);
+    const hiringAction = chooseEnemyAction(hiringState, hiringState.combatants[1]!);
+    expect(hiringAction).toMatchObject({ abilityId: "contratacao", targetId: "corvus" });
+    applyAction(hiringState, hiringAction);
+    expect(hiringState.combatants.filter((combatant) =>
+      combatant.summonOwnerId === "corvus",
+    )).toHaveLength(2);
+
+    const balancingState = createCorvusBattle(0, 10);
+    expect(chooseEnemyAction(balancingState, balancingState.combatants[1]!)).toMatchObject({
+      abilityId: "braco-da-demanda",
+      targetId: "corvus",
     });
   });
 

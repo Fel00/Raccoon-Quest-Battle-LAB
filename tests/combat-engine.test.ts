@@ -398,7 +398,7 @@ describe("combat engine core", () => {
     });
   });
 
-  it("buffs an ally and spends ten coins on three teamwide healing instances", () => {
+  it("adds 0.1x Corvus's Imagination and spends ten coins on three teamwide healing instances", () => {
     const state = createBattle({
       seed: 21,
       combatants: [
@@ -452,18 +452,18 @@ describe("combat engine core", () => {
     const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
     const ally = state.combatants.find((combatant) => combatant.id === "ally")!;
     expect(corvus.marketCoins).toBe(0);
-    expect(corvus.hp).toBe(554);
-    expect(ally.hp).toBe(154);
+    expect(corvus.hp).toBe(518);
+    expect(ally.hp).toBe(118);
     expect(ally.effects).toContainEqual(expect.objectContaining({
       kind: "stat",
       stat: "imagination",
-      amount: 18,
+      amount: 6,
       turnsLeft: 2,
     }));
     expect(state.events.filter((event) => event.type === "healed")).toHaveLength(6);
   });
 
-  it("spends ten coins to promote and heal Corvus's summons instead of healing the whole team", () => {
+  it("spends ten coins to promote and heal Corvus's summons in eight small instances", () => {
     const state = createBattle({
       seed: 22,
       combatants: [
@@ -525,12 +525,12 @@ describe("combat engine core", () => {
     expect(manager.effects.filter((effect) =>
       effect.kind === "stat" && effect.sourceId === "corvus-promotion",
     )).toEqual([expect.objectContaining({ stat: "speed", amount: 6 })]);
-    expect(manager.hp).toBe(184);
+    expect(manager.hp).toBe(148);
     expect(state.combatants.find((combatant) => combatant.id === "corvus")?.marketCoins).toBe(0);
     expect(state.events.filter((event) =>
       event.type === "healed" && event.targetId === "manager" && event.healerId === "corvus",
-    )).toHaveLength(14);
-    expect(state.events.filter((event) => event.type === "healed")).toHaveLength(14);
+    )).toHaveLength(16);
+    expect(state.events.filter((event) => event.type === "healed")).toHaveLength(16);
   });
 
   it("does not promote or specially heal Corvus's summon without ten coins", () => {
@@ -843,6 +843,52 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "hide", targetId: "pip" });
 
     expect(state.combatants[0].effects.some((effect) => effect.kind === "hidden")).toBe(true);
+  });
+
+  it("blocks Hidden gains in the round it was gained or left", () => {
+    const state = createBattle(setup({
+      speed: 16,
+      abilities: [{
+        id: "hide",
+        name: "Hide",
+        target: "self",
+        selfEffects: [{ kind: "hidden", turns: 1 }],
+      }],
+    }));
+    state.round = 1;
+    state.combatants[0]!.pa = 20;
+    state.queue = ["pip"];
+    state.activeId = "pip";
+
+    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "hide", targetId: "pip" });
+    expect(state.combatants[0]!.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+
+    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "hide", targetId: "pip" });
+    expect(state.combatants[0]!.effects.some((effect) => effect.kind === "hidden")).toBe(false);
+    expect(state.combatants[0]!.lastHiddenGainRound).toBe(1);
+    expect(state.combatants[0]!.lastHiddenExitRound).toBe(1);
+
+    state.round = 2;
+    state.combatants[0]!.pa = 20;
+    state.queue = ["pip"];
+    state.queueIndex = 0;
+    state.activeId = "pip";
+    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "hide", targetId: "pip" });
+    expect(state.combatants[0]!.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+    expect(state.combatants[0]!.lastHiddenGainRound).toBe(2);
+
+    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "hide", targetId: "pip" });
+    expect(state.combatants[0]!.effects.some((effect) => effect.kind === "hidden")).toBe(false);
+    expect(state.combatants[0]!.lastHiddenExitRound).toBe(2);
+
+    state.round = 3;
+    state.combatants[0]!.pa = 10;
+    state.queue = ["pip"];
+    state.queueIndex = 0;
+    state.activeId = "pip";
+    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "hide", targetId: "pip" });
+    expect(state.combatants[0]!.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+    expect(state.combatants[0]!.lastHiddenGainRound).toBe(3);
   });
 
   it("locks a prepared Hazard attack to the originally selected target", () => {
@@ -2003,6 +2049,69 @@ describe("combat engine core", () => {
     expect(state.combatants[2].pa).toBe(10);
   });
 
+  it("gives Hazard 10 PA and the immediate next turn when an opponent misses", () => {
+    const stateAfterMiss = (attackerPa: number) => {
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "attacker",
+            name: "Attacker",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 10,
+            speed: 4,
+            precision: 0,
+            abilities: [{
+              id: "miss",
+              name: "Miss",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+            }],
+          },
+          {
+            id: "hazard",
+            name: "Hazard",
+            side: "b",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 10,
+            speed: 4,
+            passives: ["oportunista-hazard"],
+          },
+        ],
+      });
+      state.round = 1;
+      state.combatants[0]!.pa = attackerPa;
+      state.queue = ["attacker", "hazard"];
+      state.activeId = "attacker";
+
+      applyAction(state, {
+        combatantId: "attacker",
+        kind: "ability",
+        abilityId: "miss",
+        targetId: "hazard",
+      });
+      return state;
+    };
+
+    const spentTurn = stateAfterMiss(10);
+    expect(spentTurn.combatants[1]!.pa).toBe(10);
+    expect(spentTurn.activeId).toBe("hazard");
+    expect(spentTurn.queue.slice(spentTurn.queueIndex)).toEqual(["hazard"]);
+    expect(spentTurn.events.some((event) =>
+      event.type === "pa-gained" && event.targetId === "hazard" && event.amount === 10,
+    )).toBe(true);
+
+    const remainingAction = stateAfterMiss(20);
+    expect(remainingAction.activeId).toBe("hazard");
+    expect(remainingAction.queue.slice(remainingAction.queueIndex)).toEqual(["hazard", "attacker"]);
+  });
+
   it("reduces accuracy against Toby by forty percentage points", () => {
     const state = createBattle({
       seed: 2,
@@ -2610,7 +2719,7 @@ describe("combat engine core", () => {
     });
 
     const ratKing = state.combatants[0];
-    expect(ratKing.base.attack).toBe(40);
+    expect(stat(ratKing, "attack")).toBe(40);
     expect(ratKing.abilities.map((ability) => ability.id)).toContain("batedor-carteiras");
     expect(ratKing.abilities.map((ability) => ability.id)).not.toContain("melodia-acao");
   });
@@ -4415,6 +4524,225 @@ describe("combat engine core", () => {
     expect(state.combatants[0].effects.some((effect) => effect.kind === "hidden")).toBe(true);
   });
 
+  it("transforms Bartholomew on lethal damage while preserving effects and equipment abilities", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "a",
+          maxHp: 500,
+          attack: 1000,
+          imagination: 0,
+          defense: 0,
+          speed: 10,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "barth",
+          spriteId: "bartholomew",
+          name: "Bartholomew",
+          side: "b",
+          combatClass: "Bardo",
+          maxHp: 300,
+          hp: 20,
+          attack: 30,
+          imagination: 30,
+          defense: 5,
+          speed: 4,
+          abilities: [
+            { id: "cancao-sobre-justica", name: "Canção", target: "enemy" },
+            { id: "equip-test", name: "Equipment", target: "self" },
+          ],
+          passives: ["identidade-secreta", "equipment-test"],
+          startingEffects: [{ kind: "stat", stat: "attack", amount: 5, turns: 2 }],
+          transformation: {
+            name: "Justiceiro da Noite",
+            spriteId: "justiceiro",
+            combatClass: "Ladino",
+            maxHpDelta: 200,
+            statDeltas: { defense: 25, speed: 1 },
+            abilities: [{ id: "golpe-final", name: "Golpe Final", target: "enemy" }],
+            passives: ["o-medo-que-impoe"],
+          },
+        },
+        {
+          id: "rat-king",
+          name: "O Rei Rato",
+          side: "b",
+          combatClass: "Ladino",
+          maxHp: 500,
+          attack: 30,
+          imagination: 10,
+          defense: 10,
+          speed: 3,
+          passives: ["mestre-ruas"],
+          abilities: [{ id: "rat-bite", name: "Rat Bite", target: "enemy" }],
+        },
+      ],
+    });
+    startRound(state);
+    state.queue = ["attacker"];
+    state.queueIndex = 0;
+    state.activeId = "attacker";
+    state.combatants[0]!.pa = 10;
+
+    applyAction(state, {
+      combatantId: "attacker",
+      kind: "ability",
+      abilityId: "hit",
+      targetId: "barth",
+    });
+
+    const transformed = state.combatants.find((combatant) => combatant.id === "barth")!;
+    expect(transformed).toMatchObject({
+      name: "Justiceiro da Noite",
+      spriteId: "justiceiro",
+      combatClass: "Ladino",
+      maxHp: 500,
+      hp: 500,
+      alive: true,
+      base: { defense: 30, speed: 5 },
+    });
+    expect(transformed.abilities.map((ability) => ability.id)).toEqual(["golpe-final", "equip-test"]);
+    expect(transformed.passives).toEqual(["equipment-test", "o-medo-que-impoe"]);
+    expect(transformed.effects).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "stat", stat: "attack", amount: 5 }),
+      expect.objectContaining({ kind: "hidden" }),
+    ]));
+    const ratKing = state.combatants.find((combatant) => combatant.id === "rat-king")!;
+    expect(stat(ratKing, "attack")).toBe(40);
+    expect(ratKing.abilities.map((ability) => ability.id)).toContain("golpe-final");
+    expect(state.events.some((event) => event.type === "combatant-transformed")).toBe(true);
+  });
+
+  it("resolves witness-conditioned hits and grants Hidden on a critical hit", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "justiceiro",
+          name: "Justiceiro",
+          side: "a",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 5,
+          precision: 100,
+          critRate: 70,
+          passives: ["o-medo-que-impoe"],
+          abilities: [{
+            id: "golpe-final",
+            name: "Golpe Final",
+            target: "enemy",
+            power: "physical",
+            powerStat: "speed",
+            multiplier: 1,
+            conditionalHit: { targetEffect: "witness", multiplier: 14 },
+            consumeTargetEffect: "witness",
+          }],
+        },
+        {
+          id: "target",
+          name: "Witness",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          startingEffects: [{ kind: "witness" }],
+        },
+      ],
+    });
+    startRound(state);
+    state.queue = ["justiceiro"];
+    state.queueIndex = 0;
+    state.activeId = "justiceiro";
+    state.combatants[0]!.pa = 10;
+
+    applyAction(state, {
+      combatantId: "justiceiro",
+      kind: "ability",
+      abilityId: "golpe-final",
+      targetId: "target",
+    });
+
+    const hits = state.events.filter((event) =>
+      event.type === "damage" && event.abilityId === "golpe-final",
+    );
+    expect(hits).toHaveLength(2);
+    expect(hits.every((event) => event.critical === true)).toBe(true);
+    expect(state.combatants[0]!.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+    expect(state.combatants[1]!.effects.some((effect) => effect.kind === "witness")).toBe(false);
+  });
+
+  it("applies Investida da Noite's speed bonus when used from Hidden", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "justiceiro",
+          name: "Justiceiro",
+          side: "a",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 5,
+          precision: 100,
+          critRate: 0,
+          startingEffects: [{ kind: "hidden" }],
+          abilities: [{
+            id: "investida-da-noite",
+            name: "Investida da Noite",
+            target: "enemy",
+            power: "physical",
+            powerStat: "speed",
+            multiplier: 10,
+            onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 1 }],
+          }],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    startRound(state);
+    state.queue = ["justiceiro"];
+    state.queueIndex = 0;
+    state.activeId = "justiceiro";
+    state.combatants[0]!.pa = 10;
+
+    applyAction(state, {
+      combatantId: "justiceiro",
+      kind: "ability",
+      abilityId: "investida-da-noite",
+      targetId: "target",
+    });
+
+    expect(state.combatants[0]!.effects).toContainEqual(
+      expect.objectContaining({ kind: "stat", stat: "speed", amount: 1, turnsLeft: 1 }),
+    );
+  });
+
   it("allows Farejar to target and remove Escondido", () => {
     const state = createBattle(setup({
       speed: 20,
@@ -4519,6 +4847,78 @@ describe("combat engine core", () => {
       type: "field-effect-ended",
       reason: "combatant-defeated",
     }));
+  });
+
+  it("keeps Sala da brincadeira active after nonlethal damage when someone was already defeated", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "pip",
+          name: "Pip",
+          side: "a",
+          maxHp: 600,
+          attack: 100,
+          imagination: 40,
+          defense: 30,
+          speed: 20,
+          abilities: [
+            {
+              id: "sala-brincadeira",
+              name: "Sala da brincadeira",
+              target: "none",
+              fieldEffect: {
+                kind: "sala-brincadeira",
+                rounds: 20,
+                description: "Ataques imaginários.",
+              },
+            },
+            { id: "hit", name: "Hit", target: "enemy", power: "physical", multiplier: 1 },
+          ],
+        },
+        {
+          id: "fallen-ally",
+          name: "Fallen Ally",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 1,
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    state.combatants[0]!.pa = 20;
+    state.queue = ["pip"];
+    state.activeId = "pip";
+
+    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "sala-brincadeira" });
+    expect(state.fieldEffects).toHaveLength(1);
+
+    state.combatants[1]!.hp = 0;
+    state.combatants[1]!.alive = false;
+    applyAction(state, {
+      combatantId: "pip",
+      kind: "ability",
+      abilityId: "hit",
+      targetId: "enemy",
+    });
+
+    expect(state.events).toContainEqual(expect.objectContaining({ type: "damage", power: "imaginary" }));
+    expect(state.fieldEffects).toHaveLength(1);
+    expect(state.events.some((event) =>
+      event.type === "field-effect-ended" && event.reason === "combatant-defeated",
+    )).toBe(false);
   });
 
   it("applies Maldição's stats and extra damage on Sangramento ticks", () => {

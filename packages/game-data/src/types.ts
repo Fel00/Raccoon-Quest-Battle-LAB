@@ -25,6 +25,16 @@ export type CharacterStats = {
   critRate?: number;
 };
 
+export type CharacterTransformation = {
+  name: string;
+  spriteId: string;
+  race: string;
+  class: CharacterClass;
+  profile: string;
+  stats: CharacterStats;
+  abilities: CatalogAbility[];
+};
+
 export type CharacterRecord = {
   id: string;
   name: string;
@@ -35,6 +45,7 @@ export type CharacterRecord = {
   abilities: CatalogAbility[];
   sourcePage: number;
   notes?: string[];
+  transformation?: CharacterTransformation;
 };
 
 export type PipVariation = CharacterRecord & {

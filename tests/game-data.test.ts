@@ -14,7 +14,7 @@ import {
 describe("game data catalog", () => {
   it("registers the documented top-level content counts", () => {
     expect(pipVariations).toHaveLength(5);
-    expect(companions).toHaveLength(20);
+    expect(companions).toHaveLength(21);
     expect(weapons).toHaveLength(16);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
@@ -68,6 +68,29 @@ describe("game data catalog", () => {
     expect(battleEncounters.some((encounter) => encounter.difficulty === "Lendário")).toBe(true);
   });
 
+  it("orders encounters by Forest, City, Farm, and ends with the three demons", () => {
+    expect(battleEncounters.map((encounter) => encounter.id)).toEqual([
+      "trilha-dos-catadores",
+      "sombras-no-dossel",
+      "patrulha-da-floresta",
+      "matilha-sanguinaria",
+      "madeireira-patriarca",
+      "sono-da-besta",
+      "disputa-pelo-lixo",
+      "submundo-do-rei-rato",
+      "marcas-na-cidade",
+      "defesa-do-petshop",
+      "revolta-no-submundo",
+      "fazenda-em-alerta",
+      "reproducao-no-celeiro",
+      "infestacao-no-celeiro",
+      "rebanho-do-profeta",
+      "julgamento-da-fazenda",
+      "julgamento-do-profeta",
+      "fim-do-mundo",
+    ]);
+  });
+
   it("features every catalog enemy and accepts optional scene art and music", () => {
     const encounteredEnemyIds = new Set(battleEncounters.flatMap((encounter) => encounter.opponentIds));
 
@@ -118,5 +141,29 @@ describe("game data catalog", () => {
     const marketCrown = corvus?.abilities.find((ability) => ability.id === "asa-invisivel-mercado");
     expect(marketCrown?.kind).toBe("passive");
     expect(marketCrown?.description).toContain("70 de cada");
+  });
+
+  it("adds Bartholomew as a selectable companion with the Justiceiro transformation on his page", () => {
+    const barth = companions.find((character) => character.id === "bartholomew");
+    const barthIndex = companions.findIndex((character) => character.id === "bartholomew");
+
+    expect(barth).toMatchObject({
+      name: "Bartholomew",
+      class: "Bardo",
+      transformation: {
+        name: "Justiceiro da Noite",
+        class: "Ladino",
+        spriteId: "justiceiro",
+        stats: { hp: 500, attack: 30, imagination: 30, defense: 30, speed: 5 },
+      },
+    });
+    expect(barth?.transformation?.abilities.map((ability) => ability.id)).toEqual([
+      "golpe-cruzado",
+      "investida-da-noite",
+      "golpe-final",
+      "o-medo-que-impoe",
+    ]);
+    expect(companions[barthIndex - 1]?.id).toBe("oswaldo");
+    expect(companions[barthIndex + 1]?.id).toBe("bass");
   });
 });

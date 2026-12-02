@@ -32,6 +32,7 @@ export type EffectKind =
   | "hidden-immunity"
   | "evasion"
   | "physical-reflection"
+  | "witness"
 
 /**
  * Duração em turnos cai na ação seguinte do portador (não na ação que aplicou).
@@ -81,6 +82,9 @@ export interface AbilityDef {
   selfEffects?: EffectDef[];
   conditionalMultiplier?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
   conditionalEffects?: { targetEffect: EffectKind; effects: EffectDef[] };
+  conditionalHit?: { targetEffect: EffectKind; multiplier: number };
+  conditionalCritBonus?: { targetEffect: EffectKind; amount: number };
+  onHiddenSelfEffects?: EffectDef[];
   instabilityReaction?: {
     initialMultiplier: number;
     chainMultiplier: number;
@@ -135,6 +139,16 @@ export interface AbilityDef {
   };
 }
 
+export interface CombatantTransformationSetup {
+  name: string;
+  spriteId: string;
+  combatClass?: string;
+  maxHpDelta: number;
+  statDeltas: Partial<Record<StatName, number>>;
+  abilities: AbilityDef[];
+  passives: string[];
+}
+
 export interface ItemDef {
   id: string;
   name: string;
@@ -168,6 +182,7 @@ export interface CombatantSetup {
   rigido?: boolean;
   /** Uma vez por batalha, dano letal deixa com 1 de vida e Escondido por 1 rodada. */
   surviveLethalOnce?: boolean;
+  transformation?: CombatantTransformationSetup;
   marketGems?: number;
   marketCoins?: number;
   marketCrown?: boolean;
@@ -230,6 +245,8 @@ export interface CombatantState {
   fallsAfterNextAction: boolean;
   surviveLethalOnce: boolean;
   surviveLethalUsed: boolean;
+  transformation?: CombatantTransformationSetup;
+  classBorrowedAbilityIds: string[];
   underworldReviveUsed: boolean;
   deathExplosionUsed: boolean;
   marketGems: number;
@@ -237,6 +254,7 @@ export interface CombatantState {
   marketCrown: boolean;
   lastStunnedRound?: number;
   lastHiddenGainRound?: number;
+  lastHiddenExitRound?: number;
   nextAttackCritBonus: number;
   /** Ability id to round index when the ability is available again. */
   abilityReadyRounds: Record<string, number>;

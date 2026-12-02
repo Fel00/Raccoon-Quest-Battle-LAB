@@ -11,6 +11,7 @@ import {
   type BattleState,
   type CombatantState,
   type CombatantSetup,
+  type CombatantTransformationSetup,
   type StatName,
 } from "@raccoon/combat-engine";
 import {
@@ -80,6 +81,32 @@ function findCharacterRecord(id: string): CharacterRecord | undefined {
   return [...pipVariations, ...companions, ...enemies].find((character) => character.id === id);
 }
 
+function transformationSetup(character: CharacterRecord): CombatantTransformationSetup | undefined {
+  const transformation = character.transformation;
+  if (!transformation) return undefined;
+  return {
+    name: transformation.name,
+    spriteId: transformation.spriteId,
+    combatClass: transformation.class,
+    maxHpDelta: transformation.stats.hp - character.stats.hp,
+    statDeltas: {
+      attack: transformation.stats.attack - character.stats.attack,
+      imagination: transformation.stats.imagination - character.stats.imagination,
+      defense: transformation.stats.defense - character.stats.defense,
+      speed: transformation.stats.speed - character.stats.speed,
+      precision: (transformation.stats.precision ?? 100) - (character.stats.precision ?? 100),
+      critRate: (transformation.stats.critRate ?? 10) - (character.stats.critRate ?? 10),
+    },
+    abilities: transformation.abilities.flatMap((ability) => {
+      const combatAbility = toCombatAbility(ability);
+      return combatAbility ? [combatAbility] : [];
+    }),
+    passives: transformation.abilities
+      .filter((ability) => ability.kind === "passive")
+      .map((ability) => ability.id),
+  };
+}
+
 function findAbilityRecord(abilityId: string) {
   return [...pipVariations, ...companions, ...enemies]
     .flatMap((character) => character.abilities)
@@ -138,6 +165,7 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     "next-damage-reduction": "Redução do Próximo Dano",
     "imagination-defense": "Defesa usa Imaginação",
     "ability-seal": "Habilidade bloqueada",
+    witness: "Testemunha",
     stat: "alteração de atributo",
     "sala-brincadeira": "Sala da brincadeira",
   };
@@ -364,6 +392,7 @@ function buildPlayerCombatant(
     critRate: 10,
     abilities,
     passives,
+    transformation: character ? transformationSetup(character) : undefined,
     rigido: characterPassives.includes("rigido"),
     extraFlasks: characterPassives.includes("setup-laboratorio") ? 2 : 0,
     surviveLethalOnce: member.hatId === "coroa-fast-food",
@@ -436,6 +465,7 @@ function buildCombatantSetup(
     critRate: character.stats.critRate ?? 10,
     abilities,
     passives: passiveIds,
+    transformation: transformationSetup(character),
     rigido: passiveIds.includes("rigido"),
     extraFlasks: passiveIds.includes("setup-laboratorio") ? 2 : 0,
   };
@@ -585,14 +615,14 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(7)) alterAbility("abocanhar-chefe", (ability) => ({ ...ability, multiplier: 2 }));
     if (has(6)) bossCombatant.speed += 2;
     if (has(9)) bossCombatant.speed += 2;
-    if (has(10))     for (const combatant of combatants) combatant.attack += 20;
+    if (has(10)) for (const combatant of combatants) combatant.attack += 20;
     bossPassives.push(
       "siege-beast-team-damage",
       "siege-beast-bleed-heal-reduction",
       "siege-beast-roar-cap",
     );
-    }
-    if (has(10)) {
+  }
+  if (has(10)) {
     alterAbility("ronco-chefe", (ability) => ({
       ...ability,
       effects: ability.effects?.map((effect) => ({ ...effect, turns: 2 })),
@@ -904,6 +934,40 @@ function CatalogPicker({
                       </section>
                     ))}
                   </div>
+                  {selectedCharacter.transformation && (
+                    <section className="pip-variation-detail">
+                      <div className="detail-identity pip-variation-identity">
+                        <Sprite
+                          id={selectedCharacter.transformation.spriteId}
+                          name={selectedCharacter.transformation.name}
+                        />
+                        <div>
+                          <p className="eyebrow"></p>
+                          <h3>{selectedCharacter.transformation.name}</h3>
+                          <strong>{selectedCharacter.transformation.race} · {selectedCharacter.transformation.class}</strong>
+                        </div>
+                      </div>
+                      <p className="detail-profile">{selectedCharacter.transformation.profile}</p>
+                      <div className="detail-stats">
+                        <span>Vida <b>{selectedCharacter.transformation.stats.hp}</b></span>
+                        <span>Ataque <b>{selectedCharacter.transformation.stats.attack}</b></span>
+                        <span>Imaginação <b>{selectedCharacter.transformation.stats.imagination}</b></span>
+                        <span>Defesa <b>{selectedCharacter.transformation.stats.defense}</b></span>
+                        <span>Velocidade <b>{selectedCharacter.transformation.stats.speed}</b></span>
+                      </div>
+                      <div className="detail-abilities">
+                        {selectedCharacter.transformation.abilities.map((ability) => (
+                          <section key={ability.id} className={ability.kind}>
+                            <header>
+                              <h4>{ability.name}</h4>
+                              <span>{ability.kind === "passive" ? "Passiva" : ability.paCost ? `${ability.paCost} PA` : "Ativa"}</span>
+                            </header>
+                            <p>{ability.description}</p>
+                          </section>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </>
               ) : selectedEquipment ? (
                 <>
@@ -2111,6 +2175,7 @@ function CombatScreen({
       "next-damage-reduction": { icon: "🛡", label: "Redução do Próximo Dano" },
       "stun-immunity": { icon: "🎵", label: "Imune a Atordoamento" },
       "ability-seal": { icon: "🚫", label: "Habilidade bloqueada" },
+      witness: { icon: "👁", label: "Testemunha" },
       "hidden-immunity": { icon: "⛓", label: "Não pode ficar Escondido" },
       malediction: { icon: "☠", label: "Maldição" },
       cooperation: { icon: "🤝", label: "Cooperação" },
@@ -2158,17 +2223,17 @@ function CombatScreen({
                 ? ` ${effect.amount ?? 20}%`
                 : effect.kind === "next-damage-reduction"
                   ? ` ${effect.amount ?? 20}%`
-                    : effect.kind === "healing-reduction"
-                      ? ` -${combatant.effects
-                        .filter((activeEffect) => activeEffect.kind === "healing-reduction")
-                        .reduce((sum, activeEffect) => sum + (activeEffect.amount ?? 0), 0)}%`
-                : effect.kind === "ability-seal"
-                  ? `: ${combatant.abilities.find((ability) => ability.id === effect.abilityId)?.name ?? "próxima ação"}`
-                  : effect.kind === "malediction"
-                    ? ` (+${Math.round(effect.amount ?? 10)} Sangramento)`
-                    : effect.kind === "cooperation" || effect.kind === "grand-band"
-                      ? ` ${Math.round(effect.amount ?? 0)}`
-                      : "";
+                  : effect.kind === "healing-reduction"
+                    ? ` -${combatant.effects
+                      .filter((activeEffect) => activeEffect.kind === "healing-reduction")
+                      .reduce((sum, activeEffect) => sum + (activeEffect.amount ?? 0), 0)}%`
+                    : effect.kind === "ability-seal"
+                      ? `: ${combatant.abilities.find((ability) => ability.id === effect.abilityId)?.name ?? "próxima ação"}`
+                      : effect.kind === "malediction"
+                        ? ` (+${Math.round(effect.amount ?? 10)} Sangramento)`
+                        : effect.kind === "cooperation" || effect.kind === "grand-band"
+                          ? ` ${Math.round(effect.amount ?? 0)}`
+                          : "";
         const source = effect.sourceId ? findAbilityRecord(effect.sourceId) : undefined;
         statuses.push({
           key: effect.kind,
@@ -2509,7 +2574,7 @@ function CombatScreen({
                   ) : (
                     <>
                       <span>O alvo do ataque preparado não pode mais ser atingido.</span>
-                                                                                     <button type="button" onClick={() => applyAction(null)}>Cancelar ataque preparado</button>
+                      <button type="button" onClick={() => applyAction(null)}>Cancelar ataque preparado</button>
                     </>
                   )
                 ) : !pendingTargetAbility && active.abilities.map((ability) => {
@@ -2585,7 +2650,7 @@ function CombatScreen({
           </>
         )}
       </footer>
-       </section>
+    </section>
   );
 }
 
