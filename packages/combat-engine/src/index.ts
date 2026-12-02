@@ -90,8 +90,8 @@ function applyMarketCrown(state: BattleState, corvus: CombatantState): void {
   if (corvus.marketCrown) return;
   corvus.marketCrown = true;
   corvus.maxHp *= 1.5;
-  corvus.hp *= 2;
-  corvus.base.attack *= 2;
+  corvus.hp *= 1.5;
+  corvus.base.attack *= 1.5;
   corvus.base.imagination *= 2;
   corvus.base.defense *= 1.5;
   corvus.base.speed *= 2;
@@ -2159,6 +2159,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     let gemsToSpend = 0;
     let coinsToSpend = 0;
     let crownedOfferSpearArea = false;
+    let offerSpearBaseHit = false;
     if (isCorvus(actor)
       && selectedAbility.id === "lanca-da-oferta"
       && actor.marketCrown
@@ -2178,7 +2179,8 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       };
     } else if (isCorvus(actor) && selectedAbility.id === "lanca-da-oferta" && actor.marketGems >= 5) {
       gemsToSpend = 5;
-      ability = { ...selectedAbility, multiplier: 0.2, hits: 6 };
+      offerSpearBaseHit = true;
+      ability = { ...selectedAbility, multiplier: 0.2, hits: 7 };
     } else if (isCorvus(actor) && selectedAbility.id === "braco-da-demanda" && actor.marketCoins >= 10) {
       coinsToSpend = 10;
       extraDemandHealing = true;
@@ -2640,9 +2642,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const defenseReduction = (ability.defenseReduction ?? 0)
             + (ability.power === "physical" && hasEquipment(actor, "pe-cabra") ? 0.15 : 0)
             + (axeReduction >= 30 ? 0.3 : 0);
+          const hitMultiplier = offerSpearBaseHit && hit === 0 ? 1 : ability.multiplier;
           const baseDamageMultiplier = critical.hit
-            ? ability.criticalMultiplier ?? ability.multiplier
-            : ability.multiplier;
+            ? ability.criticalMultiplier ?? hitMultiplier
+            : hitMultiplier;
           const damageMultiplier = (
             baseDamageMultiplier * (allyBehavior?.damageMultiplier ?? 1) + (
               ability.conditionalMultiplier

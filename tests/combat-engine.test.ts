@@ -106,7 +106,7 @@ describe("combat engine core", () => {
     })).toThrow("cannot summon any more combatants");
   });
 
-  it("uses five gems for six hits and earns one coin for each imaginary damage instance", () => {
+  it("uses five gems for the base hit plus six extra hits and earns one coin per imaginary damage instance", () => {
     const state = createBattle({
       seed: 9,
       combatants: [
@@ -154,9 +154,12 @@ describe("combat engine core", () => {
     const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
     expect(state.events.filter((event) =>
       event.type === "damage" && event.abilityId === "lanca-da-oferta",
-    )).toHaveLength(6);
+    )).toHaveLength(7);
+    expect(state.events.filter((event) =>
+      event.type === "damage" && event.abilityId === "lanca-da-oferta",
+    ).map((event) => event.amount)).toEqual([60, 12, 12, 12, 12, 12, 12]);
     expect(corvus.marketGems).toBe(0);
-    expect(corvus.marketCoins).toBe(6);
+    expect(corvus.marketCoins).toBe(7);
   });
 
   it("lets crowned Corvus spend fifty of each resource to hit every opponent with Offer Spear", () => {
@@ -617,7 +620,7 @@ describe("combat engine core", () => {
                   spriteId: "gerente",
                   name: "Gerente Alado",
                   side: "a",
-                  maxHp: 200,
+                  maxHp: 150,
                   attack: 0,
                   imagination: 0,
                   defense: 0,
@@ -629,7 +632,7 @@ describe("combat engine core", () => {
                   spriteId: "contador",
                   name: "Contador Aviano",
                   side: "a",
-                  maxHp: 200,
+                  maxHp: 150,
                   attack: 0,
                   imagination: 0,
                   defense: 0,

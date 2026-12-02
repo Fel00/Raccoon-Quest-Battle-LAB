@@ -107,7 +107,7 @@ describe("game data catalog", () => {
     expect(corvus).toMatchObject({
       race: "Corvo",
       class: "Aventureiro",
-      stats: { hp: 400, attack: 30, imagination: 60, defense: 30, speed: 3 },
+      stats: { hp: 400, attack: 30, imagination: 40, defense: 30, speed: 3 },
     });
     expect(corvus?.abilities.map((ability) => ability.id)).toEqual([
       "lanca-da-oferta",

@@ -2121,7 +2121,7 @@ function CombatScreen({
       statuses.push({
         key: "market-crown",
         text: "👑 Coroa do Mercado",
-        title: "Status permanente: Vida, Ataque, Imaginação, Defesa e Velocidade dobrados.",
+        title: "Status permanente: Vida, Ataque, Imaginação, Defesa e Velocidade aumentados.",
       });
     }
     if (combatant.effects.some((effect) => effect.kind === "stat" && effect.sourceId === "corvus-promotion")) {
