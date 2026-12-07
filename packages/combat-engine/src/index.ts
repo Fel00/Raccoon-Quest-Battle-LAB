@@ -95,9 +95,9 @@ function applyMarketCrown(state: BattleState, corvus: CombatantState): void {
   corvus.maxHp *= 1.5;
   corvus.hp *= 1.5;
   corvus.base.attack *= 1.5;
-  corvus.base.imagination *= 2;
+  corvus.base.imagination *= 1.5;
   corvus.base.defense *= 1.5;
-  corvus.base.speed *= 2;
+  corvus.base.speed *= 1.5;
   addEvent(state, "passive-triggered", {
     combatantId: corvus.id,
     passiveId: "asa-invisivel-mercado",
@@ -1334,6 +1334,7 @@ function isNegativeEffect(effect: Pick<EffectDef, "kind" | "amount">): boolean {
     || effect.kind === "healing-reduction"
     || effect.kind === "serpent-mark"
     || effect.kind === "ability-seal"
+    || effect.kind === "scene-swap"
     || (effect.kind === "stat" && (effect.amount ?? 0) < 0);
 }
 
@@ -1519,6 +1520,20 @@ function applyEffect(
         ...combatant.effects[index],
         turnsLeft: effect.turns,
         roundsLeft: effect.rounds,
+        sourceId,
+        sequence,
+      };
+      combatant.effects[index] = refreshed;
+      return refreshed;
+    }
+  }
+  if (effect.kind === "scene-swap") {
+    const index = combatant.effects.findIndex((current) => current.kind === "scene-swap");
+    if (index >= 0) {
+      const refreshed: ActiveEffect = {
+        ...combatant.effects[index],
+        turnsLeft: undefined,
+        roundsLeft: undefined,
         sourceId,
         sequence,
       };
@@ -1759,6 +1774,40 @@ function applyCombatEffect(
     }
   }
   return applied;
+}
+
+function applyAbilityEffect(
+  state: BattleState,
+  actor: CombatantState,
+  target: CombatantState,
+  effect: EffectDef,
+  sourceId: string,
+  sequence?: number,
+  assignSequenceWhenApplied = false,
+): ActiveEffect | null {
+  let shouldApply = true;
+  if (effect.chance !== undefined) {
+    const effectRoll = roll(state.rng, effect.chance);
+    state.rng = effectRoll.state;
+    shouldApply = effectRoll.hit;
+  }
+  if (sequence === undefined && assignSequenceWhenApplied && (shouldApply || effect.fallbackOnFailure)) {
+    sequence = ++state.effectSequence;
+  }
+  const applied = shouldApply
+    ? applyCombatEffect(state, target, effect, state.round, sourceId, sequence, actor.side, actor)
+    : null;
+  if (applied || !effect.fallbackOnFailure) return applied;
+  return applyCombatEffect(
+    state,
+    target,
+    effect.fallbackOnFailure,
+    state.round,
+    sourceId,
+    sequence,
+    actor.side,
+    actor,
+  );
 }
 
 function targetCandidates(state: BattleState, actor: CombatantState, target: AbilityDef["target"]): CombatantState[] {
@@ -2525,6 +2574,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         throw new IllegalActionError("Hidden combatants cannot be targeted.");
       }
     }
+    let sceneSwapDamageMultiplier = 1;
     let targets = crownedOfferSpearArea
       ? targetCandidates(state, actor, "enemies")
       : action.targetId
@@ -2569,6 +2619,32 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     }
     if (ability.target === "enemy" && targets.length === 0 && !hasPassive(actor, "fanatico")) {
       throw new IllegalActionError("A threatened combatant must be targeted.");
+    }
+    const sceneSwapEffectIndex = actor.effects.findIndex((effect) => effect.kind === "scene-swap");
+    if (sceneSwapEffectIndex >= 0
+      && ability.power
+      && ability.multiplier
+      && (ability.target === "enemy" || ability.target === "any")
+      && targets.length === 1
+      && targets[0]!.side !== actor.side) {
+      const allies = state.combatants.filter((combatant) =>
+        combatant.side === actor.side && combatant.id !== actor.id && alive(combatant),
+      );
+      if (allies.length > 0) {
+        const sceneSwapRoll = roll(state.rng, 0.5);
+        state.rng = sceneSwapRoll.state;
+        if (sceneSwapRoll.hit) {
+          const allyRoll = nextRandom(state.rng);
+          state.rng = allyRoll.state;
+          const redirectedTarget = allies[Math.floor(allyRoll.value * allies.length)];
+          if (redirectedTarget) {
+            targets = [redirectedTarget];
+            sceneSwapDamageMultiplier = 0.5;
+            actor.effects.splice(sceneSwapEffectIndex, 1);
+            addEvent(state, "effect-ended", { combatantId: actor.id, effect: "scene-swap" });
+          }
+        }
+      }
     }
     if (gemsToSpend > 0) spendCorvusResource(state, actor, "gems", gemsToSpend);
     if (coinsToSpend > 0) spendCorvusResource(state, actor, "coins", coinsToSpend);
@@ -2690,6 +2766,17 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           ? (ability.hits ?? 0)
           : ability.hits ?? (conditionalHitActive ? 2 : 1);
         for (let hit = 0; hit < hitCount; hit += 1) {
+          if (ability.selfDamagePerHitFraction) {
+            const selfDamage = actor.maxHp * ability.selfDamagePerHitFraction;
+            applyDefenses(state, actor, selfDamage);
+            addEvent(state, "damage", {
+              attackerId: actor.id,
+              targetId: actor.id,
+              abilityId: ability.id,
+              amount: selfDamage,
+              critical: false,
+            });
+          }
           const camouflagePenalty = ability.precisionCannotBeReduced
             ? 0
             : target.effects
@@ -2916,6 +3003,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           if (actor.spriteId === "besta-chefe" && ability.power && damage === 0) {
             damage = 1;
           }
+          damage *= sceneSwapDamageMultiplier;
           const targetHpBefore = target.hp;
           applyDefenses(state, target, damage);
           const damageReceived = targetHpBefore - target.hp;
@@ -3304,12 +3392,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               : []),
           ];
           for (const effect of effects) {
-            if (effect.chance !== undefined) {
-              const effectRoll = roll(state.rng, effect.chance);
-              state.rng = effectRoll.state;
-              if (!effectRoll.hit) continue;
-            }
-            const applied = applyCombatEffect(state, target, effect, state.round, ability.id, undefined, actor.side, actor);
+            const applied = applyAbilityEffect(state, actor, target, effect, ability.id);
             if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
           }
         }
@@ -3387,11 +3470,6 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       for (const effect of ability.effects ?? []) {
         if (ability.power) continue;
         if (isSerpentFruit(ability.id) && hasSerpentVisorMark(target)) continue;
-        if (effect.chance !== undefined) {
-          const effectRoll = roll(state.rng, effect.chance);
-          state.rng = effectRoll.state;
-          if (!effectRoll.hit) continue;
-        }
         if (isSerpentFruit(ability.id) && effect.kind === "serpent-mark"
           && !target.effects.some((activeEffect) => activeEffect.kind === "serpent-mark")) {
           const markedTargets = replaceableSerpentMarks(state);
@@ -3403,7 +3481,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             if (oldest) clearReplaceableSerpentMark(oldest.combatant);
           }
         }
-        const applied = applyCombatEffect(state, target, effect, state.round, ability.id, ++state.effectSequence, actor.side, actor);
+        const applied = applyAbilityEffect(state, actor, target, effect, ability.id, undefined, true);
         if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
       }
       if (isCorvus(actor) && ability.id === "braco-da-demanda") {

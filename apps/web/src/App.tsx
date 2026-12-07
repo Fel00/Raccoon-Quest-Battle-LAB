@@ -168,6 +168,7 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     witness: "Testemunha",
     stat: "alteração de atributo",
     "sala-brincadeira": "Sala da brincadeira",
+    "scene-swap": "Troca de Cena",
   };
   const abilityName = (id: unknown) => {
     const abilityId = String(id ?? "");
@@ -1635,12 +1636,19 @@ function App() {
                     />
                     <div className="member-fields">
                       {pip ? (
-                        <button className="selection-button" type="button" onClick={() => setPicker({ index, kind: "hat" })}>
-                          <span>Pip · {selected?.class}</span>
-                          <strong>{selectedHat?.mundaneName ?? "Adventure · sem chapéu"}</strong>
-                          {selectedHat
-                            ? <small className="equipment-real-name">({selectedHat.name})</small>
-                            : <small>Troque o chapéu para mudar a variação, classe e habilidades</small>}
+                        <button
+                          className={`selection-button${selectedHat ? " equipment-selection has-equipment" : ""}`}
+                          type="button"
+                          onClick={() => setPicker({ index, kind: "hat" })}
+                        >
+                          {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
+                          <div className="equipment-selection-copy">
+                            <span>Pip · {selected?.class}</span>
+                            <strong>{selectedHat?.mundaneName ?? "Adventure · sem chapéu"}</strong>
+                            {selectedHat
+                              ? <small className="equipment-real-name">({selectedHat.name})</small>
+                              : <small>Troque o chapéu para mudar a variação, classe e habilidades</small>}
+                          </div>
                         </button>
                       ) : (
                         <button className="selection-button" type="button" onClick={() => setPicker({ index, kind: "character" })}>
@@ -1651,25 +1659,31 @@ function App() {
                       )}
                       {!pip && (
                         <button
-                          className="selection-button compact"
                           type="button"
                           disabled={!selected}
                           onClick={() => setPicker({ index, kind: "hat" })}
+                          className={`selection-button compact equipment-selection${selectedHat ? " has-equipment" : ""}`}
                         >
-                          <span>Chapéu</span>
-                          <strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong>
-                          {selectedHat && <small className="equipment-real-name">({selectedHat.name})</small>}
+                          {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
+                          <div className="equipment-selection-copy">
+                            <span>Chapéu</span>
+                            <strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong>
+                            {selectedHat && <small className="equipment-real-name">({selectedHat.name})</small>}
+                          </div>
                         </button>
                       )}
                       <button
-                        className="selection-button compact"
+                        className={`selection-button compact equipment-selection${memberWeapon ? " has-equipment" : ""}`}
                         type="button"
                         disabled={!selected}
                         onClick={() => setPicker({ index, kind: "weapon" })}
                       >
-                        <span>Arma</span>
-                        <strong>{memberWeapon?.mundaneName ?? "Nenhuma"}</strong>
-                        {memberWeapon && <small className="equipment-real-name">({memberWeapon.name})</small>}
+                        {memberWeapon && <Sprite id={memberWeapon.id} name={memberWeapon.mundaneName} folder="weapons" />}
+                        <div className="equipment-selection-copy">
+                          <span>Arma</span>
+                          <strong>{memberWeapon?.mundaneName ?? "Nenhuma"}</strong>
+                          {memberWeapon && <small className="equipment-real-name">({memberWeapon.name})</small>}
+                        </div>
                       </button>
                     </div>
                   </article>
@@ -2219,6 +2233,7 @@ function CombatScreen({
       witness: { icon: "👁", label: "Testemunha" },
       "hidden-immunity": { icon: "⛓", label: "Não pode ficar Escondido" },
       malediction: { icon: "☠", label: "Maldição" },
+      "scene-swap": { icon: "🎭", label: "Troca de Cena" },
     };
     const statuses: Array<{ key: string; text: string; title?: string }> = [];
     const team = battle.combatants.filter((candidate) =>

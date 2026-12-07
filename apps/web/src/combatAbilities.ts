@@ -77,13 +77,20 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
       { kind: "stat", stat: "imagination", amount: 10, turns: 2 },
     ],
   },
-  "sala-brincadeira": {
-    target: "none",
-    fieldEffect: {
-      kind: "sala-brincadeira",
-      rounds: 20,
-      description: "Todos os ataques passam a ser imaginários e usam Imaginação. Todos os participantes recebem +10 de Imaginação; o efeito termina se alguém cair.",
-    },
+  "troca-de-cena": {
+    target: "enemy",
+    effects: [{ kind: "scene-swap" }],
+  },
+  "garras-rapidas": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{
+      kind: "bleed",
+      chance: 0.5,
+      turns: 2,
+      fallbackOnFailure: { kind: "stun", turns: 1 },
+    }],
   },
   "golpe-vento": {
     target: "enemy",
@@ -113,7 +120,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "mudanca-ritmo": {
     target: "enemies",
     targetSpeedGreaterThanActor: false,
-    effects: [{ kind: "stat", stat: "speed", amount: -1, turns: 1 }],
+    effects: [{ kind: "stat", stat: "speed", amount: -4, turns: 1 }],
   },
   "bico-rapido": { target: "enemy", power: "physical", multiplier: 1 },
   trovao: {
@@ -134,8 +141,9 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "golpe-perigoso": {
     target: "enemy",
     power: "physical",
-    multiplier: 2,
-    selfDamageFraction: 0.1,
+    multiplier: 1,
+    hits: 3,
+    selfDamagePerHitFraction: 0.05,
   },
   "grito-guerra": { target: "self", effects: [{ kind: "threat", turns: 3 }] },
   "frasco-solvente": {
@@ -451,8 +459,13 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "garras-hazard-chefe": {
     target: "enemy",
     power: "physical",
-    multiplier: 0.5,
-    effects: [{ kind: "bleed", turns: 3 }],
+    multiplier: 1,
+    effects: [{
+      kind: "bleed",
+      chance: 0.5,
+      turns: 3,
+      fallbackOnFailure: { kind: "stun", turns: 1 },
+    }],
   },
   "perseguidor-hazard-chefe": {
     target: "enemy",

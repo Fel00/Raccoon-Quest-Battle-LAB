@@ -33,6 +33,7 @@ export type EffectKind =
   | "evasion"
   | "physical-reflection"
   | "witness"
+  | "scene-swap"
 
 /**
  * Duração em turnos cai na ação seguinte do portador (não na ação que aplicou).
@@ -42,6 +43,7 @@ export interface EffectDef {
   kind: EffectKind;
   /** Chance de 0 a 1. Omitir = certeza, se o golpe acertou. */
   chance?: number;
+  fallbackOnFailure?: EffectDef;
   turns?: number;
   rounds?: number;
   stat?: StatName;
@@ -97,6 +99,7 @@ export interface AbilityDef {
   paDrain?: number;
   consumeTargetEffectGainPA?: number;
   selfDamageFraction?: number;
+  selfDamagePerHitFraction?: number;
   useBelowHealthFraction?: number;
   healFractionOfMaxHp?: number;
   copyLastAbility?: boolean;

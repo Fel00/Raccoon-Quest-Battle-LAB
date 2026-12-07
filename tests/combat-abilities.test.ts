@@ -81,6 +81,263 @@ describe("catalog combat ability mapping", () => {
     }));
   });
 
+  it("makes Louise's dangerous strike hit three times and cost five percent of max HP per hit", () => {
+    const louise = companions.find((character) => character.id === "louise")!;
+    const dangerousStrike = toCombatAbility(louise.abilities.find((ability) =>
+      ability.id === "golpe-perigoso",
+    )!)!;
+
+    expect(dangerousStrike).toMatchObject({
+      multiplier: 1,
+      hits: 3,
+      selfDamagePerHitFraction: 0.05,
+    });
+
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "louise",
+          name: louise.name,
+          side: "a",
+          maxHp: louise.stats.hp,
+          attack: louise.stats.attack,
+          imagination: louise.stats.imagination,
+          defense: louise.stats.defense,
+          speed: louise.stats.speed,
+          precision: 100,
+          critRate: 0,
+          abilities: [dangerousStrike],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const louiseState = state.combatants.find((combatant) => combatant.id === "louise")!;
+    const enemy = state.combatants.find((combatant) => combatant.id === "enemy")!;
+    louiseState.pa = 10;
+    state.queue = [louiseState.id];
+    state.activeId = louiseState.id;
+    applyAction(state, {
+      combatantId: louiseState.id,
+      kind: "ability",
+      abilityId: dangerousStrike.id,
+      targetId: enemy.id,
+    });
+
+    const attackDamage = state.events.filter((event) =>
+      event.type === "damage" && event.attackerId === louiseState.id && event.targetId === enemy.id,
+    );
+    const selfDamage = state.events.filter((event) =>
+      event.type === "damage" && event.attackerId === louiseState.id && event.targetId === louiseState.id,
+    );
+    expect(attackDamage).toHaveLength(3);
+    expect(attackDamage.map((event) => event.amount)).toEqual([
+      louise.stats.attack,
+      louise.stats.attack,
+      louise.stats.attack,
+    ]);
+    expect(selfDamage.map((event) => event.amount)).toEqual([louise.stats.hp * 0.05, louise.stats.hp * 0.05, louise.stats.hp * 0.05]);
+    expect(enemy.hp).toBe(1000 - louise.stats.attack * 3);
+    expect(louiseState.hp).toBe(louise.stats.hp * 0.85);
+  });
+
+  it("redirects a marked opponent's next single-target attack with a fifty-percent chance", () => {
+    const pip = pipVariations.find((character) => character.id === "pip-fool")!;
+    const sceneSwap = toCombatAbility(pip.abilities.find((ability) =>
+      ability.id === "troca-de-cena",
+    )!)!;
+    const enemyStrike = {
+      id: "single-target-strike",
+      name: "Single-target strike",
+      target: "enemy" as const,
+      power: "physical" as const,
+      multiplier: 1,
+    };
+
+    expect(sceneSwap).toMatchObject({
+      target: "enemy",
+      effects: [{ kind: "scene-swap" }],
+    });
+
+    const runMarkedAttack = (seed: number) => {
+      const state = createBattle({
+        seed,
+        combatants: [
+          {
+            id: "pip",
+            name: "Pip",
+            side: "a",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            precision: 100,
+            critRate: 0,
+            abilities: [sceneSwap],
+          },
+          {
+            id: "ally",
+            name: "Pip's ally",
+            side: "a",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+          {
+            id: "marked-opponent",
+            name: "Marked opponent",
+            side: "b",
+            maxHp: 1000,
+            attack: 40,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            precision: 100,
+            critRate: 0,
+            abilities: [enemyStrike],
+          },
+          {
+            id: "opponent-ally",
+            name: "Opponent's ally",
+            side: "b",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+        ],
+      });
+      const pipState = state.combatants.find((combatant) => combatant.id === "pip")!;
+      const markedOpponent = state.combatants.find((combatant) => combatant.id === "marked-opponent")!;
+      const opponentAlly = state.combatants.find((combatant) => combatant.id === "opponent-ally")!;
+      pipState.pa = 10;
+      state.queue = [pipState.id];
+      state.activeId = pipState.id;
+      applyAction(state, {
+        combatantId: pipState.id,
+        kind: "ability",
+        abilityId: sceneSwap.id,
+        targetId: markedOpponent.id,
+      });
+
+      markedOpponent.pa = 10;
+      state.queue = [markedOpponent.id];
+      state.queueIndex = 0;
+      state.activeId = markedOpponent.id;
+      applyAction(state, {
+        combatantId: markedOpponent.id,
+        kind: "ability",
+        abilityId: enemyStrike.id,
+        targetId: pipState.id,
+      });
+
+      const damage = state.events.find((event) =>
+        event.type === "damage"
+        && event.attackerId === markedOpponent.id
+        && event.abilityId === enemyStrike.id,
+      )!;
+      return { damage, markedOpponent, opponentAlly, pipState };
+    };
+
+    let redirected: ReturnType<typeof runMarkedAttack> | undefined;
+    let notRedirected: ReturnType<typeof runMarkedAttack> | undefined;
+    for (let seed = 1; seed <= 40 && (!redirected || !notRedirected); seed += 1) {
+      const result = runMarkedAttack(seed);
+      if (result.damage.targetId === result.opponentAlly.id) redirected = result;
+      else if (result.damage.targetId === result.pipState.id) notRedirected = result;
+    }
+
+    expect(redirected?.damage.amount).toBe(20);
+    expect(redirected?.markedOpponent.effects.some((effect) => effect.kind === "scene-swap")).toBe(false);
+    expect(notRedirected?.damage.amount).toBe(40);
+    expect(notRedirected?.markedOpponent.effects.some((effect) => effect.kind === "scene-swap")).toBe(true);
+  });
+
+  it("makes Hazard's claws bleed or stun, never both", () => {
+    const hazard = companions.find((character) => character.id === "hazard")!;
+    const claws = toCombatAbility(hazard.abilities.find((ability) =>
+      ability.id === "garras-rapidas",
+    )!)!;
+    expect(claws).toMatchObject({
+      multiplier: 1,
+      effects: [{
+        kind: "bleed",
+        chance: 0.5,
+        turns: 2,
+        fallbackOnFailure: { kind: "stun", turns: 1 },
+      }],
+    });
+
+    const runClaws = (seed: number) => {
+      const state = createBattle({
+        seed,
+        combatants: [
+          {
+            id: "hazard",
+            name: hazard.name,
+            side: "a",
+            maxHp: 600,
+            attack: 40,
+            imagination: 20,
+            defense: 0,
+            speed: 4,
+            precision: 100,
+            critRate: 0,
+            abilities: [claws],
+          },
+          {
+            id: "target",
+            name: "Target",
+            side: "b",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+        ],
+      });
+      const hazardState = state.combatants.find((combatant) => combatant.id === "hazard")!;
+      const target = state.combatants.find((combatant) => combatant.id === "target")!;
+      hazardState.pa = 10;
+      state.queue = [hazardState.id];
+      state.activeId = hazardState.id;
+      applyAction(state, {
+        combatantId: hazardState.id,
+        kind: "ability",
+        abilityId: claws.id,
+        targetId: target.id,
+      });
+      return target.effects.filter((effect) => effect.kind === "bleed" || effect.kind === "stun");
+    };
+
+    let bleedingEffects: ReturnType<typeof runClaws> | undefined;
+    let stunningEffects: ReturnType<typeof runClaws> | undefined;
+    for (let seed = 1; seed <= 40 && (!bleedingEffects || !stunningEffects); seed += 1) {
+      const effects = runClaws(seed);
+      if (effects[0]?.kind === "bleed") bleedingEffects = effects;
+      if (effects[0]?.kind === "stun") stunningEffects = effects;
+    }
+
+    expect(bleedingEffects).toHaveLength(1);
+    expect(bleedingEffects?.[0]).toMatchObject({ kind: "bleed", turnsLeft: 2 });
+    expect(stunningEffects).toHaveLength(1);
+    expect(stunningEffects?.[0]).toMatchObject({ kind: "stun", turnsLeft: 1 });
+  });
+
   it("maps Bartholomew and Justiceiro abilities without making the transformation selectable", () => {
     const barth = companions.find((character) => character.id === "bartholomew")!;
 
@@ -619,7 +876,12 @@ describe("catalog combat ability mapping", () => {
       selfEffects: [{ kind: "hidden", turns: 1 }],
     });
     expect(ability("hazard-chefe", "garras-hazard-chefe")).toMatchObject({
-      effects: [{ kind: "bleed", turns: 3 }],
+      effects: [{
+        kind: "bleed",
+        chance: 0.5,
+        turns: 3,
+        fallbackOnFailure: { kind: "stun", turns: 1 },
+      }],
     });
     expect(ability("rei-rato-chefe", "dormir-rei-chefe")).toMatchObject({
       target: "self",

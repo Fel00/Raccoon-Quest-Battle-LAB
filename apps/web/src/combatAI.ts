@@ -527,7 +527,9 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       const missingHp = targets.reduce((sum, target) => sum + Math.max(0, target.maxHp - target.hp), 0);
       score += Math.min(healAmount * Math.max(targets.length, 1), missingHp) * 2;
     }
-    if ((ability.effects ?? []).some((effect) => effect.kind === "stat" || effect.kind === "threat")) {
+    if ((ability.effects ?? []).some((effect) =>
+      effect.kind === "stat" || effect.kind === "threat" || effect.kind === "scene-swap",
+    )) {
       const alreadyApplied = targets.some((target) => (ability.effects ?? []).every((effect) =>
         target.effects.some((activeEffect) =>
           activeEffect.kind === effect.kind
