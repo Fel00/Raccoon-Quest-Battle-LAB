@@ -32,6 +32,180 @@ function combatant(
 }
 
 describe("equipment combat abilities", () => {
+  it("adds a speed bonus to Pip's melody and a speed-based area hit to Absurdo de Alto", () => {
+    const state = startRound(createBattle({
+      seed: 82,
+      combatants: [
+        combatant("pip", "a", {
+          spriteId: "pip-melodies",
+          speed: 4,
+          imagination: 30,
+          critRate: 0,
+          passives: ["equipment-cartola-magico"],
+          abilities: [
+            {
+              id: "melodia-criativa",
+              name: "Melodia Criativa",
+              target: "allies",
+              effects: [{ kind: "stat", stat: "imagination", amount: 15, turns: 2 }],
+            },
+            {
+              id: "absurdo-alto",
+              name: "Absurdo de Alto",
+              target: "enemies",
+              power: "imaginary",
+              multiplier: 1,
+            },
+          ],
+        }),
+        combatant("ally", "a", { speed: 2 }),
+        combatant("enemy-one", "b", { defense: 0 }),
+        combatant("enemy-two", "b", { defense: 0 }),
+      ],
+    }));
+    const pip = state.combatants[0]!;
+    const allies = state.combatants.filter((member) => member.side === "a");
+    const enemies = state.combatants.filter((member) => member.side === "b");
+    const useAbility = (abilityId: string) => {
+      pip.pa = 10;
+      state.queue = [pip.id];
+      state.queueIndex = 0;
+      state.activeId = pip.id;
+      applyAction(state, { combatantId: pip.id, kind: "ability", abilityId });
+    };
+
+    useAbility("melodia-criativa");
+    expect(allies.map((ally) => stat(ally, "speed"))).toEqual([5, 3]);
+    expect(allies.every((ally) => ally.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "speed"
+      && effect.amount === 1
+      && effect.turnsLeft === 2,
+    ))).toBe(true);
+
+    useAbility("absurdo-alto");
+    for (const enemy of enemies) {
+      const hits = state.events.filter((event) =>
+        event.type === "damage"
+        && event.attackerId === pip.id
+        && event.targetId === enemy.id
+        && event.abilityId === "absurdo-alto",
+      );
+      expect(hits.map((hit) => hit.amount).sort((left, right) => left - right)).toEqual([25, 45]);
+    }
+  });
+
+  it("keeps the Cartola's ability bonuses exclusive to Pip", () => {
+    const state = startRound(createBattle({
+      seed: 82,
+      combatants: [
+        combatant("wearer", "a", {
+          spriteId: "bartholomew",
+          passives: ["equipment-cartola-magico"],
+          abilities: [
+            {
+              id: "melodia-criativa",
+              name: "Melodia Criativa",
+              target: "allies",
+              effects: [{ kind: "stat", stat: "imagination", amount: 15, turns: 2 }],
+            },
+            {
+              id: "absurdo-alto",
+              name: "Absurdo de Alto",
+              target: "enemies",
+              power: "imaginary",
+              multiplier: 1,
+            },
+          ],
+        }),
+        combatant("ally", "a"),
+        combatant("enemy", "b", { defense: 0 }),
+      ],
+    }));
+    const wearer = state.combatants[0]!;
+    const ally = state.combatants[1]!;
+    const enemy = state.combatants[2]!;
+
+    wearer.pa = 10;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+    state.activeId = wearer.id;
+    applyAction(state, {
+      combatantId: wearer.id,
+      kind: "ability",
+      abilityId: "melodia-criativa",
+    });
+    expect(stat(ally, "speed")).toBe(6);
+
+    wearer.pa = 10;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+    state.activeId = wearer.id;
+    applyAction(state, {
+      combatantId: wearer.id,
+      kind: "ability",
+      abilityId: "absurdo-alto",
+    });
+    expect(state.events.filter((event) =>
+      event.type === "damage"
+      && event.attackerId === wearer.id
+      && event.targetId === enemy.id
+      && event.abilityId === "absurdo-alto",
+    )).toHaveLength(1);
+  });
+
+  it("makes Pip's Quarantinary Helm reduce accuracy through Troca de Cena for two turns", () => {
+    const state = battleWith(
+      combatant("pip", "a", {
+        spriteId: "pip-fool",
+        passives: ["equipment-mascara-gas"],
+        abilities: [
+          {
+            id: "roubo-taticas",
+            name: "Roubo de Táticas",
+            target: "any",
+            copyTargetPassives: true,
+          },
+          {
+            id: "troca-de-cena",
+            name: "Troca de Cena",
+            target: "enemy",
+            effects: [{ kind: "scene-swap" }],
+          },
+        ],
+      }),
+      combatant("enemy", "b", { precision: 100 }),
+    );
+    const pip = state.combatants[0]!;
+    const enemy = state.combatants[1]!;
+    const useAbility = (abilityId: string) => {
+      pip.pa = 10;
+      state.queue = [pip.id, enemy.id];
+      state.queueIndex = 0;
+      state.activeId = pip.id;
+      applyAction(state, {
+        combatantId: pip.id,
+        kind: "ability",
+        abilityId,
+        targetId: enemy.id,
+      });
+    };
+
+    useAbility("roubo-taticas");
+    expect(enemy.effects.some((effect) => effect.sourceId === "equipment-mascara-gas")).toBe(false);
+
+    useAbility("troca-de-cena");
+    expect(stat(enemy, "precision")).toBe(70);
+    expect(enemy.effects).toContainEqual(expect.objectContaining({
+      kind: "stat",
+      stat: "precision",
+      amount: -30,
+      percentage: true,
+      turnsLeft: 2,
+      sourceId: "equipment-mascara-gas",
+    }));
+  });
+
   it("keeps the corruption visor mark and bonuses indefinitely through status neutralization", () => {
     const state = battleWith(
       combatant("wearer", "a", {

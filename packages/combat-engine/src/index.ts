@@ -2448,6 +2448,15 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         combineAttackAndImagination: false,
       };
     }
+    if (ability.id === "melodia-criativa" && isPip(actor) && hasEquipment(actor, "cartola-magico")) {
+      ability = {
+        ...ability,
+        effects: [
+          ...(ability.effects ?? []),
+          { kind: "stat", stat: "speed", amount: 1, turns: 2 },
+        ],
+      };
+    }
     if (hasEquipment(actor, "capa-submundo") && ability.power === undefined && !ability.summon) {
       equipmentSummon = true;
       ability = {
@@ -2703,20 +2712,17 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         passiveIds: [...actor.borrowedPassives],
       });
     }
-    if (ability.id === "roubo-taticas" && isPip(actor) && hasEquipment(actor, "mascara-gas")) {
-      const nextOpponent = state.queue
-        .slice(state.queueIndex + 1)
-        .map((combatantId) => state.combatants.find((combatant) => combatant.id === combatantId))
-        .find((combatant) => combatant && combatant.side !== actor.side && alive(combatant));
-      if (nextOpponent) {
+    if (ability.id === "troca-de-cena" && isPip(actor) && hasEquipment(actor, "mascara-gas")) {
+      for (const target of targets.filter((combatant) => combatant.side !== actor.side)) {
         const applied = applyEffect(
-          nextOpponent,
-          { kind: "stat", stat: "precision", amount: -30, turns: 1 },
+          target,
+          { kind: "stat", stat: "precision", amount: -30, percentage: true, turns: 2 },
           state.round,
           "equipment-mascara-gas",
+          ++state.effectSequence,
         );
         if (applied) {
-          addEvent(state, "effect-applied", { targetId: nextOpponent.id, effect: "stat" });
+          addEvent(state, "effect-applied", { targetId: target.id, effect: "stat" });
           addEvent(state, "passive-triggered", {
             combatantId: actor.id,
             passiveId: "equipment-mascara-gas",
@@ -2744,6 +2750,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     let criticalHit = false;
     const nextAttackCritBonus = ability.power ? actor.nextAttackCritBonus : 0;
     if (ability.power) actor.nextAttackCritBonus = 0;
+    const cartolaSpeedFollowUp = ability.id === "absurdo-alto"
+      && isPip(actor)
+      && hasEquipment(actor, "cartola-magico");
     for (const target of targets) {
       let connected = !ability.power;
       const targetsAlly = ability.target === "any" && target.side === actor.side;
@@ -2762,10 +2771,12 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           ability.conditionalHit
           && target.effects.some((effect) => effect.kind === ability.conditionalHit?.targetEffect),
         );
-        const hitCount = ability.condemnation
+        const regularHitCount = ability.condemnation
           ? (ability.hits ?? 0)
           : ability.hits ?? (conditionalHitActive ? 2 : 1);
+        const hitCount = regularHitCount + (cartolaSpeedFollowUp ? 1 : 0);
         for (let hit = 0; hit < hitCount; hit += 1) {
+          const isCartolaSpeedHit = cartolaSpeedFollowUp && hit === regularHitCount;
           if (ability.selfDamagePerHitFraction) {
             const selfDamage = actor.maxHp * ability.selfDamagePerHitFraction;
             applyDefenses(state, actor, selfDamage);
@@ -2927,9 +2938,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             );
             if (hidden) addEvent(state, "effect-applied", { targetId: actor.id, effect: "hidden" });
           }
-          const power = ability.combineAttackAndImagination
-            ? fieldStat(state, actor, "attack") + fieldStat(state, actor, "imagination")
-            : fieldStat(state, actor, ability.powerStat ?? (ability.power === "physical" ? "attack" : "imagination"));
+          const power = isCartolaSpeedHit
+            ? fieldStat(state, actor, "speed")
+            : ability.combineAttackAndImagination
+              ? fieldStat(state, actor, "attack") + fieldStat(state, actor, "imagination")
+              : fieldStat(state, actor, ability.powerStat ?? (ability.power === "physical" ? "attack" : "imagination"));
           const defense = target.effects.some((effect) => effect.kind === "imagination-defense")
             ? fieldStat(state, target, "imagination")
             : fieldStat(state, target, "defense");
@@ -2943,11 +2956,13 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const defenseReduction = (ability.defenseReduction ?? 0)
             + (ability.power === "physical" && hasEquipment(actor, "pe-cabra") ? 0.15 : 0)
             + (axeReduction >= 30 ? 0.3 : 0);
-          const hitMultiplier = ability.conditionalHit && conditionalHitActive && hit === 1
-            ? ability.conditionalHit.multiplier
-            : offerSpearBaseHit && hit === 0
-              ? 1
-              : ability.multiplier;
+          const hitMultiplier = isCartolaSpeedHit
+            ? 5
+            : ability.conditionalHit && conditionalHitActive && hit === 1
+              ? ability.conditionalHit.multiplier
+              : offerSpearBaseHit && hit === 0
+                ? 1
+                : ability.multiplier;
           const baseDamageMultiplier = critical.hit
             ? ability.criticalMultiplier ?? hitMultiplier
             : hitMultiplier;
