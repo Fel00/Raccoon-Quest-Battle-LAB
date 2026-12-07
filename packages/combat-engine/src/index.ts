@@ -156,16 +156,16 @@ function resolveCorvusSummonTurn(state: BattleState, summoned: CombatantState): 
   );
   if (!owner || !isCorvus(owner)) return;
   if (hasPassive(summoned, "corvus-manager")) {
-    gainCorvusResource(state, owner, "gems", 10);
-    gainCorvusResource(state, owner, "coins", 10);
+    gainCorvusResource(state, owner, "gems", 5);
+    gainCorvusResource(state, owner, "coins", 5);
   } else if (hasPassive(summoned, "corvus-counter")) {
     const higherResource = owner.marketGems > owner.marketCoins ? "gems" : "coins";
     const lowerResource = higherResource === "gems" ? "coins" : "gems";
     const higherField = higherResource === "gems" ? "marketGems" : "marketCoins";
     const lowerField = lowerResource === "gems" ? "marketGems" : "marketCoins";
-    if (owner[higherField] > owner[lowerField] && owner[higherField] >= 10 && owner[lowerField] < 100) {
-      spendCorvusResource(state, owner, higherResource, 10);
-      gainCorvusResource(state, owner, lowerResource, 20);
+    if (owner[higherField] > owner[lowerField] && owner[higherField] >= 5 && owner[lowerField] < 100) {
+      spendCorvusResource(state, owner, higherResource, 5);
+      gainCorvusResource(state, owner, lowerResource, 10);
     }
   }
 }
@@ -1118,6 +1118,27 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
         sourceId: `siege-threshold-${crossedThreshold}`,
       });
       addEvent(state, "pa-gained", { targetId: combatant.id, amount: 10, sourceId: "siege-beaver-threshold" });
+      if (hasPassive(combatant, "siege-beaver-threshold-barricade")) {
+        addSummonedCombatants(state, combatant, {
+          id: "siege-beaver-threshold-barricade",
+          name: "Barricada de Troncos",
+          target: "none",
+          summon: {
+            templates: [{
+              id: "barricada-troncos",
+              spriteFolder: "enemies",
+              name: "Muralha de Troncos",
+              side: combatant.side,
+              maxHp: 400,
+              attack: 0,
+              imagination: 0,
+              defense: 80,
+              speed: 0,
+              abilities: [],
+            }],
+          },
+        });
+      }
     }
   }
   if (oldHp > 0 && oldHp - applied <= 0 && transformCombatant(state, combatant)) {
@@ -1434,7 +1455,7 @@ function applyEffect(
       const current = combatant.effects[index]!;
       const refreshed: ActiveEffect = {
         ...current,
-        amount: Math.max(-50, (current.amount ?? 0) + (effect.amount ?? 0)),
+        amount: (current.amount ?? 0) + (effect.amount ?? 0),
         turnsLeft: effect.turns,
         roundsLeft: effect.rounds,
         sourceId,
@@ -2892,6 +2913,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             && target.effects.some((effect) => effect.kind === "threat")) {
             damage *= 0.6;
           }
+          if (actor.spriteId === "besta-chefe" && ability.power && damage === 0) {
+            damage = 1;
+          }
           const targetHpBefore = target.hp;
           applyDefenses(state, target, damage);
           const damageReceived = targetHpBefore - target.hp;
@@ -3105,6 +3129,40 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             critical: critical.hit,
             power: ability.power,
           });
+          if (connected && target.side !== actor.side && target.alive) {
+            const patriarch = state.combatants.find((combatant) =>
+              combatant.side === actor.side
+              && alive(combatant)
+              && hasPassive(combatant, "siege-beaver-pa-on-hit"),
+            );
+            if (actor.spriteId.startsWith("castor-")
+              && actor !== patriarch
+              && patriarch) {
+              patriarch.pa += 2;
+              addEvent(state, "pa-gained", {
+                targetId: patriarch.id,
+                amount: 2,
+                sourceId: "siege-beaver-pa-on-hit",
+              });
+            }
+            if (ability.power && state.combatants.some((combatant) =>
+              combatant.side === actor.side
+              && alive(combatant)
+              && hasPassive(combatant, "siege-beast-team-bleed"),
+            )) {
+              const appliedBleed = applyCombatEffect(
+                state,
+                target,
+                { kind: "bleed", turns: 2 },
+                state.round,
+                "siege-beast-team-bleed",
+                ++state.effectSequence,
+                actor.side,
+                actor,
+              );
+              if (appliedBleed) addEvent(state, "effect-applied", { targetId: target.id, effect: "bleed" });
+            }
+          }
           if (ability.paDrain && target.alive) {
             const drained = Math.min(target.pa, ability.paDrain);
             if (drained > 0) {

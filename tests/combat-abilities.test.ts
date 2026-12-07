@@ -19,6 +19,68 @@ describe("catalog combat ability mapping", () => {
       .toMatchObject({ target: "self", heal: { stat: "imagination", multiplier: 2 } });
   });
 
+  it("maps Clare's area heal and its two-turn imagination cost", () => {
+    const clare = companions.find((character) => character.id === "clare")!;
+    const hymn = toCombatAbility(clare.abilities.find((ability) => ability.id === "hino-protecao")!);
+
+    expect(hymn).toMatchObject({
+      target: "allies",
+      heal: { stat: "imagination", multiplier: 1 },
+      selfEffects: [{ kind: "stat", stat: "imagination", amount: -15, turns: 2 }],
+    });
+
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "clare",
+          name: clare.name,
+          side: "a",
+          maxHp: clare.stats.hp,
+          attack: clare.stats.attack,
+          imagination: clare.stats.imagination,
+          defense: clare.stats.defense,
+          speed: clare.stats.speed,
+          abilities: hymn ? [hymn] : [],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "a",
+          maxHp: 100,
+          hp: 50,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const clareState = state.combatants.find((combatant) => combatant.id === "clare")!;
+    clareState.pa = 10;
+    state.queue = [clareState.id];
+    state.activeId = clareState.id;
+    applyAction(state, { combatantId: clareState.id, kind: "ability", abilityId: "hino-protecao" });
+
+    expect(state.combatants.find((combatant) => combatant.id === "ally")?.hp).toBe(100);
+    expect(clareState.effects).toContainEqual(expect.objectContaining({
+      kind: "stat",
+      stat: "imagination",
+      amount: -15,
+      turnsLeft: 2,
+    }));
+  });
+
   it("maps Bartholomew and Justiceiro abilities without making the transformation selectable", () => {
     const barth = companions.find((character) => character.id === "bartholomew")!;
 
@@ -1254,8 +1316,8 @@ describe("catalog combat ability mapping", () => {
     const abilities = beast.abilities.filter((ability) => ability.kind === "active").map(toCombatAbility);
     const bossAbilities = beastBoss.abilities.filter((ability) => ability.kind === "active").map(toCombatAbility);
 
-    expect(beast.stats.attack).toBe(60);
-    expect(beastBoss.stats.attack).toBe(60);
+    expect(beast.stats.attack).toBe(96);
+    expect(beastBoss.stats.attack).toBe(146);
     expect(abilities).toEqual(expect.arrayContaining([
       expect.objectContaining({
         id: "garra-fera",

@@ -424,6 +424,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .guide-character-card header .sprite { width: 72px; height: 72px; }
 .guide-character-card header div { display: grid; gap: 3px; }
 .guide-character-card header span { color: #c6ad76; font-size: 12px; }
+.guide-character-profile { margin: 0; padding: 10px; border-bottom: 1px solid #51492f; color: #d1cab2; font-size: 12px; line-height: 1.45; }
 .guide-character-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; padding: 8px 10px; border-bottom: 1px solid #51492f; }
 .guide-character-stats span { display: flex; justify-content: space-between; color: #aaa187; font-size: 11px; }
 .guide-character-stats b { color: #f4edda; }

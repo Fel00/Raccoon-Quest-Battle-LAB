@@ -310,7 +310,11 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     selfDamageFraction: 0.1,
     effects: [{ kind: "stat", stat: "critRate", amount: 30, turns: 2 }],
   },
-  "hino-protecao": { target: "allies", heal: { stat: "imagination", multiplier: 1 } },
+  "hino-protecao": {
+    target: "allies",
+    heal: { stat: "imagination", multiplier: 1 },
+    selfEffects: [{ kind: "stat", stat: "imagination", amount: -15, turns: 2 }],
+  },
   ronco: {
     target: "enemies",
     effects: [{ kind: "stat", stat: "attack", amount: -10, percentage: true, turns: 4 }],

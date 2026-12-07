@@ -771,7 +771,7 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "counter", kind: "pass" });
 
     expect(state.combatants.find((combatant) => combatant.id === "corvus-one"))
-      .toMatchObject({ marketGems: 20, marketCoins: 35 });
+      .toMatchObject({ marketGems: 20, marketCoins: 20 });
     expect(state.combatants.find((combatant) => combatant.id === "corvus-two"))
       .toMatchObject({ marketGems: 40, marketCoins: 30 });
   });
@@ -1379,7 +1379,7 @@ describe("combat engine core", () => {
     expect(stat(hero, "imagination")).toBe(10);
   });
 
-  it("limits the Patriarch castors' shared defense reduction to fifty", () => {
+  it("allows the Patriarch castors' shared defense reduction to stack without a cap", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -1423,10 +1423,71 @@ describe("combat engine core", () => {
       applyAction(state, { combatantId: castor.id, kind: "ability", abilityId: "hit", targetId: hero.id });
     }
 
-    expect(stat(hero, "defense")).toBe(50);
+    expect(stat(hero, "defense")).toBe(40);
     expect(hero.effects.find((effect) =>
       effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === "siege-beaver-defense-break",
-    )).toMatchObject({ amount: -50, turnsLeft: 3 });
+    )).toMatchObject({ amount: -60, turnsLeft: 3 });
+  });
+
+  it("grants the Patriarch two PA for each successful allied beaver attack", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "castor-patriarca",
+          name: "Castor Patriarca",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 0,
+          defense: 10,
+          speed: 1,
+          passives: ["siege-beaver-pa-on-hit"],
+        },
+        {
+          id: "castor-serrador",
+          name: "Castor Serrador",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 3,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const castor = state.combatants.find((combatant) => combatant.id === "castor-serrador")!;
+    const patriarch = state.combatants.find((combatant) => combatant.id === "castor-patriarca")!;
+    castor.pa = 20;
+
+    for (let attack = 0; attack < 2; attack += 1) {
+      state.queue = [castor.id];
+      state.queueIndex = 0;
+      state.activeId = castor.id;
+      applyAction(state, { combatantId: castor.id, kind: "ability", abilityId: "hit", targetId: "hero" });
+    }
+
+    expect(patriarch.pa).toBe(4);
+    expect(state.events.filter((event) =>
+      event.type === "pa-gained" && event.sourceId === "siege-beaver-pa-on-hit",
+    )).toHaveLength(2);
   });
 
   it("stacks Rat King healing reduction per rat attack up to sixty percent", () => {
@@ -1656,6 +1717,96 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "summon-bat" });
 
     expect(state.combatants.find((combatant) => combatant.spriteId === "morcego-vampiro")?.base.attack).toBe(82);
+  });
+
+  it("deals minimum siege damage and makes every allied hit apply bleed at ascension eleven", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "besta-chefe",
+          name: "A Besta",
+          side: "b",
+          maxHp: 1966,
+          attack: 100,
+          imagination: 0,
+          defense: 50,
+          speed: 3,
+          precision: 100,
+          critRate: 0,
+          passives: ["siege-beast-team-bleed"],
+          abilities: [{
+            id: "besta-hit",
+            name: "Besta Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+            cannotMiss: true,
+          }],
+        },
+        {
+          id: "morcego-vampiro",
+          name: "Morcego Vampiro",
+          side: "b",
+          maxHp: 580,
+          attack: 10,
+          imagination: 10,
+          defense: 20,
+          speed: 6,
+          precision: 100,
+          critRate: 0,
+          abilities: [
+            {
+              id: "physical-hit",
+              name: "Physical Hit",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              cannotMiss: true,
+            },
+            {
+              id: "imaginary-hit",
+              name: "Imaginary Hit",
+              target: "enemy",
+              power: "imaginary",
+              multiplier: 1,
+              cannotMiss: true,
+            },
+          ],
+        },
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 500,
+          speed: 1,
+          precision: 100,
+          critRate: 0,
+        },
+      ],
+    });
+    const beast = state.combatants.find((combatant) => combatant.id === "besta-chefe")!;
+    const bat = state.combatants.find((combatant) => combatant.id === "morcego-vampiro")!;
+    const hero = state.combatants.find((combatant) => combatant.id === "hero")!;
+
+    beast.pa = 10;
+    state.queue = [beast.id];
+    state.activeId = beast.id;
+    applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "besta-hit", targetId: hero.id });
+    expect(state.events.find((event) => event.type === "damage" && event.attackerId === beast.id)?.amount).toBe(1);
+    expect(hero.effects.some((effect) => effect.kind === "bleed")).toBe(true);
+
+    for (const abilityId of ["physical-hit", "imaginary-hit"]) {
+      bat.pa = 10;
+      state.queue = [bat.id];
+      state.queueIndex = 0;
+      state.activeId = bat.id;
+      applyAction(state, { combatantId: bat.id, kind: "ability", abilityId, targetId: hero.id });
+      expect(hero.effects.some((effect) => effect.kind === "bleed")).toBe(true);
+    }
   });
 
   it("reapplies the beaver mob damage threshold after healing above it", () => {
@@ -5902,7 +6053,7 @@ describe("combat engine core", () => {
           imagination: 0,
           defense: 0,
           speed: 1,
-          passives: ["siege-beaver-threshold"],
+          passives: ["siege-beaver-threshold", "siege-beaver-threshold-barricade"],
           abilities: [],
         },
       ],
@@ -5914,6 +6065,11 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "hit", targetId: "patriarch" });
 
     expect(state.combatants[1]).toMatchObject({ hp: 75, pa: 10, alive: true });
+    expect(state.combatants.some((combatant) =>
+      combatant.spriteId === "barricada-troncos"
+      && combatant.summonOwnerId === "patriarch"
+      && combatant.base.defense === 80,
+    )).toBe(true);
   });
 
   it("uses the Siege proof threshold and starting count for the False Prophet", () => {

@@ -39,7 +39,7 @@ import { toCombatAbility, toEquipmentCombatAbility } from "./combatAbilities.js"
 import { chooseEnemyAction } from "./combatAI.js";
 
 type Screen = "menu" | "team" | "encounters" | "siege" | "guide" | "combat";
-type GuideSection = "fundamentos" | "efeitos" | "personagens" | "equipamentos";
+type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
 
 type SpriteFolder = "characters" | "enemies" | "hats" | "items" | "weapons";
 
@@ -546,6 +546,9 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
         if (!passives.includes("siege-beaver-defense-break")) {
           passives.push("siege-beaver-defense-break");
         }
+        if (has(8) && !passives.includes("siege-beaver-pa-on-hit")) {
+          passives.push("siege-beaver-pa-on-hit");
+        }
       }
       alterAbility("chamar-reforcos", (ability) => ({
         ...ability,
@@ -553,7 +556,11 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
           ...ability.summon,
           templates: ability.summon.templates.map((template) => ({
             ...template,
-            passives: [...(template.passives ?? []), "siege-beaver-defense-break"],
+            passives: [
+              ...(template.passives ?? []),
+              "siege-beaver-defense-break",
+              ...(has(8) ? ["siege-beaver-pa-on-hit"] : []),
+            ],
           })),
         },
       }));
@@ -579,7 +586,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(6)) bossPassives.push("siege-barricade-bleed");
     if (has(10)) bossPassives.push("siege-barricade-rage");
     if (has(11)) bossPassives.push("siege-beaver-dynamic-attack");
-    if (has(13)) bossPassives.push("siege-beaver-threshold");
+    if (has(13)) bossPassives.push("siege-beaver-threshold", "siege-beaver-threshold-barricade");
   }
 
   if (boss.id === "besta-siege") {
@@ -616,17 +623,6 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(6)) bossCombatant.speed += 2;
     if (has(9)) bossCombatant.speed += 2;
     if (has(10)) for (const combatant of combatants) combatant.attack += 20;
-    bossPassives.push(
-      "siege-beast-team-damage",
-      "siege-beast-bleed-heal-reduction",
-      "siege-beast-roar-cap",
-    );
-  }
-  if (has(10)) {
-    alterAbility("ronco-chefe", (ability) => ({
-      ...ability,
-      effects: ability.effects?.map((effect) => ({ ...effect, turns: 2 })),
-    }));
     if (has(8)) bossPassives.push("siege-stat-reduction-immunity");
     if (has(9)) addAbility({
       id: "rugido-primordial-siege",
@@ -636,13 +632,18 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       multiplier: 0.5,
       effects: [{ kind: "bleed" }],
     });
-    if (has(13)) {
-      for (const ability of bossAbilities) {
-        if (ability.power === "physical" && ability.target === "enemy") {
-          ability.effects = [...(ability.effects ?? []), { kind: "bleed", turns: 2 }];
-        }
-      }
+    if (has(10)) {
+      alterAbility("ronco-chefe", (ability) => ({
+        ...ability,
+        effects: ability.effects?.map((effect) => ({ ...effect, turns: 2 })),
+      }));
     }
+    if (has(11)) bossPassives.push("siege-beast-team-bleed");
+    bossPassives.push(
+      "siege-beast-team-damage",
+      "siege-beast-bleed-heal-reduction",
+      "siege-beast-roar-cap",
+    );
   }
 
   if (boss.id === "rei-rato-siege") {
@@ -1398,6 +1399,7 @@ function App() {
       { id: "fundamentos", label: "Fundamentos" },
       { id: "efeitos", label: "Efeitos" },
       { id: "personagens", label: "Personagens" },
+      { id: "inimigos", label: "Inimigos" },
       { id: "equipamentos", label: "Equipamentos" },
     ];
 
@@ -1473,6 +1475,7 @@ function App() {
                       <Sprite id={character.id} name={character.name} />
                       <div><strong>{character.name}</strong><span>{character.race} · {character.class}</span></div>
                     </header>
+                    <p className="guide-character-profile">{character.profile}</p>
                     <div className="guide-character-stats">
                       <span>Vida <b>{character.stats.hp}</b></span>
                       <span>Ataque <b>{character.stats.attack}</b></span>
@@ -1481,6 +1484,44 @@ function App() {
                     </div>
                     <div className="guide-ability-list">
                       {character.abilities.map((ability) => (
+                        <article key={ability.id} className={ability.kind}>
+                          <strong>{ability.name}</strong>
+                          {ability.kind === "passive" ? <small>Passiva</small> : ability.paCost ? <small>{ability.paCost} PA</small> : null}
+                          <p>{ability.description}</p>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            </>
+          )}
+
+          {active === "inimigos" && (
+            <>
+              <p className="eyebrow">Catálogo completo</p>
+              <h2>Inimigos</h2>
+              <div className="guide-character-grid">
+                {enemies.map((enemy) => (
+                  <section className="guide-character-card" key={enemy.id}>
+                    <header>
+                      <Sprite id={enemy.id} name={enemy.name} folder="enemies" />
+                      <div>
+                        <strong>{enemy.name}</strong>
+                        <span>{enemy.race} · {enemy.class}</span>
+                        <span>{enemy.chapter}{enemy.boss ? ` · Chefe ${enemy.boss === "area" ? "de área" : enemy.boss === "chapter" ? "de capítulo" : "secreto"}` : ""}</span>
+                      </div>
+                    </header>
+                    <p className="guide-character-profile">{enemy.profile}</p>
+                    <div className="guide-character-stats">
+                      <span>Vida <b>{enemy.stats.hp}</b></span>
+                      <span>Ataque <b>{enemy.stats.attack}</b></span>
+                      <span>Imaginação <b>{enemy.stats.imagination}</b></span>
+                      <span>Defesa <b>{enemy.stats.defense}</b></span>
+                      <span>Velocidade <b>{enemy.stats.speed}</b></span>
+                    </div>
+                    <div className="guide-ability-list">
+                      {enemy.abilities.map((ability) => (
                         <article key={ability.id} className={ability.kind}>
                           <strong>{ability.name}</strong>
                           {ability.kind === "passive" ? <small>Passiva</small> : ability.paCost ? <small>{ability.paCost} PA</small> : null}
