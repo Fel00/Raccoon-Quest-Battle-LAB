@@ -390,10 +390,10 @@ function buildCombatantSetup(
           spriteFolder: "enemies",
           name: "Muralha de Troncos",
           side,
-          maxHp: 400,
+          maxHp: 100,
           attack: 0,
           imagination: 0,
-          defense: 0,
+          defense: 10,
           speed: 0,
           abilities: [],
         }],
@@ -746,13 +746,6 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
         { kind: "stat", stat: "attack", amount: 20 },
         { kind: "stat", stat: "imagination", amount: 20 },
       ];
-      for (const ally of allies) {
-        ally.startingEffects = [
-          { kind: "serpent-mark" },
-          { kind: "stat", stat: "attack", amount: 20 },
-          { kind: "stat", stat: "imagination", amount: 20 },
-        ];
-      }
     }
   }
 

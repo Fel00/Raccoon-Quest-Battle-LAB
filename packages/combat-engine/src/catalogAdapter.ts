@@ -49,15 +49,15 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     powerStat: "speed",
-    multiplier: 5,
+    multiplier: 6,
     hits: 2,
   },
   "investida-da-noite": {
     target: "enemy",
     power: "physical",
     powerStat: "speed",
-    multiplier: 5,
-    conditionalMultiplier: { actorEffect: "hidden", amount: 6 },
+    multiplier: 6,
+    conditionalMultiplier: { actorEffect: "hidden", amount: 8 },
     onHiddenSelfEffects: [{ kind: "stat", stat: "speed", amount: 1, turns: 2 }],
   },
   "golpe-final": {
