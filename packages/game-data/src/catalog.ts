@@ -211,7 +211,7 @@ export const companions: Companion[] = [
     ability("reacao-explosiva", "Reação Explosiva", "Causa 1x de dano imaginário. Se o alvo possuir Instabilidade, causa 0.5x de dano imaginário aos demais inimigos; para cada inimigo adicional com Instabilidade, causa mais 0.2x de dano imaginário em todos os inimigos. Cada instância de dano reduz em 2 a Defesa de todos os inimigos com Instabilidade por 1 turno, até o limite acumulado de -40."),
     ability("alquimia-avancada", "Alquimia Avançada", "Ataques de Skunk contra alvos que possuem Corrosão e Instabilidade recebem +30% de Taxa Crítica.", "passive"),
     ability("setup-laboratorio", "Setup de Laboratório", "Skunk começa com 2 Frascos Extras. Com ao menos 1, pode gastar um para realizar uma ação extra mesmo com 0 PA. Para não usar o frasco, deve passar o turno. Ganha 1 Frasco Extra a cada crítico, até o máximo de 3.", "passive")], 14),
-  hero("besta", "A Besta", "Urso", "Demônio", "Criatura antiga e poderosa.", 1666, 166, 0, 30, 2,
+  hero("besta", "A Besta", "Urso", "Demônio", "Criatura antiga e poderosa.", 1666, 166, 0, 30, 3,
     [ability("ronco", "Ronco", "Reduz Ataque dos oponentes em 10% por 4 turnos."),
     ability("garra-fera", "Garra da fera", "2x dano físico contra sangramento; +50% crítico."),
     ability("abocanhar", "Abocanhar", "3x dano físico; não erra contra sangramento."),
