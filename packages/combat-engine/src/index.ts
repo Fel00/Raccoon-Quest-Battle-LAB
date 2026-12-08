@@ -193,7 +193,12 @@ function replaceableSerpentMarks(state: BattleState): Array<{
 }> {
   return state.combatants.flatMap((combatant) =>
     combatant.effects
-      .filter((effect) => effect.kind === "serpent-mark" && !isSerpentVisorEffect(effect))
+      .filter((effect) =>
+        effect.kind === "serpent-mark"
+        && !isSerpentVisorEffect(effect)
+        && effect.sourceId !== "portador-marca-cao"
+        && effect.sourceId !== "portador-marca-coelho",
+      )
       .map((effect) => ({ combatant, effect })),
   );
 }
@@ -223,6 +228,7 @@ export function getProofSources(state: BattleState): Array<{
 }
 
 const serpentVisorSourceId = "equipment-olhos-serpente";
+const serpentStartingMarkSourceId = "serpent-siege-start-mark";
 const serpentFruitAbilityIds = new Set(["fruto-tentacao", "fruto-chefe"]);
 const serpentKissAbilityIds = new Set(["beijo-judas", "beijo-chefe"]);
 
@@ -327,7 +333,7 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
       amount: effect.amount,
       percentage: effect.percentage,
       abilityId: effect.abilityId,
-      sourceId: "siege-start",
+      sourceId: effect.sourceId ?? "siege-start",
     })),
     rigido: setup.rigido ?? (setup.passives?.includes("rigido") ?? false),
     fallsAfterNextAction: false,
@@ -431,7 +437,10 @@ function clearReplaceableSerpentMark(combatant: CombatantState): void {
     isSerpentVisorEffect(effect)
     || (effect.kind !== "serpent-mark"
       && !serpentFruitAbilityIds.has(effect.sourceId ?? "")
-      && !serpentKissAbilityIds.has(effect.sourceId ?? "")),
+      && !serpentKissAbilityIds.has(effect.sourceId ?? "")
+      && effect.sourceId !== "portador-marca-cao"
+      && effect.sourceId !== "portador-marca-coelho"
+      && effect.sourceId !== serpentStartingMarkSourceId),
   );
 }
 
@@ -1892,6 +1901,7 @@ function clearSerpentMark(combatant: CombatantState): void {
     && !serpentKissAbilityIds.has(effect.sourceId ?? "")
     && effect.sourceId !== "portador-marca-cao"
     && effect.sourceId !== "portador-marca-coelho"
+    && effect.sourceId !== serpentStartingMarkSourceId
     && !(hasEquipment(combatant, "olhos-serpente") && effect.sourceId === "equipment-olhos-serpente"),
   );
 }
@@ -1925,12 +1935,15 @@ function heal(state: BattleState, combatant: CombatantState, amount: number, hea
   combatant.alive = true;
   const actual = combatant.hp - oldHp;
   const isMarked = combatant.effects.some((effect) => effect.kind === "serpent-mark");
-  const markRetainer = state.combatants.find((candidate) =>
-    alive(candidate) && hasPassive(candidate, "siege-serpent-mark-retention"),
-  );
+  const markRetentionChance = state.combatants.reduce((chance, candidate) => {
+    if (!alive(candidate)) return chance;
+    if (hasPassive(candidate, "siege-serpent-mark-retention")) return Math.max(chance, 0.7);
+    if (hasPassive(candidate, "siege-serpent-mark-retention-30")) return Math.max(chance, 0.3);
+    return chance;
+  }, 0);
   let retainedMark = false;
-  if (isMarked && markRetainer) {
-    const retention = roll(state.rng, 0.7);
+  if (isMarked && markRetentionChance > 0) {
+    const retention = roll(state.rng, markRetentionChance);
     state.rng = retention.state;
     retainedMark = retention.hit;
   }

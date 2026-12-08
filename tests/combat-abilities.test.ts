@@ -1075,10 +1075,17 @@ describe("catalog combat ability mapping", () => {
 
     expect(chooseEnemyAction(state, boss)).toMatchObject({
       abilityId: "fruto-chefe",
-      targetId: "ally",
+      targetId: "hero",
     });
 
     ally.effects.push({ id: "ally-mark", kind: "serpent-mark", turnsLeft: 4 });
+    boss.effects.push({ id: "boss-mark-before-steal", kind: "serpent-mark", turnsLeft: 4 });
+    expect(chooseEnemyAction(state, boss)).toMatchObject({
+      abilityId: "fruto-chefe",
+      targetId: "hero",
+    });
+
+    boss.effects = boss.effects.filter((effect) => effect.kind !== "serpent-mark");
     hero.effects.push({ id: "hero-mark", kind: "serpent-mark", turnsLeft: 4 });
     const kissAction = chooseEnemyAction(state, boss);
     expect(kissAction).toMatchObject({
@@ -1094,7 +1101,13 @@ describe("catalog combat ability mapping", () => {
     expect(ally.hp).toBeLessThan(allyHp);
     expect(boss.pa).toBe(10);
 
-    ally.effects = ally.effects.filter((effect) => effect.kind !== "serpent-mark");
+    ally.effects.push({ id: "ally-mark-again", kind: "serpent-mark", turnsLeft: 4 });
+    hero.effects = hero.effects.filter((effect) => effect.kind !== "serpent-mark");
+    expect(chooseEnemyAction(state, boss)).toMatchObject({
+      abilityId: "fruto-chefe",
+      targetId: "hero",
+    });
+
     hero.effects.push({ id: "hero-mark-again", kind: "serpent-mark", turnsLeft: 4 });
     boss.effects.push({ id: "boss-mark", kind: "serpent-mark", turnsLeft: 4 });
     expect(chooseEnemyAction(state, boss)).toMatchObject({

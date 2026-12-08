@@ -689,17 +689,10 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       if (has(4)) pig.maxHp *= 2;
       pig.hp = pig.maxHp;
       pig.startingEffects = [
-        { kind: "serpent-mark" },
-        { kind: "stat", stat: "attack", amount: 20 },
-        { kind: "stat", stat: "imagination", amount: 20 },
+        { kind: "serpent-mark", sourceId: "serpent-siege-start-mark" },
+        { kind: "stat", stat: "attack", amount: 20, sourceId: "serpent-siege-start-mark" },
+        { kind: "stat", stat: "imagination", amount: 20, sourceId: "serpent-siege-start-mark" },
       ];
-    }
-    if (has(7)) {
-      for (const markedAlly of allies.filter((combatant) =>
-        spriteId(combatant) === "cao-marcado" || spriteId(combatant) === "coelho-marcado",
-      )) {
-        markedAlly.startingEffects = [{ kind: "serpent-mark" }];
-      }
     }
     if (has(4)) {
       bossCombatant.maxHp *= 2;
@@ -738,14 +731,10 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       }
     }
     if (has(12)) bossPassives.push("siege-serpent-evasion");
+    if (has(6) && !has(13)) bossPassives.push("siege-serpent-mark-retention-30");
     if (has(13)) {
       bossPassives.push("siege-serpent-mark-retention");
       bossPassives.push("siege-no-fruit-status");
-      bossCombatant.startingEffects = [
-        { kind: "serpent-mark" },
-        { kind: "stat", stat: "attack", amount: 20 },
-        { kind: "stat", stat: "imagination", amount: 20 },
-      ];
     }
   }
 
@@ -1561,9 +1550,9 @@ function App() {
       proofProphet && ascension >= 8 ? 10 : 13,
       boss.id === "serpente-siege" && ascension >= 13
         ? [
-          { kind: "serpent-mark" },
-          { kind: "stat", stat: "attack", amount: 20 },
-          { kind: "stat", stat: "imagination", amount: 20 },
+          { kind: "serpent-mark", sourceId: "serpent-siege-start-mark" },
+          { kind: "stat", stat: "attack", amount: 20, sourceId: "serpent-siege-start-mark" },
+          { kind: "stat", stat: "imagination", amount: 20, sourceId: "serpent-siege-start-mark" },
         ]
         : [],
     );

@@ -1324,6 +1324,81 @@ describe("combat engine core", () => {
     expect(stat(marked, "defense")).toBe(92);
   });
 
+  it("uses A6's thirty-percent mark retention and replaces it with A13's seventy-percent chance", () => {
+    const seedFor = (matches: (chance: number) => boolean) => {
+      const seed = Array.from({ length: 1000 }, (_, value) => value)
+        .find((value) => matches(nextRandom(value).value));
+      if (seed === undefined) throw new Error("Could not find a deterministic mark-retention seed.");
+      return seed;
+    };
+    const retainsMark = (passives: string[], matches: (chance: number) => boolean) => {
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "healer",
+            name: "Healer",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            abilities: [{
+              id: "heal",
+              name: "Heal",
+              target: "ally",
+              heal: { flat: 10 },
+            }],
+          },
+          {
+            id: "marked",
+            name: "Marked",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            startingEffects: [{ kind: "serpent-mark" }],
+          },
+          {
+            id: "serpente",
+            name: "A Serpente",
+            side: "b",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            passives,
+          },
+        ],
+      });
+      const healer = state.combatants[0]!;
+      const marked = state.combatants[1]!;
+      state.rng = seedFor(matches);
+      healer.pa = 10;
+      state.queue = [healer.id];
+      state.activeId = healer.id;
+
+      applyAction(state, { combatantId: healer.id, kind: "ability", abilityId: "heal", targetId: marked.id });
+
+      return marked.effects.some((effect) => effect.kind === "serpent-mark");
+    };
+
+    expect(retainsMark(["siege-serpent-mark-retention-30"], (chance) => chance < 0.3)).toBe(true);
+    expect(retainsMark(["siege-serpent-mark-retention-30"], (chance) => chance >= 0.3 && chance < 0.7)).toBe(false);
+    expect(retainsMark(
+      ["siege-serpent-mark-retention-30", "siege-serpent-mark-retention"],
+      (chance) => chance >= 0.3 && chance < 0.7,
+    )).toBe(true);
+    expect(retainsMark(
+      ["siege-serpent-mark-retention-30", "siege-serpent-mark-retention"],
+      (chance) => chance >= 0.7,
+    )).toBe(false);
+  });
+
   it("lets the Serpent reapply marks without granting Fruit bonuses at ascension 13", () => {
     const state = createBattle({
       seed: 1,
@@ -4140,7 +4215,7 @@ describe("combat engine core", () => {
     expect(stat(serpent, "imagination")).toBe(70);
   });
 
-  it("keeps at most two Serpent marks and removes the oldest target's bonuses", () => {
+  it("keeps at most two Serpent marks and removes the oldest target's linked bonuses", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -4164,15 +4239,22 @@ describe("combat engine core", () => {
             ],
           }],
         },
-        ...["one", "two", "three"].map((id) => ({
+        ...["one", "two", "three", "four"].map((id) => ({
           id,
+          spriteId: id === "one" ? "cao-marcado" : id,
           name: id,
           side: "b" as const,
-          maxHp: 100,
-          attack: 10,
-          imagination: 10,
-          defense: 0,
+          maxHp: id === "one" ? 600 : 100,
+          attack: id === "one" ? 38 : 10,
+          imagination: id === "one" ? 18 : 10,
+          defense: id === "one" ? 32 : 0,
           speed: 1,
+          passives: id === "one" ? ["portador-marca-cao"] : [],
+          startingEffects: id === "two" ? [
+            { kind: "serpent-mark", sourceId: "serpent-siege-start-mark" },
+            { kind: "stat", stat: "attack", amount: 20, sourceId: "serpent-siege-start-mark" },
+            { kind: "stat", stat: "imagination", amount: 20, sourceId: "serpent-siege-start-mark" },
+          ] : [],
         })),
       ],
     });
@@ -4181,7 +4263,7 @@ describe("combat engine core", () => {
     state.queueIndex = 0;
     state.activeId = "serpente";
 
-    for (const id of ["one", "two", "three"]) {
+    for (const id of ["three", "four"]) {
       applyAction(state, {
         combatantId: "serpente",
         kind: "ability",
@@ -4192,10 +4274,14 @@ describe("combat engine core", () => {
 
     expect(state.combatants.slice(1).map((combatant) =>
       combatant.effects.some((effect) => effect.kind === "serpent-mark"),
-    )).toEqual([false, true, true]);
-    expect(stat(state.combatants[1], "attack")).toBe(10);
-    expect(stat(state.combatants[2], "attack")).toBe(30);
+    )).toEqual([true, false, true, true]);
+    expect(stat(state.combatants[1], "attack")).toBe(58);
+    expect(stat(state.combatants[1], "imagination")).toBe(18);
+    expect(stat(state.combatants[1], "defense")).toBe(92);
+    expect(stat(state.combatants[2], "attack")).toBe(10);
+    expect(stat(state.combatants[2], "imagination")).toBe(10);
     expect(stat(state.combatants[3], "attack")).toBe(30);
+    expect(stat(state.combatants[4], "attack")).toBe(30);
   });
 
   it("uses Condemnation once per living status removed and heals per removed effect", () => {

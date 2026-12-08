@@ -67,6 +67,24 @@ type AbilityChoice = {
   score: number;
 };
 
+const serpentKissAbilityIds = new Set(["beijo-judas", "beijo-chefe"]);
+
+function hasSerpentKissBuffs(combatant: CombatantState): boolean {
+  return (["attack", "imagination"] as const).every((statName) =>
+    combatant.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === statName
+      && serpentKissAbilityIds.has(effect.sourceId ?? "")
+      && (effect.amount ?? 0) > 0,
+    ),
+  );
+}
+
+function alreadyMarkedOrBuffed(combatant: CombatantState): boolean {
+  return combatant.effects.some((effect) => effect.kind === "serpent-mark")
+    || hasSerpentKissBuffs(combatant);
+}
+
 function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAction | null {
   const fruit = enemy.abilities.find((ability) =>
     ability.id === "fruto-tentacao" || ability.id === "fruto-chefe",
@@ -91,6 +109,7 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
   const markedOpponents = opponents.filter(isMarked);
   const unmarkedAllies = allies.filter((combatant) => !isMarked(combatant));
   const unmarkedOpponents = opponents.filter((combatant) => !isMarked(combatant));
+  const hasStolenBuffs = alreadyMarkedOrBuffed(enemy);
   const action = (
     ability: CombatantState["abilities"][number],
     target?: CombatantState,
@@ -101,17 +120,27 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
     targetId: target?.id,
   });
 
+  if (hasStolenBuffs) {
+    if (markedOpponents.length > 0) {
+      return action(kiss, pickTarget(state, enemy, markedOpponents));
+    }
+    if (unmarkedOpponents.length > 0) {
+      return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
+    }
+    return null;
+  }
+
   if (markedAllies.length > 0) {
     return action(kiss, pickTarget(state, enemy, markedAllies));
   }
-  if (markedOpponents.length > 0) {
-    return action(kiss, pickTarget(state, enemy, markedOpponents));
+  if (unmarkedOpponents.length > 0) {
+    return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
   }
   if (unmarkedAllies.length > 0) {
     return action(fruit, pickTarget(state, enemy, unmarkedAllies));
   }
-  if (unmarkedOpponents.length > 0) {
-    return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
+  if (markedOpponents.length > 0) {
+    return action(kiss, pickTarget(state, enemy, markedOpponents));
   }
   return null;
 }
@@ -634,6 +663,12 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
         ? [...livingAllies, ...allOpponents]
         : [...livingAllies, ...opponents]
           .filter((target) => !target.effects.some((effect) => effect.kind === "hidden"));
+    }
+
+    if (alreadyMarkedOrBuffed(enemy)
+      && (ability.id === "fruto-tentacao" || ability.id === "fruto-chefe"
+        || serpentKissAbilityIds.has(ability.id))) {
+      targets = targets.filter((target) => target.side !== enemy.side);
     }
 
     if ((ability.target === "enemy" || ability.target === "ally" || ability.target === "self")
