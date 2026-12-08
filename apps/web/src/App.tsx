@@ -715,7 +715,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       )
       .length * 10;
     if (has(8)) {
-      bossCombatant.speed += 4;
+      bossCombatant.speed += 2;
     }
     if (has(9)) bossPassives.push("siege-serpent-damage-heal");
     if (has(6)) alterAbility("fruto-chefe", (ability) => ({

@@ -85,7 +85,7 @@ export const siegeBosses: SiegeBoss[] = [
       { level: 5, description: "+30 de Imaginação base e começa com um Coelho Marcado aliado." },
       { level: 6, description: "Fruto da Tentação também reduz Velocidade em 1." },
       { level: 7, description: "Começa com um Cão Marcado; até quatro Marcas ao mesmo tempo e +10 de Imaginação por alvo marcado." },
-      { level: 8, description: "+4 de Velocidade." },
+      { level: 8, description: "+2 de Velocidade." },
       { level: 9, description: "Recupera Vida equivalente a 5% do dano causado; Condenação não aplica Traído; começa com mais um Cão Marcado aliado." },
       { level: 10, description: "O Beijo de Judas passa a 3,5x." },
       { level: 11, description: "Críticos da Serpente causam +50 de dano." },
