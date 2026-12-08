@@ -91,6 +91,14 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
   const markedOpponents = opponents.filter(isMarked);
   const unmarkedAllies = allies.filter((combatant) => !isMarked(combatant));
   const unmarkedOpponents = opponents.filter((combatant) => !isMarked(combatant));
+  const hasStolenBuffs = (["attack", "imagination"] as const).every((statName) =>
+    enemy.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === statName
+      && effect.sourceId === kiss.id
+      && (effect.amount ?? 0) > 0,
+    ),
+  );
   const action = (
     ability: CombatantState["abilities"][number],
     target?: CombatantState,
@@ -101,17 +109,27 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
     targetId: target?.id,
   });
 
+  if (hasStolenBuffs) {
+    if (markedOpponents.length > 0) {
+      return action(kiss, pickTarget(state, enemy, markedOpponents));
+    }
+    if (unmarkedOpponents.length > 0) {
+      return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
+    }
+    return null;
+  }
+
   if (markedAllies.length > 0) {
     return action(kiss, pickTarget(state, enemy, markedAllies));
   }
-  if (markedOpponents.length > 0) {
-    return action(kiss, pickTarget(state, enemy, markedOpponents));
+  if (unmarkedOpponents.length > 0) {
+    return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
   }
   if (unmarkedAllies.length > 0) {
     return action(fruit, pickTarget(state, enemy, unmarkedAllies));
   }
-  if (unmarkedOpponents.length > 0) {
-    return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
+  if (markedOpponents.length > 0) {
+    return action(kiss, pickTarget(state, enemy, markedOpponents));
   }
   return null;
 }

@@ -223,6 +223,7 @@ export function getProofSources(state: BattleState): Array<{
 }
 
 const serpentVisorSourceId = "equipment-olhos-serpente";
+const serpentStartingMarkSourceId = "serpent-siege-start-mark";
 const serpentFruitAbilityIds = new Set(["fruto-tentacao", "fruto-chefe"]);
 const serpentKissAbilityIds = new Set(["beijo-judas", "beijo-chefe"]);
 
@@ -327,7 +328,7 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
       amount: effect.amount,
       percentage: effect.percentage,
       abilityId: effect.abilityId,
-      sourceId: "siege-start",
+      sourceId: effect.sourceId ?? "siege-start",
     })),
     rigido: setup.rigido ?? (setup.passives?.includes("rigido") ?? false),
     fallsAfterNextAction: false,
@@ -431,7 +432,10 @@ function clearReplaceableSerpentMark(combatant: CombatantState): void {
     isSerpentVisorEffect(effect)
     || (effect.kind !== "serpent-mark"
       && !serpentFruitAbilityIds.has(effect.sourceId ?? "")
-      && !serpentKissAbilityIds.has(effect.sourceId ?? "")),
+      && !serpentKissAbilityIds.has(effect.sourceId ?? "")
+      && effect.sourceId !== "portador-marca-cao"
+      && effect.sourceId !== "portador-marca-coelho"
+      && effect.sourceId !== serpentStartingMarkSourceId),
   );
 }
 
@@ -1892,6 +1896,7 @@ function clearSerpentMark(combatant: CombatantState): void {
     && !serpentKissAbilityIds.has(effect.sourceId ?? "")
     && effect.sourceId !== "portador-marca-cao"
     && effect.sourceId !== "portador-marca-coelho"
+    && effect.sourceId !== serpentStartingMarkSourceId
     && !(hasEquipment(combatant, "olhos-serpente") && effect.sourceId === "equipment-olhos-serpente"),
   );
 }

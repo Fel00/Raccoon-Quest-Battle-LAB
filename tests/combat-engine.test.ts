@@ -4140,7 +4140,7 @@ describe("combat engine core", () => {
     expect(stat(serpent, "imagination")).toBe(70);
   });
 
-  it("keeps at most two Serpent marks and removes the oldest target's bonuses", () => {
+  it("keeps at most two Serpent marks and removes the oldest target's linked bonuses", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -4166,13 +4166,20 @@ describe("combat engine core", () => {
         },
         ...["one", "two", "three"].map((id) => ({
           id,
+          spriteId: id === "one" ? "cao-marcado" : id,
           name: id,
           side: "b" as const,
-          maxHp: 100,
-          attack: 10,
-          imagination: 10,
-          defense: 0,
+          maxHp: id === "one" ? 600 : 100,
+          attack: id === "one" ? 38 : 10,
+          imagination: id === "one" ? 18 : 10,
+          defense: id === "one" ? 32 : 0,
           speed: 1,
+          passives: id === "one" ? ["portador-marca-cao"] : [],
+          startingEffects: id === "one" ? [
+            { kind: "serpent-mark", sourceId: "serpent-siege-start-mark" },
+            { kind: "stat", stat: "attack", amount: 20, sourceId: "serpent-siege-start-mark" },
+            { kind: "stat", stat: "imagination", amount: 20, sourceId: "serpent-siege-start-mark" },
+          ] : [],
         })),
       ],
     });
@@ -4181,7 +4188,7 @@ describe("combat engine core", () => {
     state.queueIndex = 0;
     state.activeId = "serpente";
 
-    for (const id of ["one", "two", "three"]) {
+    for (const id of ["two", "three"]) {
       applyAction(state, {
         combatantId: "serpente",
         kind: "ability",
@@ -4193,7 +4200,9 @@ describe("combat engine core", () => {
     expect(state.combatants.slice(1).map((combatant) =>
       combatant.effects.some((effect) => effect.kind === "serpent-mark"),
     )).toEqual([false, true, true]);
-    expect(stat(state.combatants[1], "attack")).toBe(10);
+    expect(stat(state.combatants[1], "attack")).toBe(38);
+    expect(stat(state.combatants[1], "imagination")).toBe(18);
+    expect(stat(state.combatants[1], "defense")).toBe(32);
     expect(stat(state.combatants[2], "attack")).toBe(30);
     expect(stat(state.combatants[3], "attack")).toBe(30);
   });

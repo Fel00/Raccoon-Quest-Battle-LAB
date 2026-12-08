@@ -51,6 +51,7 @@ export interface EffectDef {
   amount?: number;
   percentage?: boolean;
   abilityId?: string;
+  sourceId?: string;
 }
 
 export interface AbilityDef {
