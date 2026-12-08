@@ -34,8 +34,6 @@ jobs:
         run: npm ci
 
       - name: Build application
-        env:
-          VITE_MULTIPLAYER_SERVER_URL: ${{ vars.VITE_MULTIPLAYER_SERVER_URL }}
         run: npm run build --workspace @raccoon/web
 
       - name: Type-check multiplayer server
