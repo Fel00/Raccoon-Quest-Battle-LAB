@@ -735,11 +735,6 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(13)) {
       bossPassives.push("siege-serpent-mark-retention");
       bossPassives.push("siege-no-fruit-status");
-      bossCombatant.startingEffects = [
-        { kind: "serpent-mark", sourceId: "serpent-siege-start-mark" },
-        { kind: "stat", stat: "attack", amount: 20, sourceId: "serpent-siege-start-mark" },
-        { kind: "stat", stat: "imagination", amount: 20, sourceId: "serpent-siege-start-mark" },
-      ];
     }
   }
 

@@ -90,7 +90,7 @@ export const siegeBosses: SiegeBoss[] = [
       { level: 10, description: "O Beijo de Judas passa a 3,5x." },
       { level: 11, description: "Críticos da Serpente causam +50 de dano." },
       { level: 12, description: "Ataques contra ela têm 10% de errar; quem errar é Marcado." },
-      { level: 13, description: "Um membro aleatório do grupo do jogador começa Marcado; Fruto da Tentação ainda aplica Marca, mas não concede bônus de atributos; 70% de chance da Marca não sair ao receber cura, substituindo os 30% da A6." },
+      { level: 13, description: "Um membro aleatório do grupo do jogador começa Marcado; Fruto da Tentação ainda aplica Marca, mas não concede bônus de atributos; 70% de chance da Marca não sair ao receber cura." },
     ],
   },
   {
