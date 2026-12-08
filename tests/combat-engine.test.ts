@@ -4250,7 +4250,11 @@ describe("combat engine core", () => {
           defense: id === "one" ? 32 : 0,
           speed: 1,
           passives: id === "one" ? ["portador-marca-cao"] : [],
+<<<<<<< HEAD
           startingEffects: id === "two" ? [
+=======
+          startingEffects: id === "one" ? [
+>>>>>>> f53a0486fdf9e068532f25dec526da0ca41cc307
             { kind: "serpent-mark", sourceId: "serpent-siege-start-mark" },
             { kind: "stat", stat: "attack", amount: 20, sourceId: "serpent-siege-start-mark" },
             { kind: "stat", stat: "imagination", amount: 20, sourceId: "serpent-siege-start-mark" },
@@ -4263,7 +4267,11 @@ describe("combat engine core", () => {
     state.queueIndex = 0;
     state.activeId = "serpente";
 
+<<<<<<< HEAD
     for (const id of ["three", "four"]) {
+=======
+    for (const id of ["two", "three"]) {
+>>>>>>> f53a0486fdf9e068532f25dec526da0ca41cc307
       applyAction(state, {
         combatantId: "serpente",
         kind: "ability",
@@ -4274,12 +4282,20 @@ describe("combat engine core", () => {
 
     expect(state.combatants.slice(1).map((combatant) =>
       combatant.effects.some((effect) => effect.kind === "serpent-mark"),
+<<<<<<< HEAD
     )).toEqual([true, false, true, true]);
     expect(stat(state.combatants[1], "attack")).toBe(58);
     expect(stat(state.combatants[1], "imagination")).toBe(18);
     expect(stat(state.combatants[1], "defense")).toBe(92);
     expect(stat(state.combatants[2], "attack")).toBe(10);
     expect(stat(state.combatants[2], "imagination")).toBe(10);
+=======
+    )).toEqual([false, true, true]);
+    expect(stat(state.combatants[1], "attack")).toBe(38);
+    expect(stat(state.combatants[1], "imagination")).toBe(18);
+    expect(stat(state.combatants[1], "defense")).toBe(32);
+    expect(stat(state.combatants[2], "attack")).toBe(30);
+>>>>>>> f53a0486fdf9e068532f25dec526da0ca41cc307
     expect(stat(state.combatants[3], "attack")).toBe(30);
     expect(stat(state.combatants[4], "attack")).toBe(30);
   });

@@ -109,7 +109,18 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
   const markedOpponents = opponents.filter(isMarked);
   const unmarkedAllies = allies.filter((combatant) => !isMarked(combatant));
   const unmarkedOpponents = opponents.filter((combatant) => !isMarked(combatant));
+<<<<<<< HEAD
   const hasStolenBuffs = alreadyMarkedOrBuffed(enemy);
+=======
+  const hasStolenBuffs = (["attack", "imagination"] as const).every((statName) =>
+    enemy.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === statName
+      && effect.sourceId === kiss.id
+      && (effect.amount ?? 0) > 0,
+    ),
+  );
+>>>>>>> f53a0486fdf9e068532f25dec526da0ca41cc307
   const action = (
     ability: CombatantState["abilities"][number],
     target?: CombatantState,
