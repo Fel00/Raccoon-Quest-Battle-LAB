@@ -1660,7 +1660,8 @@ describe("combat engine core", () => {
   });
 
   for (const passiveId of ["siege-rat-damage-heal", "siege-serpent-damage-heal"]) {
-    it(`heals for one percent of damage dealt with ${passiveId}`, () => {
+    const healingRate = passiveId === "siege-serpent-damage-heal" ? 0.05 : 0.01;
+    it(`heals for ${healingRate * 100}% of damage dealt with ${passiveId}`, () => {
       const state = createBattle({
         seed: 1,
         combatants: [
@@ -1707,7 +1708,7 @@ describe("combat engine core", () => {
 
       const damage = state.events.find((event) => event.type === "damage" && event.attackerId === attacker.id);
       const healing = state.events.find((event) => event.type === "healed" && event.targetId === attacker.id);
-      expect(healing?.amount).toBe((damage?.amount as number) * 0.01);
+      expect(healing?.amount).toBe((damage?.amount as number) * healingRate);
       expect(attacker.hp).toBe(500 + (healing?.amount as number));
     });
   }
@@ -5840,8 +5841,10 @@ describe("combat engine core", () => {
     expect(stat(state.combatants[1]!, "attack")).toBe(33);
     expect(stat(state.combatants[3]!, "attack")).toBe(58);
     expect(stat(state.combatants[3]!, "defense")).toBe(92);
+    expect(state.combatants[3]!.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
     expect(stat(state.combatants[4]!, "attack")).toBe(74);
     expect(stat(state.combatants[4]!, "defense")).toBe(62);
+    expect(state.combatants[4]!.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
 
     state.combatants[0]!.pa = 10;
     state.queue = ["healer"];

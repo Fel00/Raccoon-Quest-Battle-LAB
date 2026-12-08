@@ -1083,15 +1083,16 @@ describe("catalog combat ability mapping", () => {
     const kissAction = chooseEnemyAction(state, boss);
     expect(kissAction).toMatchObject({
       abilityId: "beijo-chefe",
-      targetId: "hero",
+      targetId: "ally",
     });
-    const heroHp = hero.hp;
+    const allyHp = ally.hp;
     boss.pa = 10;
     state.queue = [boss.id];
     state.queueIndex = 0;
     state.activeId = boss.id;
     applyAction(state, kissAction);
-    expect(hero.hp).toBeLessThan(heroHp);
+    expect(ally.hp).toBeLessThan(allyHp);
+    expect(boss.pa).toBe(10);
 
     ally.effects = ally.effects.filter((effect) => effect.kind !== "serpent-mark");
     hero.effects.push({ id: "hero-mark-again", kind: "serpent-mark", turnsLeft: 4 });

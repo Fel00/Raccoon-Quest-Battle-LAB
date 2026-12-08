@@ -101,17 +101,17 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
     targetId: target?.id,
   });
 
+  if (markedAllies.length > 0) {
+    return action(kiss, pickTarget(state, enemy, markedAllies));
+  }
   if (markedOpponents.length > 0) {
     return action(kiss, pickTarget(state, enemy, markedOpponents));
   }
-  if (markedAllies.length === 0 && unmarkedAllies.length > 0) {
+  if (unmarkedAllies.length > 0) {
     return action(fruit, pickTarget(state, enemy, unmarkedAllies));
   }
-  if (markedOpponents.length === 0 && unmarkedOpponents.length > 0) {
+  if (unmarkedOpponents.length > 0) {
     return action(fruit, pickTarget(state, enemy, unmarkedOpponents));
-  }
-  if (markedAllies.length > 0) {
-    return action(kiss, pickTarget(state, enemy, markedAllies));
   }
   return null;
 }

@@ -3116,10 +3116,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const targetHpBefore = target.hp;
           applyDefenses(state, target, damage);
           const damageReceived = targetHpBefore - target.hp;
-          if (damageReceived > 0) {
-            const lifeSteal = hasPassive(actor, "siege-rat-damage-heal")
-              || hasPassive(actor, "siege-serpent-damage-heal");
-            if (lifeSteal) heal(state, actor, damageReceived * 0.01, actor);
+          const lifeStealRate = hasPassive(actor, "siege-serpent-damage-heal")
+            ? 0.05
+            : hasPassive(actor, "siege-rat-damage-heal") ? 0.01 : 0;
+          if (damageReceived > 0 && lifeStealRate > 0) {
+            heal(state, actor, damageReceived * lifeStealRate, actor);
           }
           if (damageReceived > 0
             && ability.power === "physical"

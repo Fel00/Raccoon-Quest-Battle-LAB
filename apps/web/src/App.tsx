@@ -467,7 +467,9 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     opponentIds.push("rato-guarda-costas", "rato-guarda-costas", "rato-guarda-costas");
   }
   if (boss.id === "serpente-siege" && ascension >= 1) opponentIds.push("porco-obeso");
+  if (boss.id === "serpente-siege" && ascension >= 5) opponentIds.push("coelho-marcado");
   if (boss.id === "serpente-siege" && ascension >= 7) opponentIds.push("cao-marcado");
+  if (boss.id === "serpente-siege" && ascension >= 9) opponentIds.push("cao-marcado");
   if (boss.id === "falso-profeta-siege" && ascension >= 4) {
     opponentIds.push("acolita-leite", "fanatico-colheita");
   }
@@ -693,8 +695,11 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       ];
     }
     if (has(7)) {
-      const markedDog = allies.find((combatant) => spriteId(combatant) === "cao-marcado");
-      if (markedDog) markedDog.startingEffects = [{ kind: "serpent-mark" }];
+      for (const markedAlly of allies.filter((combatant) =>
+        spriteId(combatant) === "cao-marcado" || spriteId(combatant) === "coelho-marcado",
+      )) {
+        markedAlly.startingEffects = [{ kind: "serpent-mark" }];
+      }
     }
     if (has(4)) {
       bossCombatant.maxHp *= 2;
@@ -702,7 +707,12 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     }
     if (has(5)) bossCombatant.imagination += 30;
     if (has(7)) bossCombatant.imagination += allies
-      .filter((ally) => ally.startingEffects?.some((effect) => effect.kind === "serpent-mark"))
+      .filter((ally) =>
+        ally.startingEffects?.some((effect) => effect.kind === "serpent-mark")
+        || ally.passives?.some((passive) =>
+          passive === "portador-marca-cao" || passive === "portador-marca-coelho",
+        ),
+      )
       .length * 10;
     if (has(8)) {
       bossCombatant.speed += 4;
@@ -713,7 +723,6 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       effects: [...(ability.effects ?? []), { kind: "stat", stat: "speed", amount: -1, turns: 1 }],
     }));
     if (has(7)) bossPassives.push("siege-serpent-four-marks");
-    if (has(9)) bossPassives.push("siege-condemnation-betrayal");
     if (has(2)) alterAbility("beijo-chefe", (ability) => ({
       ...ability,
       allyTargetEffect: ability.allyTargetEffect && {
