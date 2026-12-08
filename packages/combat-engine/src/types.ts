@@ -12,6 +12,7 @@ export type EffectKind =
   | "bleed"
   | "stun"
   | "hidden"
+  | "damage-immunity"
   | "threat"
   | "stat"
   | "guard"

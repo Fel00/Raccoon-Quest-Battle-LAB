@@ -788,7 +788,11 @@ const equipmentActiveAbilities: Record<string, Omit<AbilityDef, "id" | "descript
     name: "Postura Defensiva",
     cost: 10,
     target: "self",
-    selfEffects: [{ kind: "stat", stat: "defense", amount: 20, turns: 2 }],
+    gainPA: 5,
+    selfEffects: [
+      { kind: "stat", stat: "defense", amount: 20, turns: 2 },
+      { kind: "stat", stat: "imagination", amount: 20, turns: 2 },
+    ],
   },
   "espelho-mao": {
     name: "Reflexo Invertido",

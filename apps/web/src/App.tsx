@@ -3287,8 +3287,8 @@ function CombatScreen({
                 <div className="hp-bar"><span style={{ width: `${Math.max(0, enemy.hp / enemy.maxHp * 100)}%` }} /></div>
                 <small>{displayHp(enemy.hp)}/{displayHp(enemy.maxHp)} HP</small>
                 {tacticalAnalysisAvailable && (
-                  <small className="enemy-analysis" aria-label={`${enemy.hp}/${enemy.maxHp} HP, ${enemy.pa} PA, ${stat(enemy, "defense")} Defesa`}>
-                    {enemy.hp}/{enemy.maxHp} HP · {enemy.pa} PA · {stat(enemy, "defense")} Defesa
+                  <small className="enemy-analysis" aria-label={`${enemy.hp}/${enemy.maxHp} HP, ${enemy.pa} PA, ${stat(enemy, "attack")} Ataque, ${stat(enemy, "defense")} Defesa`}>
+                    {enemy.hp}/{enemy.maxHp} HP · {enemy.pa} PA · {stat(enemy, "attack")} Atk · {stat(enemy, "defense")} Defesa
                   </small>
                 )}
                 {renderStatuses(enemy)}

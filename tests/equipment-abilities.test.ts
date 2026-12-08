@@ -7,6 +7,8 @@ import {
   stat,
   type CombatantSetup,
 } from "../packages/combat-engine/src/index.js";
+import { toEquipmentCombatAbility } from "../packages/combat-engine/src/catalogAdapter.js";
+import { weapons } from "../packages/game-data/src/catalog.js";
 
 function battleWith(player: CombatantSetup, opponent: CombatantSetup) {
   return startRound(createBattle({ seed: 817, combatants: [player, opponent] }));
@@ -32,6 +34,302 @@ function combatant(
 }
 
 describe("equipment combat abilities", () => {
+  it("makes the Elmo do Recruta de Ferro wearer immune until the end of their first turn", () => {
+    const state = battleWith(
+      combatant("wearer", "a", {
+        maxHp: 1000,
+        passives: ["equipment-caixa-papelao"],
+      }),
+      combatant("attacker", "b", {
+        attack: 80,
+        abilities: [{
+          id: "hit",
+          name: "Hit",
+          target: "enemy",
+          power: "physical",
+          multiplier: 1,
+          cannotMiss: true,
+        }],
+      }),
+    );
+    const wearer = state.combatants[0]!;
+    const attacker = state.combatants[1]!;
+    const initialHp = wearer.hp;
+
+    expect(wearer.effects.some((effect) => effect.kind === "damage-immunity")).toBe(true);
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: wearer.id });
+
+    expect(wearer.hp).toBe(initialHp);
+    expect(wearer.effects.some((effect) => effect.kind === "damage-immunity")).toBe(true);
+
+    wearer.pa = 10;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+    state.activeId = wearer.id;
+    applyAction(state, { combatantId: wearer.id, kind: "pass" });
+
+    expect(wearer.effects.some((effect) => effect.kind === "damage-immunity")).toBe(false);
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: wearer.id });
+
+    expect(wearer.hp).toBeLessThan(initialHp);
+  });
+
+  it("reflects 50 damage when the Elmo do Rei do Alumínio wearer is critically hit", () => {
+    const state = battleWith(
+      combatant("attacker", "a", {
+        critRate: 100,
+        defense: 0,
+        abilities: [{
+          id: "hit",
+          name: "Hit",
+          target: "enemy",
+          power: "physical",
+          multiplier: 1,
+          cannotMiss: true,
+        }],
+      }),
+      combatant("wearer", "b", {
+        defense: 0,
+        passives: ["equipment-panela-pressao"],
+      }),
+    );
+    const attacker = state.combatants[0]!;
+    const wearer = state.combatants[1]!;
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: wearer.id });
+
+    expect(attacker.hp).toBe(450);
+    expect(state.events.some((event) =>
+      event.type === "damage"
+      && event.abilityId === "equipment-panela-pressao"
+      && event.amount === 50,
+    )).toBe(true);
+  });
+
+  it("allows the Bandana do Foragido da Estrada to evade area attacks with 40% chance", () => {
+    const runAreaAttack = (seed: number, wearsBandana: boolean) => {
+      const state = startRound(createBattle({
+        seed,
+        combatants: [
+          combatant("attacker", "a", {
+            abilities: [{
+              id: "area-hit",
+              name: "Area Hit",
+              target: "enemies",
+              power: "imaginary",
+              multiplier: 1,
+              cannotMiss: true,
+            }],
+          }),
+          combatant("defender", "b", {
+            maxHp: 1000,
+            passives: wearsBandana ? ["equipment-lenco-pescoco"] : [],
+          }),
+        ],
+      }));
+      const attacker = state.combatants[0]!;
+      attacker.pa = 10;
+      state.queue = [attacker.id];
+      state.queueIndex = 0;
+      state.activeId = attacker.id;
+      applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "area-hit" });
+      return state.events;
+    };
+
+    const bandanaCanTurnHitIntoMiss = Array.from({ length: 500 }, (_, seed) => seed + 1).some((seed) => {
+      const withBandana = runAreaAttack(seed, true);
+      const withoutBandana = runAreaAttack(seed, false);
+      return withBandana.some((event) => event.type === "attack-missed" && event.targetId === "defender")
+        && withoutBandana.some((event) => event.type === "damage" && event.targetId === "defender");
+    });
+
+    expect(bandanaCanTurnHitIntoMiss).toBe(true);
+  });
+
+  it("adds the Chapéu do Aprendiz de Magia Central's defense-ignoring damage", () => {
+    const state = battleWith(
+      combatant("wearer", "a", {
+        imagination: 50,
+        critRate: 0,
+        passives: ["equipment-cone-transito"],
+        abilities: [{
+          id: "imaginary-hit",
+          name: "Imaginary Hit",
+          target: "enemy",
+          power: "imaginary",
+          multiplier: 1,
+          cannotMiss: true,
+        }],
+      }),
+      combatant("defender", "b", { defense: 1000 }),
+    );
+    const wearer = state.combatants[0]!;
+    const defender = state.combatants[1]!;
+
+    wearer.pa = 10;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+    state.activeId = wearer.id;
+    applyAction(state, {
+      combatantId: wearer.id,
+      kind: "ability",
+      abilityId: "imaginary-hit",
+      targetId: defender.id,
+    });
+
+    expect(defender.hp).toBe(480);
+  });
+
+  it("grants imagination after support abilities and no longer enhances consumables with the Capuz do Alquimista", () => {
+    const state = battleWith(
+      combatant("wearer", "a", {
+        hp: 200,
+        passives: ["equipment-coador-pano"],
+        items: [{ id: "healing-item", name: "Healing Item", charges: 1, target: "self", heal: { flat: 100 } }],
+        abilities: [{
+          id: "support",
+          name: "Support",
+          target: "self",
+        }],
+      }),
+      combatant("opponent", "b"),
+    );
+    const wearer = state.combatants[0]!;
+
+    wearer.pa = 10;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+    state.activeId = wearer.id;
+    applyAction(state, { combatantId: wearer.id, kind: "item", itemId: "healing-item" });
+    expect(wearer.hp).toBe(300);
+
+    wearer.pa = 10;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+    state.activeId = wearer.id;
+    applyAction(state, { combatantId: wearer.id, kind: "ability", abilityId: "support" });
+
+    expect(stat(wearer, "imagination")).toBe(40);
+    expect(wearer.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "imagination"
+      && effect.amount === 10
+      && effect.turnsLeft === 2,
+    )).toBe(true);
+  });
+
+  it("increases imaginary damage by 10% with the Cajado do Aprendiz Arcano", () => {
+    const runImaginaryAttack = (seed: number, holdsStaff: boolean) => {
+      const state = startRound(createBattle({
+        seed,
+        combatants: [
+          combatant("attacker", "a", {
+            imagination: 100,
+            critRate: 0,
+            passives: holdsStaff ? ["equipment-galho-retorcido"] : [],
+            abilities: [{
+              id: "imaginary-hit",
+              name: "Imaginary Hit",
+              target: "enemy",
+              power: "imaginary",
+              multiplier: 1,
+              cannotMiss: true,
+            }],
+          }),
+          combatant("defender", "b", { defense: 0 }),
+        ],
+      }));
+      const attacker = state.combatants[0]!;
+      attacker.pa = 10;
+      state.queue = [attacker.id];
+      state.queueIndex = 0;
+      state.activeId = attacker.id;
+      applyAction(state, {
+        combatantId: attacker.id,
+        kind: "ability",
+        abilityId: "imaginary-hit",
+        targetId: "defender",
+      });
+      return state.events.find((event) => event.type === "damage" && event.targetId === "defender")?.amount;
+    };
+
+    expect(runImaginaryAttack(153, true)).toBeCloseTo(110);
+    expect(runImaginaryAttack(153, false)).toBe(100);
+  });
+
+  it("adds imagination and PA to the Rapieira do Cavaleiro da Chuva active ability", () => {
+    const ability = toEquipmentCombatAbility("guarda-chuva-velho", "Postura Defensiva");
+    expect(ability).not.toBeNull();
+    const state = battleWith(
+      combatant("wearer", "a", { abilities: [ability!] }),
+      combatant("opponent", "b"),
+    );
+    const wearer = state.combatants[0]!;
+    wearer.pa = 20;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+    state.activeId = wearer.id;
+
+    applyAction(state, { combatantId: wearer.id, kind: "ability", abilityId: ability!.id });
+
+    expect(wearer.pa).toBe(15);
+    expect(stat(wearer, "defense")).toBe(40);
+    expect(stat(wearer, "imagination")).toBe(50);
+    expect(weapons.find((weapon) => weapon.id === "guarda-chuva-velho")?.stats.attack).toBe(10);
+  });
+
+  it("increases the Arco Longo do Caçador Florestal's accuracy by 20 points", () => {
+    const runAttack = (seed: number, holdsBow: boolean) => {
+      const state = startRound(createBattle({
+        seed,
+        combatants: [
+          combatant("attacker", "a", {
+            precision: 70,
+            passives: holdsBow ? ["equipment-estilingue-elastico"] : [],
+            abilities: [{
+              id: "hit",
+              name: "Hit",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+            }],
+          }),
+          combatant("defender", "b", { defense: 0 }),
+        ],
+      }));
+      const attacker = state.combatants[0]!;
+      attacker.pa = 10;
+      state.queue = [attacker.id];
+      state.queueIndex = 0;
+      state.activeId = attacker.id;
+      applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: "defender" });
+      return state.events;
+    };
+
+    const bowTurnsMissIntoHit = Array.from({ length: 500 }, (_, seed) => seed + 1).some((seed) => {
+      const withBow = runAttack(seed, true);
+      const withoutBow = runAttack(seed, false);
+      return withBow.some((event) => event.type === "damage" && event.targetId === "defender")
+        && withoutBow.some((event) => event.type === "attack-missed" && event.targetId === "defender");
+    });
+
+    expect(bowTurnsMissIntoHit).toBe(true);
+  });
+
   it("adds a speed bonus to Pip's melody and a speed-based area hit to Absurdo de Alto", () => {
     const state = startRound(createBattle({
       seed: 82,
