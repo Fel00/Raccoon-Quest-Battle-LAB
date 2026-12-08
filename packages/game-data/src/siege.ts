@@ -79,7 +79,7 @@ export const siegeBosses: SiegeBoss[] = [
     music: "Raccoon Quest (The Serpent).mp3",
     ascensions: [
       { level: 1, description: "Começa com um Porco Obeso com +50% de Vida, já Marcado pela Serpente." },
-      { level: 2, description: "O Beijo de Judas recupera 20 PA em vez de 10." },
+      { level: 2, description: "O Beijo de Judas recupera 12 PA em vez de 10." },
       { level: 3, description: "Condenação causa 1x de dano em área." },
       { level: 4, description: "Vida da Serpente e do Porco Obeso dobrada." },
       { level: 5, description: "+30 de Imaginação base e começa com um Coelho Marcado aliado." },
@@ -90,7 +90,7 @@ export const siegeBosses: SiegeBoss[] = [
       { level: 10, description: "O Beijo de Judas passa a 3,5x." },
       { level: 11, description: "Críticos da Serpente causam +50 de dano." },
       { level: 12, description: "Ataques contra ela têm 10% de errar; quem errar é Marcado." },
-      { level: 13, description: "Fruto da tentação ainda aplica Marca, mas não concede bônus de atributos; 70% de chance da Marca não sair ao receber cura." },
+      { level: 13, description: "Um membro aleatório do grupo do jogador começa Marcado; Fruto da Tentação ainda aplica Marca, mas não concede bônus de atributos; 70% de chance da Marca não sair ao receber cura." },
     ],
   },
   {

@@ -727,7 +727,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       ...ability,
       allyTargetEffect: ability.allyTargetEffect && {
         ...ability.allyTargetEffect,
-        actorGainPA: 20,
+        actorGainPA: 12,
       },
     }));
     if (has(3)) alterAbility("condenacao-chefe", (ability) => ({ ...ability, multiplier: 1 }));
@@ -1493,15 +1493,18 @@ function App() {
     music: string | undefined,
     startingProof = 0,
     proofVictoryThreshold = 13,
-    playerStartingEffects: CombatantSetup["startingEffects"] = [],
+    randomPlayerStartingEffects: CombatantSetup["startingEffects"] = [],
   ) {
     if (!resolved) return;
+    const randomPlayerEffectIndex = randomPlayerStartingEffects.length && resolved.members.length
+      ? Math.floor(Math.random() * resolved.members.length)
+      : -1;
     const setup: Parameters<typeof createBattle>[0] = {
       seed: 26062026,
       combatants: [
-        ...resolved.members.map((member) => ({
+        ...resolved.members.map((member, index) => ({
           ...buildPlayerCombatant(member, "a"),
-          startingEffects: playerStartingEffects,
+          startingEffects: index === randomPlayerEffectIndex ? randomPlayerStartingEffects : [],
         })),
         ...combatants,
       ],
