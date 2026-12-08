@@ -22,6 +22,9 @@ if not exist "node_modules\vite\bin\vite.js" (
   exit /b 1
 )
 
+echo Starting the Raccoon Quest multiplayer server...
+start "Raccoon Quest Multiplayer Server" /D "%~dp0" cmd /k "npm.cmd run dev:server"
+
 echo Starting Raccoon Quest and opening it in your browser...
 call npm.cmd run dev --workspace @raccoon/web -- --open
 if errorlevel 1 (

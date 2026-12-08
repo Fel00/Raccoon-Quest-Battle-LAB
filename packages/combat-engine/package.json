@@ -5,5 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@raccoon/game-data": "^0.3.0",
+    "@raccoon/game-rules": "^0.4.0"
   }
 }

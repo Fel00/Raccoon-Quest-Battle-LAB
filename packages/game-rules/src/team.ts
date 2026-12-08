@@ -7,6 +7,7 @@ import {
   type Equipment,
 } from "@raccoon/game-data";
 import type {
+  BattleMode,
   FinalStats,
   TeamIssue,
   TeamMemberSelection,
@@ -164,6 +165,19 @@ export function createInMemoryTeam(name = "Nova equipe"): TeamSelection {
       { characterId: "" },
       { characterId: "" },
       { characterId: "" },
+    ],
+  };
+}
+
+export function createDefaultTeam(name = "Equipe padrão", mode: BattleMode = "pve"): TeamSelection {
+  return {
+    name,
+    mode,
+    members: [
+      { characterId: "pip-adventure" },
+      { characterId: "chirp" },
+      { characterId: "harold" },
+      { characterId: "louise" },
     ],
   };
 }

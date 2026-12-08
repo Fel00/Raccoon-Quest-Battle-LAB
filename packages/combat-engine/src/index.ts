@@ -19,6 +19,9 @@ import {
 export * from "./formulas.js";
 export * from "./rng.js";
 export * from "./types.js";
+export * from "./catalogAdapter.js";
+export * from "./teamSetup.js";
+export * from "./ai.js";
 
 function addEvent(state: BattleState, type: string, payload: Record<string, unknown> = {}): void {
   state.events.push({ type, ...payload });
@@ -640,6 +643,16 @@ export function createBattle(setup: BattleSetup): BattleState {
   refreshClassSynergies(state);
   refreshThreatPassives(state);
   addEvent(state, "battle-started", { seed: setup.seed });
+  return state;
+}
+
+export function forfeitBattle(state: BattleState, losingSide: SideId): BattleState {
+  if (state.phase === "ended") return state;
+  state.winner = losingSide === "a" ? "b" : "a";
+  state.phase = "ended";
+  state.activeId = null;
+  state.endReason = "forfeit";
+  addEvent(state, "battle-ended", { winner: state.winner, endReason: state.endReason });
   return state;
 }
 

@@ -1,17 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   applyAction,
+  buildPlayerCombatant,
+  chooseEnemyAction,
+  corvusHiringSummon,
   createBattle,
   getProofSources,
   paGain,
   previewNextTurns,
   stat,
   startRound,
+  toCombatAbility,
+  toEquipmentCombatAbility,
+  transformationSetup,
   type AbilityDef,
   type BattleState,
   type CombatantState,
   type CombatantSetup,
-  type CombatantTransformationSetup,
+  type SideId,
   type StatName,
 } from "@raccoon/combat-engine";
 import {
@@ -27,19 +33,35 @@ import {
   type SiegeBoss,
 } from "@raccoon/game-data";
 import {
-  createInMemoryTeam,
+  createDefaultTeam,
   resolveTeam,
   setTeamMember,
   validateTeam,
   type BattleMode,
-  type ResolvedTeam,
   type TeamSelection,
 } from "@raccoon/game-rules";
-import { toCombatAbility, toEquipmentCombatAbility } from "./combatAbilities.js";
-import { chooseEnemyAction } from "./combatAI.js";
+import {
+  connectToConnectionRoom,
+  createSessionToken,
+  createPrivatePvpRoom,
+  joinPrivatePvpRoom,
+  multiplayerServerUrl,
+  readSavedIdentity,
+  saveIdentity,
+  type AnonymousIdentity,
+  type MultiplayerStatus,
+  type PvpBattleSnapshot,
+  type PvpBattlePresentation,
+  type PvpLobbyState,
+  type PvpParticipantSnapshot,
+} from "./multiplayer/multiplayerClient.js";
 
-type Screen = "menu" | "team" | "encounters" | "siege" | "guide" | "combat";
+type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "combat";
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
+type PvpEntryRequest =
+  | { kind: "create" }
+  | { kind: "join"; code: string };
+type PvpMenuView = "menu" | "join";
 
 type SpriteFolder = "characters" | "enemies" | "hats" | "items" | "weapons";
 
@@ -79,32 +101,6 @@ function combatantSpriteId(combatant: CombatantState): string {
 
 function findCharacterRecord(id: string): CharacterRecord | undefined {
   return [...pipVariations, ...companions, ...enemies].find((character) => character.id === id);
-}
-
-function transformationSetup(character: CharacterRecord): CombatantTransformationSetup | undefined {
-  const transformation = character.transformation;
-  if (!transformation) return undefined;
-  return {
-    name: transformation.name,
-    spriteId: transformation.spriteId,
-    combatClass: transformation.class,
-    maxHpDelta: transformation.stats.hp - character.stats.hp,
-    statDeltas: {
-      attack: transformation.stats.attack - character.stats.attack,
-      imagination: transformation.stats.imagination - character.stats.imagination,
-      defense: transformation.stats.defense - character.stats.defense,
-      speed: transformation.stats.speed - character.stats.speed,
-      precision: (transformation.stats.precision ?? 100) - (character.stats.precision ?? 100),
-      critRate: (transformation.stats.critRate ?? 10) - (character.stats.critRate ?? 10),
-    },
-    abilities: transformation.abilities.flatMap((ability) => {
-      const combatAbility = toCombatAbility(ability);
-      return combatAbility ? [combatAbility] : [];
-    }),
-    passives: transformation.abilities
-      .filter((ability) => ability.kind === "passive")
-      .map((ability) => ability.id),
-  };
 }
 
 function findAbilityRecord(abilityId: string) {
@@ -273,6 +269,73 @@ function MusicVolumeControl({ volume, onChange, compact = false }: { volume: num
   );
 }
 
+function PvpConnectionStatus({ status }: { status: MultiplayerStatus }) {
+  const label =
+    status === "connecting" ? "Conectando"
+      : status === "connected" ? "Conectado"
+        : status === "unavailable" ? "Servidor indisponível"
+          : "Desconectado";
+
+  return (
+    <div className={`pvp-connection-status ${status}`} aria-live="polite">
+      <span className="pvp-connection-dot" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function PvpTeamPreview({ team }: { team: PvpParticipantSnapshot["team"] }) {
+  if (team.length !== 4) return <p className="pvp-team-empty">Aguardando envio de equipe.</p>;
+
+  return (
+    <div className="pvp-team-preview">
+      {team.map((member, index) => {
+        const character = findCharacterRecord(member.characterId);
+        const hat = hats.find((item) => item.id === member.hatId);
+        const weapon = weapons.find((item) => item.id === member.weaponId);
+        return (
+          <article className="pvp-team-member" key={`${member.characterId}-${index}`}>
+            <Sprite
+              id={member.characterId}
+              name={character?.name ?? member.characterId}
+            />
+            <div className="pvp-team-member-details">
+              <strong>{character?.name ?? member.characterId}</strong>
+              <div className="pvp-team-equipment">
+                {weapon && (
+                  <span>
+                    <Sprite id={weapon.id} name={weapon.mundaneName} folder="weapons" />
+                    {weapon.mundaneName}
+                  </span>
+                )}
+                {hat && (
+                  <span>
+                    <Sprite id={hat.id} name={hat.mundaneName} folder="hats" />
+                    {hat.mundaneName}
+                  </span>
+                )}
+                {!weapon && !hat && <small>Sem equipamento</small>}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function pvpTeamSelectionFromSnapshot(
+  members: PvpParticipantSnapshot["team"],
+): TeamSelection["members"] | null {
+  if (members.length !== 4) return null;
+  const memberSelection = (index: number): TeamSelection["members"][number] => ({
+    characterId: members[index].characterId,
+    ...(members[index].weaponId ? { weaponId: members[index].weaponId } : {}),
+    ...(members[index].hatId ? { hatId: members[index].hatId } : {}),
+  });
+  return [memberSelection(0), memberSelection(1), memberSelection(2), memberSelection(3)];
+}
+
 function ModeCard({
   title,
   description,
@@ -298,106 +361,6 @@ function ModeCard({
       {!enabled && <small>Disponível em fase futura</small>}
     </button>
   );
-}
-
-function corvusHiringSummon(side: "a" | "b"): NonNullable<AbilityDef["summon"]> {
-  return {
-    templates: [
-      {
-        id: "gerente",
-        spriteId: "gerente",
-        spriteFolder: "enemies",
-        name: "Gerente Alado",
-        side,
-        maxHp: 150,
-        attack: 0,
-        imagination: 0,
-        defense: 0,
-        speed: 5,
-        passives: ["corvus-automatic-summon", "corvus-manager"],
-      },
-      {
-        id: "contador",
-        spriteId: "contador",
-        spriteFolder: "enemies",
-        name: "Contador Aviano",
-        side,
-        maxHp: 150,
-        attack: 0,
-        imagination: 0,
-        defense: 0,
-        speed: 5,
-        passives: ["corvus-automatic-summon", "corvus-counter"],
-      },
-    ],
-    count: 2,
-    maxAlive: 4,
-    maxAlivePerTemplate: 2,
-    summonEachTemplate: true,
-  };
-}
-
-function buildPlayerCombatant(
-  member: ResolvedTeam["members"][number],
-): CombatantSetup {
-  const character = findCharacterRecord(member.characterId);
-  const characterPassives = character?.abilities
-    .filter((ability) => ability.kind === "passive")
-    .map((ability) => ability.id) ?? [];
-  const equippedWeapon = member.weaponId
-    ? weapons.find((weapon) => weapon.id === member.weaponId)
-    : undefined;
-  const equippedHat = member.hatId
-    ? hats.find((hat) => hat.id === member.hatId)
-    : undefined;
-  if (member.weaponId && !equippedWeapon) {
-    throw new Error(`Unknown equipped weapon: ${member.weaponId}`);
-  }
-  if (member.hatId && !equippedHat) {
-    throw new Error(`Unknown equipped hat: ${member.hatId}`);
-  }
-  const equippedItems = [equippedWeapon, equippedHat]
-    .filter((equipment): equipment is (typeof weapons)[number] => equipment !== undefined);
-  const equipmentPassives = equippedItems
-    .filter(equipmentHasPassive)
-    .map((equipment) => equipmentPassiveId(equipment.id));
-  const passives = [...characterPassives, ...equipmentPassives];
-  const isPip = member.characterId.startsWith("pip-");
-  const abilities = character?.abilities.flatMap((ability) => {
-    const combatAbility = toCombatAbility(ability);
-    if (!combatAbility) return [];
-    if (ability.id === "contratacao") combatAbility.summon = corvusHiringSummon("a");
-    if (isPip && member.hatId === "boina-vovo" && ability.id === "mochila-suprimentos") {
-      combatAbility.heal = { stat: "imagination", multiplier: 2 };
-    }
-    return [combatAbility];
-  }) ?? [];
-  const weaponAbility = equippedWeapon
-    ? toEquipmentCombatAbility(equippedWeapon.id, equippedWeapon.passiveOrActive)
-    : null;
-  if (equippedWeapon?.passiveOrActive.startsWith("Ativa") && !weaponAbility) {
-    throw new Error(`Missing combat ability mapping for equipped weapon: ${equippedWeapon.id}`);
-  }
-  if (weaponAbility) abilities.push(weaponAbility);
-  return {
-    id: member.characterId,
-    name: member.characterName,
-    side: "a",
-    combatClass: member.class,
-    maxHp: member.stats.hp,
-    attack: member.stats.attack,
-    imagination: member.stats.imagination,
-    defense: member.stats.defense,
-    speed: member.stats.speed,
-    precision: 100,
-    critRate: 10,
-    abilities,
-    passives,
-    transformation: character ? transformationSetup(character) : undefined,
-    rigido: characterPassives.includes("rigido"),
-    extraFlasks: characterPassives.includes("setup-laboratorio") ? 2 : 0,
-    surviveLethalOnce: member.hatId === "coroa-fast-food",
-  };
 }
 
 function buildCombatantSetup(
@@ -1095,13 +1058,27 @@ function CatalogPicker({
 function App() {
   const [screen, setScreen] = useState<Screen>("menu");
   const [mode, setMode] = useState<BattleMode>("pve");
-  const [team, setTeam] = useState<TeamSelection>(() => {
-    const initial = createInMemoryTeam("Equipe de teste");
-    initial.members[1] = { characterId: "chirp" };
-    initial.members[2] = { characterId: "louise" };
-    initial.members[3] = { characterId: "skunk" };
-    return initial;
-  });
+  const [pvpStatus, setPvpStatus] = useState<MultiplayerStatus>("disconnected");
+  const [connectedPlayers, setConnectedPlayers] = useState(0);
+  const [pvpRoom, setPvpRoom] = useState<Awaited<ReturnType<typeof createPrivatePvpRoom>> | null>(null);
+  const [pvpBattle, setPvpBattle] = useState<BattleState | null>(null);
+  const [pvpBattlePresentation, setPvpBattlePresentation] = useState<PvpBattlePresentation | null>(null);
+  const [pvpMyRole, setPvpMyRole] = useState<PvpParticipantSnapshot["role"] | null>(null);
+  const [pvpMenuView, setPvpMenuView] = useState<PvpMenuView>("menu");
+  const [pvpJoinCode, setPvpJoinCode] = useState("");
+  const [pvpLobby, setPvpLobby] = useState<PvpLobbyState | null>(null);
+  const [pvpError, setPvpError] = useState("");
+  const [pvpNotice, setPvpNotice] = useState("");
+  const [anonymousIdentity, setAnonymousIdentity] = useState<AnonymousIdentity | null>(() => readSavedIdentity());
+  const [identityName, setIdentityName] = useState(() => readSavedIdentity()?.displayName ?? "");
+  const [identityAvatarId, setIdentityAvatarId] = useState(() => readSavedIdentity()?.avatarId ?? "pip-adventure");
+  const [identityEditorOpen, setIdentityEditorOpen] = useState(false);
+  const [pendingPvpEntry, setPendingPvpEntry] = useState<PvpEntryRequest | null>(null);
+  const [team, setTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe de teste"));
+  const [pvpTeam, setPvpTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe PvP", "pvp"));
+  const pvpBattleStartedRef = useRef(false);
+  const [teamEditorContext, setTeamEditorContext] = useState<"pve" | "pvp">("pve");
+  const [pvpTeamError, setPvpTeamError] = useState("");
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [currentEncounterTitle, setCurrentEncounterTitle] = useState("");
   const [currentEncounterBackground, setCurrentEncounterBackground] = useState<string | undefined>();
@@ -1117,18 +1094,379 @@ function App() {
   const [guideSection, setGuideSection] = useState<GuideSection>("fundamentos");
   const [ambientMusic, setAmbientMusic] = useState<HTMLAudioElement | null>(null);
 
-  const issues = useMemo(() => validateTeam({ ...team, mode }), [team, mode]);
   const resolved = useMemo(() => resolveTeam({ ...team, mode }), [team, mode]);
+  const editorTeam = teamEditorContext === "pvp" ? pvpTeam : team;
+  const editorMode: BattleMode = teamEditorContext === "pvp" ? "pvp" : mode;
+  const editorIssues = useMemo(
+    () => validateTeam({ ...editorTeam, mode: editorMode }),
+    [editorTeam, editorMode],
+  );
+  const editorResolved = useMemo(
+    () => resolveTeam({ ...editorTeam, mode: editorMode }),
+    [editorTeam, editorMode],
+  );
+  const myPvpParticipant = pvpLobby?.participants.find((participant) => participant.sessionId === pvpRoom?.sessionId);
+  const myPvpTeamSubmitted = Boolean(myPvpParticipant && myPvpParticipant.team.length === 4);
+  const isPvpHost = Boolean(myPvpParticipant?.isHost);
+  const isPvpCombat = pvpBattle !== null || (
+    pvpMyRole !== "spectator" && pvpLobby?.phase === "combat"
+  );
+  const pvpPlayerSide: SideId = pvpMyRole === "guest" ? "b" : "a";
+  const activePvpCombatant = pvpBattle?.combatants.find((combatant) => combatant.id === pvpBattle.activeId);
+  const canActInPvp = (pvpMyRole === "host" || pvpMyRole === "guest")
+    && activePvpCombatant?.side === pvpPlayerSide;
+  const keepPvpConnection = screen === "pvp"
+    || (screen === "team" && teamEditorContext === "pvp")
+    || (screen === "combat" && isPvpCombat);
   const selectedSiegeBoss = siegeBosses.find((boss) => boss.id === selectedSiegeBossId) ?? siegeBosses[0];
+  const combatScreenBattle = isPvpCombat ? pvpBattle : battle;
+
+  useEffect(() => {
+    if (!keepPvpConnection) return;
+
+    let cancelled = false;
+    let activeRoom: Awaited<ReturnType<typeof connectToConnectionRoom>> = null;
+    void connectToConnectionRoom(
+      setPvpStatus,
+      (state) => setConnectedPlayers(state.connectedPlayers),
+    ).then((room) => {
+      if (cancelled) {
+        if (room) void room.leave();
+        return;
+      }
+      activeRoom = room;
+    });
+
+    return () => {
+      cancelled = true;
+      if (activeRoom) void activeRoom.leave();
+    };
+  }, [keepPvpConnection]);
 
   function updateMode(next: BattleMode) {
     setMode(next);
     setTeam((current) => ({ ...current, mode: next }));
   }
 
+  function watchPvpState(room: Awaited<ReturnType<typeof createPrivatePvpRoom>>) {
+    setPvpRoom(room);
+    setPvpBattle(null);
+    setPvpBattlePresentation(null);
+    pvpBattleStartedRef.current = false;
+    setPvpMyRole(null);
+    const readState = (state: unknown) => {
+      const lobby = state as Partial<PvpLobbyState>;
+      const participants = Array.from(lobby.participants ?? []) as PvpParticipantSnapshot[];
+      const currentParticipant = participants.find((participant) => participant.sessionId === room.sessionId);
+      setPvpMyRole(currentParticipant?.role ?? null);
+      setPvpLobby({
+        code: String(lobby.code ?? room.roomId),
+        phase: lobby.phase === "combat" || lobby.phase === "countdown" ? lobby.phase : "preparation",
+        countdown: Number(lobby.countdown ?? 0),
+        playerCount: Number(lobby.playerCount ?? 0),
+        spectatorCount: Number(lobby.spectatorCount ?? 0),
+        participants,
+      });
+    };
+    readState(room.state);
+    room.onStateChange(readState);
+    room.onMessage("pvp:error", (payload: { message?: string }) => {
+      setPvpError(payload.message ?? "A operação do lobby foi recusada pelo servidor.");
+    });
+    room.onMessage("pvp:notice", (payload: { message?: string }) => {
+      setPvpNotice(payload.message ?? "A preparação terminou.");
+    });
+    room.onMessage("pvp:team-saved", () => {
+      setPvpError("");
+      setPvpTeamError("");
+      setPvpNotice("Equipe validada e compartilhada no lobby.");
+    });
+    room.onMessage("pvp:battle-presentation", (presentation: PvpBattlePresentation) => {
+      if (
+        typeof presentation?.music !== "string"
+        || typeof presentation.background !== "string"
+      ) {
+        setPvpError("O servidor enviou dados de apresentação de batalha inválidos.");
+        return;
+      }
+      setPvpBattlePresentation(presentation);
+      setCurrentEncounterBackground(presentation.background);
+      setCurrentEncounterTitle("Combate PvP Online");
+      playBattleMusic(presentation.music);
+    });
+    room.onMessage("pvp:battle-state", (snapshot: PvpBattleSnapshot) => {
+      setPvpBattle(structuredClone(snapshot));
+      setCurrentEncounterTitle("Combate PvP Online");
+      setSiegeRun(null);
+      setPvpError("");
+      if (!pvpBattleStartedRef.current) {
+        pvpBattleStartedRef.current = true;
+        setScreen("combat");
+      }
+    });
+    room.onMessage("pvp:role", (payload: { role?: string; isHost?: boolean }) => {
+      if (payload.role !== "host" && payload.role !== "guest" && payload.role !== "spectator") return;
+      setPvpMyRole(payload.role);
+      setPvpNotice(payload.isHost
+        ? `Você agora é o HOST e está ${payload.role === "spectator" ? "assistindo" : "jogando"}.`
+        : payload.role === "spectator"
+          ? "Você agora está assistindo à sala."
+          : `Você foi promovido a jogador ${payload.role === "host" ? "1" : "2"}.`);
+    });
+    room.onMessage("pvp:kicked", (payload: { message?: string }) => {
+      setPvpNotice(payload.message ?? "Você foi removido da sala pelo HOST.");
+    });
+    room.onLeave((code) => {
+      if (code === 4000) {
+        stopBattleMusic();
+        setPvpRoom(null);
+        setPvpBattle(null);
+        setPvpBattlePresentation(null);
+        setPvpLobby(null);
+        setPvpMyRole(null);
+        setPvpMenuView("menu");
+        setScreen("pvp");
+      }
+    });
+    room.send("pvp:sync");
+  }
+
+  async function completePvpEntry(request: PvpEntryRequest, identity: AnonymousIdentity) {
+    setPvpError("");
+    setPvpNotice("");
+    if (pvpStatus !== "connected") {
+      setPvpError("Conecte-se ao servidor antes de realizar operações multiplayer.");
+      return;
+    }
+    try {
+      const room = request.kind === "create"
+        ? await createPrivatePvpRoom(identity)
+        : await joinPrivatePvpRoom(request.code, identity);
+      watchPvpState(room);
+    } catch (error) {
+      setPvpError(error instanceof Error ? error.message : "Não foi possível entrar na sala.");
+    }
+  }
+
+  function beginPvpEntry(request: PvpEntryRequest) {
+    setPvpError("");
+    if (anonymousIdentity) {
+      void completePvpEntry(request, anonymousIdentity);
+      return;
+    }
+    setPendingPvpEntry(request);
+    setIdentityName("");
+    setIdentityAvatarId("pip-adventure");
+    setIdentityEditorOpen(true);
+  }
+
+  function beginJoinPvpRoom() {
+    const code = pvpJoinCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+      setPvpError("Informe um código válido com 6 caracteres.");
+      return;
+    }
+    beginPvpEntry({ kind: "join", code });
+  }
+
+  function editAnonymousIdentity() {
+    setPendingPvpEntry(null);
+    setIdentityName(anonymousIdentity?.displayName ?? "");
+    setIdentityAvatarId(anonymousIdentity?.avatarId ?? "pip-adventure");
+    setIdentityEditorOpen(true);
+    setPvpError("");
+  }
+
+  function cancelIdentityEditor() {
+    setIdentityEditorOpen(false);
+    setPendingPvpEntry(null);
+    setPvpError("");
+  }
+
+  async function confirmAnonymousIdentity() {
+    const displayName = identityName.trim();
+    if (Array.from(displayName).length < 1 || Array.from(displayName).length > 20) {
+      setPvpError("O nome deve ter entre 1 e 20 caracteres.");
+      return;
+    }
+    if (/[\u0000-\u001f\u007f]/.test(displayName)) {
+      setPvpError("O nome não pode conter caracteres de controle.");
+      return;
+    }
+    const avatarExists = [...pipVariations, ...companions].some((character) => character.id === identityAvatarId);
+    if (!avatarExists) {
+      setPvpError("Selecione um avatar válido.");
+      return;
+    }
+
+    const identity: AnonymousIdentity = {
+      displayName,
+      avatarId: identityAvatarId,
+      sessionToken: anonymousIdentity?.sessionToken ?? createSessionToken(),
+    };
+    try {
+      saveIdentity(identity);
+      setAnonymousIdentity(identity);
+      setIdentityEditorOpen(false);
+      setPvpError("");
+      if (pendingPvpEntry) await completePvpEntry(pendingPvpEntry, identity);
+      setPendingPvpEntry(null);
+    } catch (error) {
+      setPvpError(error instanceof Error ? error.message : "Não foi possível salvar sua identidade neste navegador.");
+    }
+  }
+
+  async function handleLeavePvpRoom() {
+    if (pvpRoom) await pvpRoom.leave();
+    stopBattleMusic();
+    setPvpRoom(null);
+    setPvpBattle(null);
+    setPvpBattlePresentation(null);
+    pvpBattleStartedRef.current = false;
+    setPvpMyRole(null);
+    setPvpLobby(null);
+    setPvpNotice("");
+    setPvpMenuView("menu");
+  }
+
+  async function handleBackFromPvp() {
+    if (identityEditorOpen) {
+      cancelIdentityEditor();
+      return;
+    }
+    if (pvpMenuView !== "menu") {
+      setPvpMenuView("menu");
+      setPvpError("");
+      setPvpJoinCode("");
+      return;
+    }
+    if (pvpRoom && !window.confirm("Deseja sair da sala multiplayer?")) return;
+    if (pvpRoom) await handleLeavePvpRoom();
+    setScreen("menu");
+  }
+
+  async function handleCopyInvite() {
+    if (!pvpLobby?.code) return;
+    try {
+      await navigator.clipboard.writeText(pvpLobby.code);
+      setPvpNotice("Código do convite copiado.");
+    } catch (error) {
+      setPvpError(error instanceof Error ? `Não foi possível copiar o convite: ${error.message}` : "Não foi possível copiar o convite.");
+    }
+  }
+
+  function handlePvpReady() {
+    if (pvpStatus !== "connected" || !pvpRoom || !pvpLobby || !pvpMyRole || pvpMyRole === "spectator") return;
+    pvpRoom.send("pvp:ready", { ready: !myPvpParticipant?.ready });
+    setPvpError("");
+  }
+
+  function handleStartPvp() {
+    if (pvpStatus !== "connected" || !pvpRoom || !isPvpHost) return;
+    pvpRoom.send("pvp:start");
+    setPvpError("");
+  }
+
+  function handleAssignPvpRole(sessionId: string, role: PvpParticipantSnapshot["role"]) {
+    if (pvpStatus !== "connected" || !pvpRoom || !isPvpHost || pvpLobby?.phase !== "preparation") return;
+    pvpRoom.send("pvp:assign-role", { sessionId, role });
+    setPvpError("");
+  }
+
+  function handleKickPvpParticipant(sessionId: string) {
+    if (pvpStatus !== "connected" || !pvpRoom || !isPvpHost) return;
+    if (!window.confirm("Deseja remover este usuário da sala?")) return;
+    pvpRoom.send("pvp:kick", { sessionId });
+    setPvpError("");
+  }
+
+  function openPvpTeamEditor() {
+    if (
+      pvpStatus !== "connected"
+      || !pvpRoom
+      || !pvpLobby
+      || pvpLobby.phase !== "preparation"
+      || !pvpMyRole
+      || pvpMyRole === "spectator"
+    ) {
+      setPvpError("Somente jogadores conectados podem montar uma equipe.");
+      return;
+    }
+    const savedTeam = myPvpParticipant?.team;
+    const savedMembers = savedTeam && pvpTeamSelectionFromSnapshot(savedTeam);
+    if (savedMembers) {
+      setPvpTeam((previous) => ({ ...previous, mode: "pvp", members: savedMembers }));
+    }
+    setTeamEditorContext("pvp");
+    setPvpTeamError("");
+    setPvpError("");
+    setScreen("team");
+  }
+
+  function savePvpTeam() {
+    if (
+      pvpStatus !== "connected"
+      || !pvpRoom
+      || !pvpLobby
+      || pvpLobby.phase !== "preparation"
+      || !pvpMyRole
+      || pvpMyRole === "spectator"
+    ) {
+      setPvpTeamError("A conexão com a sala foi perdida. Reconecte-se antes de enviar a equipe.");
+      return;
+    }
+    const pvpSelection: TeamSelection = { ...pvpTeam, mode: "pvp" };
+    const teamIssues = validateTeam(pvpSelection);
+    if (teamIssues.length > 0) {
+      setPvpTeamError(teamIssues.map((issue) => issue.message).join(" "));
+      return;
+    }
+    pvpRoom.send("pvp:team", { members: pvpSelection.members });
+    setPvpTeamError("");
+    setPvpNotice("Enviando equipe para validação do servidor…");
+    setScreen("pvp");
+  }
+
   function updateMember(index: number, patch: Partial<TeamSelection["members"][number]>) {
-    const current = team.members[index];
-    setTeam((previous) => setTeamMember(previous, index, { ...current, ...patch }));
+    const current = editorTeam.members[index];
+    if (teamEditorContext === "pvp") {
+      setPvpTeam((previous) => setTeamMember(
+        { ...previous, mode: "pvp" },
+        index,
+        { ...current, ...patch },
+      ));
+      setPvpTeamError("");
+      return;
+    }
+    setTeam((previous) => setTeamMember(
+      { ...previous, mode },
+      index,
+      { ...current, ...patch },
+    ));
+  }
+
+  function playBattleMusic(track: string) {
+    const audio = new Audio(`${import.meta.env.BASE_URL}music/${encodeURIComponent(track)}`);
+    audio.loop = true;
+    audio.volume = musicVolume;
+    setBattleMusic((current) => {
+      if (current) {
+        current.pause();
+        current.currentTime = 0;
+      }
+      return audio;
+    });
+    void audio.play().catch(() => undefined);
+  }
+
+  function stopBattleMusic() {
+    setBattleMusic((current) => {
+      if (current) {
+        current.pause();
+        current.currentTime = 0;
+      }
+      return null;
+    });
   }
 
   function launchBattle(
@@ -1145,7 +1483,7 @@ function App() {
       seed: 26062026,
       combatants: [
         ...resolved.members.map((member) => ({
-          ...buildPlayerCombatant(member),
+          ...buildPlayerCombatant(member, "a"),
           startingEffects: playerStartingEffects,
         })),
         ...combatants,
@@ -1161,8 +1499,6 @@ function App() {
     setCurrentEncounterBackground(background);
     setBattle(started);
 
-    const base = import.meta.env.BASE_URL;
-
     const tracks = [
       "Raccoon Quest.mp3",
       "Raccoon Quest (Forest).mp3",
@@ -1175,13 +1511,7 @@ function App() {
     ];
 
     const selectedTrack = music ?? tracks[Math.floor(Math.random() * tracks.length)];
-
-    const audio = new Audio(`${base}music/${encodeURIComponent(selectedTrack)}`);
-    audio.loop = true;
-    audio.volume = musicVolume;
-
-    void audio.play().catch(() => undefined);
-    setBattleMusic(audio);
+    playBattleMusic(selectedTrack);
     setScreen("combat");
   }
 
@@ -1224,26 +1554,47 @@ function App() {
   }, [battleMusic, musicVolume]);
 
   useEffect(() => {
-    if (battle?.phase === "ended" && battleMusic) {
-      battleMusic.pause();
-      battleMusic.currentTime = 0;
-      setBattleMusic(null);
+    const activeBattle = isPvpCombat ? pvpBattle : battle;
+    if (activeBattle?.phase === "ended" && battleMusic) {
+      stopBattleMusic();
     }
-  }, [battle, battleMusic]);
+  }, [battle, battleMusic, isPvpCombat, pvpBattle]);
 
   function exitCombat() {
+    if (isPvpCombat) {
+      stopBattleMusic();
+      setScreen("pvp");
+      return;
+    }
     if (battle?.phase !== "ended" && !window.confirm("Deseja abandonar o combate? Sair agora contará como desistência.")) {
       return;
     }
     if (battleMusic) {
-      battleMusic.pause();
-      battleMusic.currentTime = 0;
-      setBattleMusic(null);
+      stopBattleMusic();
     }
     setScreen(siegeRun ? "siege" : "team");
   }
 
   function applyPlayerAction(abilityId: string | null, requestedTargetId?: string) {
+    if (isPvpCombat) {
+      if (!pvpBattle || pvpBattle.phase === "ended" || !pvpRoom || !pvpMyRole || pvpMyRole === "spectator") return;
+      const active = pvpBattle.combatants.find((combatant) => combatant.id === pvpBattle.activeId);
+      if (!active || active.side !== pvpPlayerSide) return;
+      if (abilityId === null) {
+        pvpRoom.send("pvp:action", { kind: "pass" });
+      } else {
+        const ability = active.abilities.find((candidate) => candidate.id === abilityId);
+        if (!ability) return;
+        const targetId = requestedTargetId ?? (ability.target === "self" ? active.id : undefined);
+        pvpRoom.send("pvp:action", {
+          kind: "ability",
+          abilityId,
+          ...(targetId ? { targetId } : {}),
+        });
+      }
+      setPvpError("");
+      return;
+    }
     if (!battle || battle.phase === "ended") return;
     if (!battle.activeId) {
       return;
@@ -1583,10 +1934,21 @@ function App() {
           <div className="mode-grid">
             <ModeCard
               title="PvE"
-              description="Monte uma equipe e lute contra encontros locais com o motor determinístico."
+              description="Monte uma equipe e lute contra encontros locais."
               enabled
-              selected={mode === "pve"}
-              onClick={() => updateMode("pve")}
+              selected={false}
+              onClick={() => {
+                setTeamEditorContext("pve");
+                updateMode("pve");
+                setScreen("team");
+              }}
+            />
+            <ModeCard
+              title="PvP Online"
+              description="Conecte-se ao servidor e prepare partidas multiplayer por sala privada."
+              enabled
+              selected={false}
+              onClick={() => setScreen("pvp")}
             />
             <ModeCard
               title="Guia do jogo"
@@ -1597,28 +1959,372 @@ function App() {
             />
           </div>
           <div className="menu-actions">
-            <button className="primary" type="button" onClick={() => setScreen("team")}>
-              Montar equipe
-            </button>
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
           </div>
+        </section>
+      )}
+
+      {screen === "pvp" && (
+        <section className="pvp-screen">
+          <header className="topbar">
+            <button className="back" type="button" onClick={() => void handleBackFromPvp()}>
+              ← {pvpMenuView !== "menu" ? "Menu PvP" : "Voltar"}
+            </button>
+            <div>
+              <p className="eyebrow">Multiplayer</p>
+              <h1>Raccoon Quest — PvP Online</h1>
+            </div>
+            <PvpConnectionStatus status={pvpStatus} />
+            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
+          </header>
+
+          {identityEditorOpen && (
+            <section className="pvp-identity-card">
+              <p className="eyebrow">Identidade anônima</p>
+              <h2>Como você aparecerá na sala</h2>
+              <label className="pvp-identity-name">
+                Nome de exibição
+                <input
+                  value={identityName}
+                  maxLength={20}
+                  onChange={(event) => setIdentityName(event.target.value)}
+                  placeholder="Seu apelido"
+                />
+              </label>
+              <span className="eyebrow">Escolha um avatar</span>
+              <div className="pvp-avatar-grid">
+                {[...pipVariations, ...companions].map((character) => (
+                  <button
+                    className={`pvp-avatar-option${identityAvatarId === character.id ? " selected" : ""}`}
+                    type="button"
+                    key={character.id}
+                    aria-pressed={identityAvatarId === character.id}
+                    onClick={() => setIdentityAvatarId(character.id)}
+                  >
+                    <Sprite id={character.id} name={character.name} />
+                    <span>{character.name}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="pvp-identity-preview">
+                <Sprite
+                  id={identityAvatarId}
+                  name={findCharacterRecord(identityAvatarId)?.name ?? identityAvatarId}
+                />
+                <div>
+                  <small>Prévia</small>
+                  <strong>{identityName.trim() || "Seu apelido"}</strong>
+                </div>
+              </div>
+              <div className="pvp-identity-actions">
+                <button
+                  className="primary"
+                  type="button"
+                  disabled={pvpStatus !== "connected"}
+                  onClick={() => void confirmAnonymousIdentity()}
+                >
+                  Confirmar identidade
+                </button>
+                <button className="back" type="button" onClick={cancelIdentityEditor}>
+                  Cancelar
+                </button>
+              </div>
+            </section>
+          )}
+
+          {!identityEditorOpen && anonymousIdentity && !pvpLobby && (
+            <div className="pvp-current-identity">
+              <Sprite
+                id={anonymousIdentity.avatarId}
+                name={findCharacterRecord(anonymousIdentity.avatarId)?.name ?? anonymousIdentity.avatarId}
+              />
+              <span>Você aparecerá como <strong>{anonymousIdentity.displayName}</strong></span>
+              <button className="back" type="button" onClick={editAnonymousIdentity}>Editar identidade</button>
+            </div>
+          )}
+
+          {pvpLobby ? (
+            <section className="pvp-lobby-card">
+              <header className="pvp-lobby-heading">
+                <div>
+                  <p className="eyebrow">Raccoon Quest Battle LAB — Preparação PvP</p>
+                  <h2>SALA: {pvpLobby.code}</h2>
+                </div>
+                <button className="primary" type="button" onClick={() => void handleCopyInvite()}>
+                  Copiar convite
+                </button>
+              </header>
+
+              <div className="pvp-lobby-summary">
+                <span>Jogadores conectados: <strong>{pvpLobby.playerCount} / 2</strong></span>
+                <span>Espectadores: <strong>{pvpLobby.spectatorCount}</strong></span>
+                <span>Estado: <strong>
+                  {pvpLobby.phase === "preparation" ? "Preparação"
+                    : pvpLobby.phase === "countdown" ? `Início em ${pvpLobby.countdown}`
+                      : "Combate"}
+                </strong></span>
+              </div>
+
+              <div className="pvp-player-slots">
+                {(["host", "guest"] as const).map((role, index) => {
+                  const participant = pvpLobby.participants.find((entry) => entry.role === role);
+                  return (
+                    <article className="pvp-player-slot" key={role}>
+                      <header>
+                        <span>JOGADOR {index + 1}</span>
+                        <strong>{participant?.isHost ? "HOST · MODERADOR" : `JOGADOR ${index + 1}`}</strong>
+                      </header>
+                      {participant?.connected ? (
+                        <div className="pvp-player-identity">
+                          <Sprite
+                            id={participant.avatarId}
+                            name={findCharacterRecord(participant.avatarId)?.name ?? participant.avatarId}
+                          />
+                          <strong>{participant.displayName}</strong>
+                        </div>
+                      ) : (
+                        <p className="pvp-slot-status">
+                          AGUARDANDO JOGADOR
+                        </p>
+                      )}
+                      <div className="pvp-team-placeholder">
+                        <strong>Equipe do jogador</strong>
+                        <PvpTeamPreview team={participant?.team ?? []} />
+                      </div>
+                      <p className="pvp-player-status">
+                        Conexão: <strong>{participant?.connected ? "CONECTADO" : "AGUARDANDO"}</strong>
+                      </p>
+                      <p className="pvp-player-status">
+                        Prontidão: <strong>{participant?.connected ? participant.ready ? "PRONTO" : "NÃO PRONTO" : "—"}</strong>
+                      </p>
+                      {isPvpHost && pvpLobby.phase === "preparation" && participant?.connected && (
+                        <div className="pvp-participant-controls">
+                          <button type="button" onClick={() => handleAssignPvpRole(participant.sessionId, "spectator")}>
+                            Tornar espectador
+                          </button>
+                          {!participant.isHost && (
+                            <button type="button" onClick={() => handleKickPvpParticipant(participant.sessionId)}>
+                              Expulsar
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {isPvpHost && pvpLobby.phase !== "preparation" && participant?.connected && !participant.isHost && (
+                        <button
+                          className="pvp-participant-remove"
+                          type="button"
+                          onClick={() => handleKickPvpParticipant(participant.sessionId)}
+                        >
+                          Expulsar
+                        </button>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+
+              <section className="pvp-spectator-list">
+                <header>
+                  <h3>Espectadores</h3>
+                  <span>{pvpLobby.spectatorCount}</span>
+                </header>
+                {pvpLobby.participants.filter((participant) => participant.role === "spectator").length > 0 ? (
+                  <div className="pvp-participants">
+                    {pvpLobby.participants.filter((participant) => participant.role === "spectator").map((participant) => (
+                      <article className="pvp-participant" key={participant.sessionId}>
+                        <Sprite
+                          id={participant.avatarId}
+                          name={findCharacterRecord(participant.avatarId)?.name ?? participant.avatarId}
+                        />
+                        <div>
+                          <strong>{participant.displayName}</strong>
+                          <span>{participant.isHost ? "HOST · MODERADOR" : "ESPECTADOR"}{participant.connected ? "" : " · DESCONECTADO"}</span>
+                        </div>
+                        {isPvpHost && pvpLobby.phase === "preparation" && participant.connected && (
+                          <div className="pvp-participant-controls">
+                            {!pvpLobby.participants.some((entry) => entry.role === "host") && (
+                              <button type="button" onClick={() => handleAssignPvpRole(participant.sessionId, "host")}>
+                                Promover a jogador 1
+                              </button>
+                            )}
+                            {!pvpLobby.participants.some((entry) => entry.role === "guest") && (
+                              <button type="button" onClick={() => handleAssignPvpRole(participant.sessionId, "guest")}>
+                                Promover a jogador 2
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {isPvpHost && participant.connected && !participant.isHost && (
+                          <button
+                            className="pvp-participant-remove"
+                            type="button"
+                            onClick={() => handleKickPvpParticipant(participant.sessionId)}
+                          >
+                            Expulsar
+                          </button>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                ) : <p>Nenhum espectador conectado.</p>}
+              </section>
+
+              {pvpLobby.phase === "countdown" && (
+                <p className="pvp-countdown" aria-live="polite">A batalha começa em {pvpLobby.countdown}…</p>
+              )}
+              {pvpLobby.phase === "combat" && pvpMyRole !== "spectator" && (
+                <p className="pvp-phase-note" role="status">
+                  Combate iniciado e sincronizado pelo servidor.
+                </p>
+              )}
+              {pvpMyRole === "spectator" && pvpLobby.phase !== "preparation" && (
+                <p className="pvp-phase-note">
+                  {pvpLobby.phase === "combat" ? "Você está assistindo à batalha ao vivo." : "Você está acompanhando a preparação."}
+                </p>
+              )}
+              {pvpLobby.phase === "combat" && pvpBattle && (
+                <button
+                  className="primary"
+                  type="button"
+                  onClick={() => {
+                    if (pvpBattlePresentation) playBattleMusic(pvpBattlePresentation.music);
+                    setScreen("combat");
+                  }}
+                >
+                  Voltar à batalha
+                </button>
+              )}
+
+              <div className="pvp-lobby-actions">
+                {pvpMyRole !== "spectator" && pvpLobby.phase === "preparation" && (
+                  <>
+                    <button
+                      className="back"
+                      type="button"
+                      disabled={pvpStatus !== "connected"}
+                      onClick={openPvpTeamEditor}
+                    >
+                      {myPvpTeamSubmitted ? "Editar equipe" : "Montar equipe"}
+                    </button>
+                    <button
+                      className="primary"
+                      type="button"
+                      disabled={pvpStatus !== "connected" || !myPvpTeamSubmitted}
+                      onClick={handlePvpReady}
+                    >
+                      {myPvpParticipant?.ready ? "Cancelar prontidão" : "Pronto"}
+                    </button>
+                  </>
+                )}
+                {isPvpHost && pvpLobby.phase === "preparation" && (
+                  <button
+                    className="primary"
+                    type="button"
+                    disabled={
+                      pvpStatus !== "connected"
+                      || !pvpLobby.participants.some((participant) => participant.role === "host" && participant.team.length === 4)
+                      || !pvpLobby.participants.some((participant) => participant.role === "guest" && participant.team.length === 4)
+                      || !pvpLobby.participants.some((participant) => participant.role === "host" && participant.connected && participant.ready)
+                      || !pvpLobby.participants.some((participant) => participant.role === "guest" && participant.connected && participant.ready)
+                    }
+                    onClick={handleStartPvp}
+                  >
+                    Iniciar batalha
+                  </button>
+                )}
+                <button
+                  className="back"
+                  type="button"
+                  onClick={() => {
+                    if (pvpMyRole === "spectator" && pvpLobby.phase !== "preparation" && !pvpRoom) {
+                      setPvpLobby(null);
+                      setPvpMyRole(null);
+                      setPvpNotice("");
+                      setScreen("menu");
+                      return;
+                    }
+                    if (window.confirm("Deseja sair da sala multiplayer?")) void handleLeavePvpRoom();
+                  }}
+                >
+                  {pvpMyRole === "spectator" && pvpLobby.phase !== "preparation" && !pvpRoom
+                    ? "Voltar ao menu" : "Sair da sala"}
+                </button>
+              </div>
+            </section>
+          ) : !identityEditorOpen && (
+            <div className="pvp-actions">
+              {pvpMenuView === "menu" ? (
+                <div className="pvp-option-grid">
+                  <button
+                    className="pvp-option-card"
+                    type="button"
+                    disabled={pvpStatus !== "connected"}
+                    onClick={() => beginPvpEntry({ kind: "create" })}
+                  >
+                    <strong>Criar sala</strong>
+                    <span>Abra uma sala privada e convide outro jogador.</span>
+                  </button>
+                  <button
+                    className="pvp-option-card"
+                    type="button"
+                    disabled={pvpStatus !== "connected"}
+                    onClick={() => { setPvpMenuView("join"); setPvpError(""); }}
+                  >
+                    <strong>Entrar em sala</strong>
+                    <span>O primeiro a entrar ocupa a segunda vaga de jogador; os próximos assistem automaticamente, inclusive durante a batalha.</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="pvp-code-entry">
+                  <label htmlFor="pvp-room-code">Código da sala</label>
+                  <input
+                    id="pvp-room-code"
+                    value={pvpJoinCode}
+                    maxLength={6}
+                    onChange={(event) => setPvpJoinCode(event.target.value.toUpperCase())}
+                    placeholder="ABC234"
+                    autoComplete="off"
+                  />
+                  <small>A sala atribui automaticamente a vaga disponível; entradas seguintes assistem à preparação e à batalha.</small>
+                  <button
+                    className="primary"
+                    type="button"
+                    disabled={pvpStatus !== "connected"}
+                    onClick={beginJoinPvpRoom}
+                  >
+                    Entrar na sala
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {pvpError && <p className="pvp-error">{pvpError}</p>}
+          {pvpNotice && <p className="pvp-notice" role="status">{pvpNotice}</p>}
         </section>
       )}
 
       {screen === "team" && (
         <section className="team-screen">
           <header className="topbar">
-            <button className="back" type="button" onClick={() => setScreen("menu")}>← Voltar</button>
+            <button
+              className="back"
+              type="button"
+              onClick={() => setScreen(teamEditorContext === "pvp" ? "pvp" : "menu")}
+            >
+              {teamEditorContext === "pvp" ? "← Voltar ao lobby" : "← Voltar"}
+            </button>
             <div>
-              <p className="eyebrow">{mode === "pve" ? "PvE Solo" : mode.toUpperCase()}</p>
+              <p className="eyebrow">{editorMode === "pve" ? "PvE Solo" : editorMode.toUpperCase()}</p>
               <h1>Montagem da equipe</h1>
             </div>
+            {teamEditorContext === "pvp" && <PvpConnectionStatus status={pvpStatus} />}
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
 
           <div className="team-layout">
             <div className="slots">
-              {team.members.map((member, index) => {
+              {editorTeam.members.map((member, index) => {
                 const pip = index === 0;
                 const selectedHat = hats.find((hat) => hat.id === member.hatId);
                 const memberWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
@@ -1693,18 +2399,18 @@ function App() {
 
             <aside className="validation-panel">
 
-              {issues.length === 0 ? (
+              {editorIssues.length === 0 ? (
                 <p className="ok"></p>
               ) : (
                 <ul>
-                  {issues.map((issue) => (
+                  {editorIssues.map((issue) => (
                     <li key={`${issue.code}-${issue.memberIndex ?? ""}`}>{issue.message}</li>
                   ))}
                 </ul>
               )}
-              {resolved && (
+              {editorResolved && (
                 <div className="team-summary">
-                  {resolved.members.map((member) => (
+                  {editorResolved.members.map((member) => (
                     <article className="resolved-member" key={member.characterId}>
                       <strong>{member.characterName}</strong>
                       <span className="resolved-class">{member.class}</span>
@@ -1742,20 +2448,32 @@ function App() {
             </aside>
           </div>
           <footer className="team-start-bar">
-            <button
-              className="primary"
-              type="button"
-              disabled={!resolved}
-              onClick={() => setScreen("encounters")}
-            >
-              Escolher cenário
-            </button>
+            {teamEditorContext === "pvp" ? (
+              <button
+                className="primary"
+                type="button"
+                disabled={!editorResolved || pvpStatus !== "connected" || !pvpRoom}
+                onClick={savePvpTeam}
+              >
+                Enviar equipe ao lobby
+              </button>
+            ) : (
+              <button
+                className="primary"
+                type="button"
+                disabled={!editorResolved}
+                onClick={() => setScreen("encounters")}
+              >
+                Escolher cenário
+              </button>
+            )}
           </footer>
+          {teamEditorContext === "pvp" && pvpTeamError && <p className="pvp-error">{pvpTeamError}</p>}
           {picker && (
             <CatalogPicker
               picker={picker}
-              team={team}
-              mode={mode}
+              team={editorTeam}
+              mode={editorMode}
               onClose={() => setPicker(null)}
               onSelect={(memberPatch) => {
                 updateMember(picker.index, memberPatch);
@@ -1897,15 +2615,21 @@ function App() {
         </section>
       )}
 
-      {screen === "combat" && battle && (
+      {screen === "combat" && combatScreenBattle && (
         <CombatScreen
-          battle={battle}
+          battle={combatScreenBattle}
           encounterTitle={currentEncounterTitle}
           background={currentEncounterBackground}
           applyAction={applyPlayerAction}
           onExit={exitCombat}
           musicVolume={musicVolume}
           setMusicVolume={setMusicVolume}
+          isPvp={Boolean(isPvpCombat)}
+          canAct={canActInPvp}
+          isSpectator={pvpMyRole === "spectator"}
+          playerSide={pvpPlayerSide}
+          pvpStatus={pvpStatus}
+          pvpError={isPvpCombat ? pvpError : undefined}
           siegeRun={siegeRun ? {
             bossName: siegeBosses.find((boss) => boss.id === siegeRun.bossId)?.name ?? "Chefe do Cerco",
             ascension: siegeRun.ascension,
@@ -1941,6 +2665,12 @@ function CombatScreen({
   onExit,
   musicVolume,
   setMusicVolume,
+  isPvp,
+  canAct,
+  isSpectator,
+  playerSide,
+  pvpStatus,
+  pvpError,
   siegeRun,
   onContinueSiege,
 }: {
@@ -1951,6 +2681,12 @@ function CombatScreen({
   onExit: () => void;
   musicVolume: number;
   setMusicVolume: (volume: number) => void;
+  isPvp: boolean;
+  canAct: boolean;
+  isSpectator: boolean;
+  playerSide: SideId;
+  pvpStatus: MultiplayerStatus;
+  pvpError?: string;
   siegeRun?: { bossName: string; ascension: number };
   onContinueSiege?: () => void;
 }) {
@@ -1963,8 +2699,8 @@ function CombatScreen({
   const combatantsOnField = battle.combatants.filter((combatant) =>
     combatant.summonOwnerId === undefined || combatant.alive,
   );
-  const enemiesInBattle = combatantsOnField.filter((combatant) => combatant.side === "b");
-  const allies = combatantsOnField.filter((combatant) => combatant.side === "a");
+  const enemiesInBattle = combatantsOnField.filter((combatant) => combatant.side !== playerSide);
+  const allies = combatantsOnField.filter((combatant) => combatant.side === playerSide);
   const tacticalAnalysisAvailable = allies.some((ally) =>
     ally.alive && ally.passives.includes(equipmentPassiveId("oculos-natacao")),
   );
@@ -2047,7 +2783,7 @@ function CombatScreen({
     ? [{ combatantId: active.id, round: battle.round, roundBoundaryBefore: false }, ...futureTurns.slice(0, 6)]
     : previewedTurns;
   const forecastActionsByCombatant = new Map<string, number>();
-  const activeCharacter = active ? findCharacterRecord(active.id) : undefined;
+  const activeCharacter = active ? findCharacterRecord(active.spriteId) : undefined;
   const activePassives = activeCharacter?.abilities.filter((ability) => ability.kind === "passive") ?? [];
   const copiedPassives = active?.borrowedPassives
     .map(findAbilityRecord)
@@ -2381,7 +3117,7 @@ function CombatScreen({
 
   return (
     <section
-      className="combat-screen"
+      className={`combat-screen${isPvp ? " pvp-combat-transition" : ""}`}
       style={{
         backgroundColor: "#000",
         backgroundImage: backgroundUrl
@@ -2392,11 +3128,18 @@ function CombatScreen({
       }}
     >
       <header className="combat-header">
-        <button className="back" type="button" onClick={onExit}>{siegeRun ? "← Cerco" : "← Equipe"}</button>
+        <button className="back" type="button" onClick={onExit}>
+          {isPvp ? "← Sala PvP" : siegeRun ? "← Cerco" : "← Equipe"}
+        </button>
         <div>
-          <p className="eyebrow">{siegeRun ? `Cerco · Ascensão ${siegeRun.ascension} · Rodada ${battle.round}` : `Batalha de teste · Rodada ${battle.round}`}</p>
+          <p className="eyebrow">
+            {isPvp ? `PvP Online · Rodada ${battle.round}`
+              : siegeRun ? `Cerco · Ascensão ${siegeRun.ascension} · Rodada ${battle.round}`
+                : `Batalha de teste · Rodada ${battle.round}`}
+          </p>
           <h1>{battle.phase === "ended" ? "Combate encerrado" : encounterTitle}</h1>
         </div>
+        {isPvp && <PvpConnectionStatus status={pvpStatus} />}
         <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
       </header>
 
@@ -2426,7 +3169,7 @@ function CombatScreen({
                         <span className="battle-history-participants">
                           {entry.combatants.map((combatant, index) => (
                             <span
-                              className={`battle-history-avatar ${combatant.side === "a" ? "ally" : "enemy"}`}
+                              className={`battle-history-avatar ${combatant.side === playerSide ? "ally" : "enemy"}`}
                               key={`${combatant.id}-${index}`}
                               title={combatant.name}
                             >
@@ -2622,14 +3365,30 @@ function CombatScreen({
               </>
             ) : (
               <>
-                <strong>{battle.winner === "a" ? "Vitória" : battle.winner === "b" ? "Derrota" : "Empate"}</strong>
-                <button className="primary" type="button" onClick={onExit}>Voltar à equipe</button>
+                <strong>
+                  {battle.winner === "draw" ? "Empate"
+                    : isSpectator
+                      ? battle.winner === "a" ? "Vitória do Jogador 1"
+                        : battle.winner === "b" ? "Vitória do Jogador 2" : "Combate encerrado"
+                      : battle.winner === playerSide ? "Vitória"
+                        : battle.endReason === "forfeit" ? "Vitória por desistência" : "Derrota"}
+                </strong>
+                <button className="primary" type="button" onClick={onExit}>
+                  {isPvp ? "Voltar à sala" : "Voltar à equipe"}
+                </button>
               </>
             )}
           </div>
         ) : (
           <>
-            {active?.side === "a"
+            {isPvp && pvpError && <p className="pvp-error" role="alert">{pvpError}</p>}
+            {isPvp && !canAct && active && (
+              <p className="pvp-turn-wait" aria-live="polite">
+                {isSpectator ? `Assistindo à ação de ${active.name}…` : `Aguardando a ação de ${active.name}…`}
+              </p>
+            )}
+            {(!isPvp || canAct)
+              && active?.side === playerSide
               && !automaticCorvusSummon
               && !active.passives.includes("sono-eterno")
               && !active.passives.includes("sono-eterno-chefe") ? (
@@ -2692,7 +3451,7 @@ function CombatScreen({
                 )}
               </>
             ) : null}
-            {active?.side === "a" && automaticCorvusSummon && (
+            {(!isPvp || canAct) && active?.side === playerSide && automaticCorvusSummon && (
               <p className="pending-abilities" aria-live="polite">
                 {active.name} realizará sua ação automaticamente.
               </p>

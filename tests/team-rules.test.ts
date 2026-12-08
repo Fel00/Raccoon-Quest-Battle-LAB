@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createDefaultTeam,
   createInMemoryTeam,
   resolveFinalStats,
   resolveTeam,
@@ -22,6 +23,22 @@ function validTeam(): TeamSelection {
 }
 
 describe("phase 4 team rules", () => {
+  it("creates the predefined roster for PvE and PvP", () => {
+    const pveTeam = createDefaultTeam();
+    const pvpTeam = createDefaultTeam("Equipe PvP", "pvp");
+
+    expect(pveTeam.members.map((member) => member.characterId)).toEqual([
+      "pip-adventure",
+      "chirp",
+      "harold",
+      "louise",
+    ]);
+    expect(pvpTeam.members.map((member) => member.characterId)).toEqual(
+      pveTeam.members.map((member) => member.characterId),
+    );
+    expect(validateTeam(pvpTeam)).toEqual([]);
+  });
+
   it("creates an editable in-memory team", () => {
     const team = createInMemoryTeam("Exploração");
     const edited = setTeamMember(team, 1, { characterId: "chirp" });

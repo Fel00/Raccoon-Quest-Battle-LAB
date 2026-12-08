@@ -9,6 +9,7 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@colyseus/sdk": "^0.18.10",
     "@raccoon/combat-engine": "0.2.0",
     "@raccoon/game-data": "0.3.0",
     "@raccoon/game-rules": "0.4.0",

@@ -25,3 +25,4 @@ Estado atual:
 - Executar testes: `npm test`.
 - Verificar os pacotes TypeScript: `npm run typecheck`.
 - Compilar e iniciar a interface: `npm run build` e `npm run dev`.
+- Iniciar o servidor multiplayer: `npm run dev:server`.
