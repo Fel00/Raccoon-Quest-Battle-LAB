@@ -132,7 +132,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "Infestação no Celeiro",
     difficulty: "Avançado",
     description: "Ratos se multiplicam enquanto o gambá e o coelho instável espalham caos.",
-    opponentIds: ["skunk", "rato-celeiro", "rato-celeiro", "gato-celeiro", "gamba-nebuloso", "coelho-instavel", "porco-obeso"],
+    opponentIds: ["skunk", "rato-celeiro", "rato-celeiro", "gato-celeiro", "gamba-nebuloso", "coelho-instavel", "gamba-nebuloso", "coelho-instavel", "porco-obeso"],
     background: "cave1.png",
     music: "Epic imaginary Ballad.mp3",
   },

@@ -33,7 +33,8 @@ export type EffectKind =
   | "evasion"
   | "physical-reflection"
   | "witness"
-  | "scene-swap"
+  | "scene-swap-tragedy"
+  | "scene-swap-comedy"
 
 /**
  * Duração em turnos cai na ação seguinte do portador (não na ação que aplicou).

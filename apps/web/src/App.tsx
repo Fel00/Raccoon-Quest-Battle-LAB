@@ -164,7 +164,8 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     witness: "Testemunha",
     stat: "alteração de atributo",
     "sala-brincadeira": "Sala da brincadeira",
-    "scene-swap": "Troca de Cena",
+    "scene-swap-tragedy": "Troca de Cena: Tragédia",
+    "scene-swap-comedy": "Troca de Cena: Comédia",
   };
   const abilityName = (id: unknown) => {
     const abilityId = String(id ?? "");
@@ -470,6 +471,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
   if (boss.id === "falso-profeta-siege" && ascension >= 4) {
     opponentIds.push("acolita-leite", "fanatico-colheita");
   }
+  if (boss.id === "falso-profeta-siege" && ascension >= 6) opponentIds.push("fanatico-colheita");
   if (boss.id === "falso-profeta-siege" && ascension >= 12) opponentIds.push("acolita-leite");
   if (boss.id === "besta-siege" && ascension >= 11) opponentIds.push("oswaldo");
   if (boss.id === "rei-rato-siege" && ascension >= 6) opponentIds.push("bass");
@@ -499,8 +501,11 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
 
   if (boss.id === "castor-patriarca-siege") {
     if (has(2)) bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.7);
+    if (has(3)) bossPassives.push("siege-beaver-barricade-heal");
+    if (has(6)) bossCombatant.attack = Math.round(bossCombatant.attack * 1.2);
     if (has(8)) bossCombatant.speed += 2;
     if (has(11)) bossCombatant.attack += allies.filter((ally) => spriteId(ally).startsWith("castor-")).length * 10;
+    if (has(11)) bossCombatant.critRate = (bossCombatant.critRate ?? 10) + 30;
     if (has(4)) for (const ally of allies) ally.attack = Math.round(ally.attack * 1.7);
     if (has(12)) for (const ally of allies) ally.maxHp *= 2;
     if (has(7)) {
@@ -603,6 +608,14 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       }));
     }
     if (has(11)) bossPassives.push("siege-beast-team-bleed");
+    if (has(6)) bossPassives.push("siege-beast-bleed-cleanse-heal");
+    if (has(13)) {
+      const oswaldo = allies.find((ally) => spriteId(ally) === "oswaldo");
+      if (oswaldo) {
+        oswaldo.speed += 12;
+        oswaldo.imagination = Math.round(oswaldo.imagination * 1.3);
+      }
+    }
     bossPassives.push(
       "siege-beast-team-damage",
       "siege-beast-bleed-heal-reduction",
@@ -612,6 +625,8 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
 
   if (boss.id === "rei-rato-siege") {
     if (has(2)) bossCombatant.defense += 20;
+    if (has(2)) bossPassives.push("siege-rat-hidden-on-ko");
+    if (has(9)) bossPassives.push("siege-rat-damage-heal");
     if (has(3)) bossPassives.push("siege-copy-defense-penetration");
     if (has(7)) bossPassives.push("siege-rat-healing-reduction");
     if (has(5)) {
@@ -685,14 +700,14 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       bossCombatant.maxHp *= 2;
       bossCombatant.hp = bossCombatant.maxHp;
     }
-    if (has(5)) bossCombatant.imagination += 20;
+    if (has(5)) bossCombatant.imagination += 30;
     if (has(7)) bossCombatant.imagination += allies
       .filter((ally) => ally.startingEffects?.some((effect) => effect.kind === "serpent-mark"))
       .length * 10;
     if (has(8)) {
-      bossCombatant.speed += 1;
-      bossPassives.push("siege-bleed-immunity");
+      bossCombatant.speed += 4;
     }
+    if (has(9)) bossPassives.push("siege-serpent-damage-heal");
     if (has(6)) alterAbility("fruto-chefe", (ability) => ({
       ...ability,
       effects: [...(ability.effects ?? []), { kind: "stat", stat: "speed", amount: -1, turns: 1 }],
@@ -2969,7 +2984,8 @@ function CombatScreen({
       witness: { icon: "👁", label: "Testemunha" },
       "hidden-immunity": { icon: "⛓", label: "Não pode ficar Escondido" },
       malediction: { icon: "☠", label: "Maldição" },
-      "scene-swap": { icon: "🎭", label: "Troca de Cena" },
+      "scene-swap-tragedy": { icon: "🎭", label: "Troca de Cena: Tragédia" },
+      "scene-swap-comedy": { icon: "🎭", label: "Troca de Cena: Comédia" },
     };
     const statuses: Array<{ key: string; text: string; title?: string }> = [];
     const team = battle.combatants.filter((candidate) =>

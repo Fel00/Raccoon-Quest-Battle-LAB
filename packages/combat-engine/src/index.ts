@@ -498,6 +498,14 @@ function addSummonedCombatants(state: BattleState, actor: CombatantState, abilit
     }
     state.combatants.push(summoned);
     applyMarkedCombatantPassives(state, summoned);
+    if (summoned.spriteId === "barricada-troncos"
+      && hasPassive(actor, "siege-beaver-barricade-heal")) {
+      heal(state, actor, actor.maxHp * 0.2, actor);
+      addEvent(state, "passive-triggered", {
+        combatantId: actor.id,
+        passiveId: "siege-beaver-barricade-heal",
+      });
+    }
     if (summoned.spriteId.startsWith("castor-")) {
       const patriarch = state.combatants.find((candidate) =>
         candidate.side === summoned.side && alive(candidate) && hasPassive(candidate, "siege-beaver-dynamic-attack"),
@@ -1060,6 +1068,7 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
   }
   const oldHp = combatant.hp;
   let applied = amount;
+  let thresholdBarricadeAbility: AbilityDef | null = null;
   const beaverSurvivalThreshold = hasPassive(combatant, "estrutura-reforcada")
     ? 0.1
     : hasPassive(combatant, "casca-resistente") ? 0.5 : undefined;
@@ -1132,7 +1141,7 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
       });
       addEvent(state, "pa-gained", { targetId: combatant.id, amount: 10, sourceId: "siege-beaver-threshold" });
       if (hasPassive(combatant, "siege-beaver-threshold-barricade")) {
-        addSummonedCombatants(state, combatant, {
+        thresholdBarricadeAbility = {
           id: "siege-beaver-threshold-barricade",
           name: "Barricada de Troncos",
           target: "none",
@@ -1150,7 +1159,7 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
               abilities: [],
             }],
           },
-        });
+        };
       }
     }
   }
@@ -1178,6 +1187,9 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
   combatant.hp = Math.max(combatant.rigido && oldHp === 0 ? 0 : 0, oldHp - applied);
   if (combatant.hp <= 0 && !combatant.rigido) combatant.alive = false;
   if (combatant.hp <= 0 && combatant.rigido) combatant.fallsAfterNextAction = true;
+  if (thresholdBarricadeAbility) {
+    addSummonedCombatants(state, combatant, thresholdBarricadeAbility);
+  }
   if (oldHp > 0 && combatant.hp <= 0) {
     const enemyBeaver = combatant.side === "b"
       && combatant.spriteId.startsWith("castor-")
@@ -1197,6 +1209,17 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
         && combatant.spriteId.startsWith("rato-")
         && hasPassive(leader, "siege-rat-dynamic-attack")) {
         leader.base.attack = Math.max(0, leader.base.attack - 10);
+      }
+      if (combatant.spriteId.startsWith("rato-")
+        && hasPassive(leader, "siege-rat-hidden-on-ko")) {
+        const hidden = applyEffect(leader, { kind: "hidden", turns: 1 }, state.round, "siege-rat-hidden-on-ko");
+        if (hidden) {
+          addEvent(state, "effect-applied", { targetId: leader.id, effect: "hidden" });
+          addEvent(state, "passive-triggered", {
+            combatantId: leader.id,
+            passiveId: "siege-rat-hidden-on-ko",
+          });
+        }
       }
       if (enemyBarricade && hasPassive(leader, "siege-barricade-rage")) {
         const sourceId = "siege-barricade-rage";
@@ -1347,7 +1370,8 @@ function isNegativeEffect(effect: Pick<EffectDef, "kind" | "amount">): boolean {
     || effect.kind === "healing-reduction"
     || effect.kind === "serpent-mark"
     || effect.kind === "ability-seal"
-    || effect.kind === "scene-swap"
+    || effect.kind === "scene-swap-tragedy"
+    || effect.kind === "scene-swap-comedy"
     || (effect.kind === "stat" && (effect.amount ?? 0) < 0);
 }
 
@@ -1540,8 +1564,8 @@ function applyEffect(
       return refreshed;
     }
   }
-  if (effect.kind === "scene-swap") {
-    const index = combatant.effects.findIndex((current) => current.kind === "scene-swap");
+  if (effect.kind === "scene-swap-tragedy" || effect.kind === "scene-swap-comedy") {
+    const index = combatant.effects.findIndex((current) => current.kind === effect.kind);
     if (index >= 0) {
       const refreshed: ActiveEffect = {
         ...combatant.effects[index],
@@ -1945,11 +1969,35 @@ function heal(state: BattleState, combatant: CombatantState, amount: number, hea
   if (actual > 0) {
     const cleanse = roll(state.rng, chance);
     state.rng = cleanse.state;
-    if (cleanse.hit) {
+    const hadBleed = combatant.effects.some((effect) => effect.kind === "bleed");
+    if (cleanse.hit && hadBleed) {
       combatant.effects = combatant.effects.filter((effect) => effect.kind !== "bleed");
+      triggerSiegeBeastBleedCleanse(state);
     }
 
   }
+}
+
+function triggerSiegeBeastBleedCleanse(state: BattleState): void {
+  const beast = state.combatants.find((candidate) =>
+    alive(candidate) && hasPassive(candidate, "siege-beast-bleed-cleanse-heal"),
+  );
+  if (!beast) return;
+  const amount = Math.min(beast.maxHp - beast.hp, beast.maxHp * 0.02);
+  beast.hp += amount;
+  if (amount > 0) {
+    addEvent(state, "healed", {
+      targetId: beast.id,
+      healerId: beast.id,
+      amount,
+      critical: false,
+      overflow: 0,
+    });
+  }
+  addEvent(state, "passive-triggered", {
+    combatantId: beast.id,
+    passiveId: "siege-beast-bleed-cleanse-heal",
+  });
 }
 
 function endOfActorAction(
@@ -2642,7 +2690,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     if (ability.target === "enemy" && targets.length === 0 && !hasPassive(actor, "fanatico")) {
       throw new IllegalActionError("A threatened combatant must be targeted.");
     }
-    const sceneSwapEffectIndex = actor.effects.findIndex((effect) => effect.kind === "scene-swap");
+    const sceneSwapEffectIndex = actor.effects.findIndex((effect) =>
+      effect.kind === "scene-swap-tragedy",
+    );
     if (sceneSwapEffectIndex >= 0
       && ability.power
       && ability.multiplier
@@ -2663,7 +2713,38 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             targets = [redirectedTarget];
             sceneSwapDamageMultiplier = 0.5;
             actor.effects.splice(sceneSwapEffectIndex, 1);
-            addEvent(state, "effect-ended", { combatantId: actor.id, effect: "scene-swap" });
+            addEvent(state, "effect-ended", { combatantId: actor.id, effect: "scene-swap-tragedy" });
+          }
+        }
+      }
+    }
+    const sceneSwapCarrier = targets.length === 1 ? targets[0] : undefined;
+    const sceneSwapComedyIndex = sceneSwapCarrier?.effects.findIndex((effect) =>
+      effect.kind === "scene-swap-comedy",
+    ) ?? -1;
+    if (sceneSwapCarrier
+      && sceneSwapComedyIndex >= 0
+      && ability.power
+      && ability.multiplier
+      && (ability.target === "enemy" || ability.target === "any")
+      && sceneSwapCarrier.side !== actor.side) {
+      const allies = state.combatants.filter((combatant) =>
+        combatant.side === actor.side && combatant.id !== actor.id && alive(combatant),
+      );
+      if (allies.length > 0) {
+        const sceneSwapRoll = roll(state.rng, 0.5);
+        state.rng = sceneSwapRoll.state;
+        if (sceneSwapRoll.hit) {
+          const allyRoll = nextRandom(state.rng);
+          state.rng = allyRoll.state;
+          const redirectedTarget = allies[Math.floor(allyRoll.value * allies.length)];
+          if (redirectedTarget) {
+            targets = [redirectedTarget];
+            sceneSwapCarrier.effects.splice(sceneSwapComedyIndex, 1);
+            addEvent(state, "effect-ended", {
+              combatantId: sceneSwapCarrier.id,
+              effect: "scene-swap-comedy",
+            });
           }
         }
       }
@@ -3035,6 +3116,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const targetHpBefore = target.hp;
           applyDefenses(state, target, damage);
           const damageReceived = targetHpBefore - target.hp;
+          if (damageReceived > 0) {
+            const lifeSteal = hasPassive(actor, "siege-rat-damage-heal")
+              || hasPassive(actor, "siege-serpent-damage-heal");
+            if (lifeSteal) heal(state, actor, damageReceived * 0.01, actor);
+          }
           if (damageReceived > 0
             && ability.power === "physical"
             && target.spriteId === "barricada-troncos"
@@ -3509,7 +3595,16 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             if (oldest) clearReplaceableSerpentMark(oldest.combatant);
           }
         }
-        const applied = applyAbilityEffect(state, actor, target, effect, ability.id, undefined, true);
+        const sceneSwapEffect = ability.id === "troca-de-cena"
+          && effect.kind === "scene-swap-tragedy"
+          ? {
+            ...effect,
+            kind: target.side === actor.side
+              ? "scene-swap-comedy" as const
+              : "scene-swap-tragedy" as const,
+          }
+          : effect;
+        const applied = applyAbilityEffect(state, actor, target, sceneSwapEffect, ability.id, undefined, true);
         if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
       }
       if (isCorvus(actor) && ability.id === "braco-da-demanda") {
@@ -3568,6 +3663,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         );
         if (target.effects.length !== previousLength) {
           addEvent(state, "effect-ended", { combatantId: target.id, effect: ability.removeTargetEffect });
+          if (ability.removeTargetEffect === "bleed") triggerSiegeBeastBleedCleanse(state);
         }
       }
       if (ability.consumeTargetEffect) {

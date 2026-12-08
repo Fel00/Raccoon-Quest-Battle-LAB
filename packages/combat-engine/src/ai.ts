@@ -116,6 +116,144 @@ function chooseSerpentCombo(state: BattleState, enemy: CombatantState): PlayerAc
   return null;
 }
 
+function chooseAlchemyCombo(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  const isSkunk = enemy.spriteId === "skunk";
+  const isUnstableRabbit = enemy.spriteId === "coelho-instavel";
+  const isMistSkunk = enemy.spriteId === "gamba-nebuloso";
+  if (!isSkunk && !isUnstableRabbit && !isMistSkunk) return null;
+
+  const opponents = state.combatants.filter((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const hasEffect = (combatant: CombatantState, kind: "corrosion" | "instability") =>
+    combatant.effects.some((effect) => effect.kind === kind);
+  const use = (abilityId: string, target?: CombatantState): PlayerAction | null => {
+    const ability = enemy.abilities.find((candidate) => candidate.id === abilityId);
+    if (!ability || isSealed(enemy, ability) || (enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) {
+      return null;
+    }
+    const action = actionFor(enemy, ability, target);
+    return isLegalAction(state, action) ? action : null;
+  };
+  const choose = (targets: CombatantState[]) => pickTarget(state, enemy, targets);
+
+  if (isSkunk) {
+    const unstableCorroded = opponents.filter((target) =>
+      hasEffect(target, "corrosion") && hasEffect(target, "instability"),
+    );
+    if (unstableCorroded.length > 0) {
+      const action = use("reacao-explosiva", choose(unstableCorroded));
+      if (action) return action;
+    }
+
+    const corrodedUnstable = opponents.filter((target) =>
+      hasEffect(target, "corrosion") && !hasEffect(target, "instability"),
+    );
+    if (corrodedUnstable.length > 0) {
+      const action = use("catalisador-instavel", choose(corrodedUnstable));
+      if (action) return action;
+    }
+
+    const uncorroded = opponents.filter((target) => !hasEffect(target, "corrosion"));
+    if (uncorroded.length > 0) {
+      const alreadyUnstable = uncorroded.filter((target) => hasEffect(target, "instability"));
+      const action = use("frasco-solvente", choose(alreadyUnstable.length > 0 ? alreadyUnstable : uncorroded));
+      if (action) return action;
+    }
+
+    const unstable = opponents.filter((target) => hasEffect(target, "instability"));
+    return unstable.length > 0 ? use("reacao-explosiva", choose(unstable)) : null;
+  }
+
+  if (isUnstableRabbit) {
+    const unstable = opponents.filter((target) => hasEffect(target, "instability"));
+    if (unstable.length > 0) {
+      const action = use("reacao-coelho", choose(unstable));
+      if (action) return action;
+    }
+    const target = choose(opponents.filter((candidate) => !hasEffect(candidate, "instability")));
+    return target ? use("catalisador-coelho", target) : null;
+  }
+
+  const corroded = opponents.filter((target) => hasEffect(target, "corrosion"));
+  if (corroded.length > 0) {
+    const action = use("neblina-toxica");
+    if (action) return action;
+  }
+  const uncorroded = opponents.filter((target) => !hasEffect(target, "corrosion"));
+  if (uncorroded.length > 0) {
+    const unstable = uncorroded.filter((target) => hasEffect(target, "instability"));
+    return use("frasco-gamba", choose(unstable.length > 0 ? unstable : uncorroded));
+  }
+  return null;
+}
+
+function choosePatriarchBarricade(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (enemy.spriteId !== "castor-patriarca"
+    || state.combatants.some((combatant) =>
+      combatant.side === enemy.side && combatant.alive && combatant.spriteId === "barricada-troncos",
+    )) {
+    return null;
+  }
+  const ability = enemy.abilities.find((candidate) => candidate.id === "barricada-troncos");
+  if (!ability || isSealed(enemy, ability) || (enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) {
+    return null;
+  }
+  const action = actionFor(enemy, ability);
+  return isLegalAction(state, action) ? action : null;
+}
+
+function wouldKnockOutTarget(state: BattleState, action: PlayerAction, targetId: string): boolean {
+  const simulation = structuredClone(state);
+  simulation.activeId = action.combatantId;
+  try {
+    applyAction(simulation, action);
+  } catch (error) {
+    if (error instanceof IllegalActionError) return false;
+    throw error;
+  }
+  const target = simulation.combatants.find((combatant) => combatant.id === targetId);
+  return !target || !target.alive || target.hp <= 0;
+}
+
+function chooseOliverAction(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (enemy.spriteId !== "oliver") return null;
+
+  const shell = enemy.abilities.find((ability) => ability.id === "casco");
+  if (shell
+    && enemy.hp / enemy.maxHp <= (shell.healFractionOfMaxHp ?? 0.35)
+    && !isSealed(enemy, shell)
+    && (enemy.abilityReadyRounds[shell.id] ?? 0) <= state.round) {
+    const action = actionFor(enemy, shell, enemy);
+    if (isLegalAction(state, action)) return action;
+  }
+
+  const finisher = enemy.abilities.find((ability) => ability.id === "ir-com-tudo");
+  if (finisher
+    && !isSealed(enemy, finisher)
+    && (enemy.abilityReadyRounds[finisher.id] ?? 0) <= state.round) {
+    const targets = state.combatants
+      .filter((target) =>
+        target.side !== enemy.side
+        && target.alive
+        && target.hp > 0
+        && !target.effects.some((effect) => effect.kind === "hidden"),
+      )
+      .sort((left, right) => left.hp - right.hp);
+    for (const target of targets) {
+      const action = actionFor(enemy, finisher, target);
+      if (isLegalAction(state, action) && wouldKnockOutTarget(state, action, target.id)) {
+        return action;
+      }
+    }
+  }
+
+  return { combatantId: enemy.id, kind: "pass" };
+}
+
 function actionFor(
   enemy: CombatantState,
   ability: AbilityDef,
@@ -363,6 +501,9 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     }
   }
 
+  const oliverAction = chooseOliverAction(state, enemy);
+  if (oliverAction) return oliverAction;
+
   if (enemy.pendingAttack) {
     if (enemy.pendingAttack.area) {
       const action: PlayerAction = {
@@ -383,6 +524,10 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       if (isLegalAction(state, action)) return action;
     }
   }
+  const barricadeAction = choosePatriarchBarricade(state, enemy);
+  if (barricadeAction) return barricadeAction;
+  const alchemyAction = chooseAlchemyCombo(state, enemy);
+  if (alchemyAction) return alchemyAction;
   if (enemy.spriteId === "bartholomew") {
     const markingAction = chooseBartholomewMark(state, enemy);
     if (markingAction) return markingAction;
@@ -528,7 +673,10 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       score += Math.min(healAmount * Math.max(targets.length, 1), missingHp) * 2;
     }
     if ((ability.effects ?? []).some((effect) =>
-      effect.kind === "stat" || effect.kind === "threat" || effect.kind === "scene-swap",
+      effect.kind === "stat"
+      || effect.kind === "threat"
+      || effect.kind === "scene-swap-tragedy"
+      || effect.kind === "scene-swap-comedy",
     )) {
       const alreadyApplied = targets.some((target) => (ability.effects ?? []).every((effect) =>
         target.effects.some((activeEffect) =>

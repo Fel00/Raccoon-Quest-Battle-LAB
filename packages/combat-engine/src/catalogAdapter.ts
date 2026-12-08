@@ -78,8 +78,8 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     ],
   },
   "troca-de-cena": {
-    target: "enemy",
-    effects: [{ kind: "scene-swap" }],
+    target: "any",
+    effects: [{ kind: "scene-swap-tragedy" }],
   },
   "garras-rapidas": {
     target: "enemy",

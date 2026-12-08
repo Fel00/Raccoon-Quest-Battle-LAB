@@ -1490,6 +1490,228 @@ describe("combat engine core", () => {
     )).toHaveLength(2);
   });
 
+  it("heals the Patriarch when a siege barricade is summoned", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "patriarch",
+          name: "Castor Patriarca",
+          side: "b",
+          maxHp: 100,
+          hp: 50,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          passives: ["siege-beaver-barricade-heal"],
+          abilities: [{
+            id: "barricada-troncos",
+            name: "Barricade",
+            target: "none",
+            summon: {
+              templates: [{
+                id: "barricada-troncos",
+                name: "Barricade",
+                side: "b",
+                maxHp: 100,
+                attack: 0,
+                imagination: 0,
+                defense: 0,
+                speed: 0,
+              }],
+              maxAlive: 1,
+            },
+          }],
+        },
+      ],
+    });
+    const patriarch = state.combatants[1]!;
+    patriarch.pa = 10;
+    state.queue = [patriarch.id];
+    state.activeId = patriarch.id;
+
+    applyAction(state, { combatantId: patriarch.id, kind: "ability", abilityId: "barricada-troncos" });
+
+    expect(patriarch.hp).toBe(70);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "passive-triggered",
+      passiveId: "siege-beaver-barricade-heal",
+    }));
+  });
+
+  it("hides the Rat King whenever an allied rat is knocked out", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "a",
+          maxHp: 100,
+          attack: 100,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+          precision: 100,
+          critRate: 0,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+            cannotMiss: true,
+          }],
+        },
+        {
+          id: "rat-king",
+          name: "Rat King",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          passives: ["siege-rat-hidden-on-ko"],
+        },
+        {
+          id: "rato-esfomeado",
+          name: "Hungry Rat",
+          side: "b",
+          maxHp: 10,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const attacker = state.combatants[0]!;
+    const king = state.combatants[1]!;
+    const rat = state.combatants[2]!;
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.activeId = attacker.id;
+
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: rat.id });
+
+    expect(king.effects).toContainEqual(expect.objectContaining({
+      kind: "hidden",
+      sourceId: "siege-rat-hidden-on-ko",
+    }));
+  });
+
+  it("heals the Besta when bleeding is cleansed", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "cleanser",
+          name: "Cleanser",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [{
+            id: "remove-bleed",
+            name: "Remove Bleed",
+            target: "enemy",
+            removeTargetEffect: "bleed",
+          }],
+        },
+        {
+          id: "besta",
+          name: "Besta",
+          side: "b",
+          maxHp: 100,
+          hp: 50,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          passives: ["siege-beast-bleed-cleanse-heal"],
+        },
+      ],
+    });
+    const cleanser = state.combatants[0]!;
+    const beast = state.combatants[1]!;
+    cleanser.pa = 10;
+    beast.effects.push({ id: "bleed", kind: "bleed" });
+    state.queue = [cleanser.id];
+    state.activeId = cleanser.id;
+
+    applyAction(state, { combatantId: cleanser.id, kind: "ability", abilityId: "remove-bleed", targetId: beast.id });
+
+    expect(beast.hp).toBe(52);
+    expect(beast.effects).not.toContainEqual(expect.objectContaining({ kind: "bleed" }));
+  });
+
+  for (const passiveId of ["siege-rat-damage-heal", "siege-serpent-damage-heal"]) {
+    it(`heals for one percent of damage dealt with ${passiveId}`, () => {
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "attacker",
+            name: "Attacker",
+            side: "b",
+            maxHp: 1000,
+            hp: 500,
+            attack: 100,
+            imagination: 10,
+            defense: 0,
+            speed: 3,
+            precision: 100,
+            critRate: 0,
+            passives: [passiveId],
+            abilities: [{
+              id: "hit",
+              name: "Hit",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              cannotMiss: true,
+            }],
+          },
+          {
+            id: "target",
+            name: "Target",
+            side: "a",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+        ],
+      });
+      const attacker = state.combatants[0]!;
+      attacker.pa = 10;
+      state.queue = [attacker.id];
+      state.activeId = attacker.id;
+
+      applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: "target" });
+
+      const damage = state.events.find((event) => event.type === "damage" && event.attackerId === attacker.id);
+      const healing = state.events.find((event) => event.type === "healed" && event.targetId === attacker.id);
+      expect(healing?.amount).toBe((damage?.amount as number) * 0.01);
+      expect(attacker.hp).toBe(500 + (healing?.amount as number));
+    });
+  }
+
   it("stacks Rat King healing reduction per rat attack up to sixty percent", () => {
     const state = createBattle({
       seed: 1,
@@ -6053,7 +6275,11 @@ describe("combat engine core", () => {
           imagination: 0,
           defense: 0,
           speed: 1,
-          passives: ["siege-beaver-threshold", "siege-beaver-threshold-barricade"],
+          passives: [
+            "siege-beaver-threshold",
+            "siege-beaver-threshold-barricade",
+            "siege-beaver-barricade-heal",
+          ],
           abilities: [],
         },
       ],
@@ -6064,7 +6290,7 @@ describe("combat engine core", () => {
 
     applyAction(state, { combatantId: "attacker", kind: "ability", abilityId: "hit", targetId: "patriarch" });
 
-    expect(state.combatants[1]).toMatchObject({ hp: 75, pa: 10, alive: true });
+    expect(state.combatants[1]).toMatchObject({ hp: 95, pa: 10, alive: true });
     expect(state.combatants.some((combatant) =>
       combatant.spriteId === "barricada-troncos"
       && combatant.summonOwnerId === "patriarch"

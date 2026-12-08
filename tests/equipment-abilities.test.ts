@@ -170,7 +170,7 @@ describe("equipment combat abilities", () => {
             id: "troca-de-cena",
             name: "Troca de Cena",
             target: "enemy",
-            effects: [{ kind: "scene-swap" }],
+            effects: [{ kind: "scene-swap-tragedy" }],
           },
         ],
       }),

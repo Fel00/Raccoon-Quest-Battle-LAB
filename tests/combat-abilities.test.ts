@@ -164,8 +164,8 @@ describe("catalog combat ability mapping", () => {
     };
 
     expect(sceneSwap).toMatchObject({
-      target: "enemy",
-      effects: [{ kind: "scene-swap" }],
+      target: "any",
+      effects: [{ kind: "scene-swap-tragedy" }],
     });
 
     const runMarkedAttack = (seed: number) => {
@@ -261,9 +261,119 @@ describe("catalog combat ability mapping", () => {
     }
 
     expect(redirected?.damage.amount).toBe(20);
-    expect(redirected?.markedOpponent.effects.some((effect) => effect.kind === "scene-swap")).toBe(false);
+    expect(redirected?.markedOpponent.effects.some((effect) => effect.kind === "scene-swap-tragedy")).toBe(false);
     expect(notRedirected?.damage.amount).toBe(40);
-    expect(notRedirected?.markedOpponent.effects.some((effect) => effect.kind === "scene-swap")).toBe(true);
+    expect(notRedirected?.markedOpponent.effects.some((effect) => effect.kind === "scene-swap-tragedy")).toBe(true);
+  });
+
+  it("applies Comedy to an ally and redirects an incoming attack at full damage", () => {
+    const pip = pipVariations.find((character) => character.id === "pip-fool")!;
+    const sceneSwap = toCombatAbility(pip.abilities.find((ability) =>
+      ability.id === "troca-de-cena",
+    )!)!;
+    const enemyStrike = {
+      id: "single-target-strike",
+      name: "Single-target strike",
+      target: "enemy" as const,
+      power: "physical" as const,
+      multiplier: 1,
+    };
+
+    const runMarkedAttack = (seed: number) => {
+      const state = createBattle({
+        seed,
+        combatants: [
+          {
+            id: "pip",
+            name: "Pip",
+            side: "a",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            precision: 100,
+            critRate: 0,
+            abilities: [sceneSwap],
+          },
+          {
+            id: "protected-ally",
+            name: "Protected ally",
+            side: "a",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+          {
+            id: "attacker",
+            name: "Attacker",
+            side: "b",
+            maxHp: 1000,
+            attack: 40,
+            imagination: 10,
+            defense: 0,
+            speed: 5,
+            precision: 100,
+            critRate: 0,
+            abilities: [enemyStrike],
+          },
+          {
+            id: "attacker-ally",
+            name: "Attacker's ally",
+            side: "b",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+        ],
+      });
+      const pipState = state.combatants.find((combatant) => combatant.id === "pip")!;
+      const protectedAlly = state.combatants.find((combatant) => combatant.id === "protected-ally")!;
+      const attacker = state.combatants.find((combatant) => combatant.id === "attacker")!;
+      const attackerAlly = state.combatants.find((combatant) => combatant.id === "attacker-ally")!;
+      pipState.pa = 10;
+      state.queue = [pipState.id];
+      state.activeId = pipState.id;
+      applyAction(state, {
+        combatantId: pipState.id,
+        kind: "ability",
+        abilityId: sceneSwap.id,
+        targetId: protectedAlly.id,
+      });
+
+      attacker.pa = 10;
+      state.queue = [attacker.id];
+      state.queueIndex = 0;
+      state.activeId = attacker.id;
+      applyAction(state, {
+        combatantId: attacker.id,
+        kind: "ability",
+        abilityId: enemyStrike.id,
+        targetId: protectedAlly.id,
+      });
+
+      const damage = state.events.find((event) =>
+        event.type === "damage" && event.attackerId === attacker.id && event.abilityId === enemyStrike.id,
+      )!;
+      return { damage, protectedAlly, attackerAlly };
+    };
+
+    let redirected: ReturnType<typeof runMarkedAttack> | undefined;
+    let notRedirected: ReturnType<typeof runMarkedAttack> | undefined;
+    for (let seed = 1; seed <= 40 && (!redirected || !notRedirected); seed += 1) {
+      const result = runMarkedAttack(seed);
+      if (result.damage.targetId === result.attackerAlly.id) redirected = result;
+      else if (result.damage.targetId === result.protectedAlly.id) notRedirected = result;
+    }
+
+    expect(redirected?.damage.amount).toBe(40);
+    expect(redirected?.protectedAlly.effects.some((effect) => effect.kind === "scene-swap-comedy")).toBe(false);
+    expect(notRedirected?.damage.amount).toBe(40);
+    expect(notRedirected?.protectedAlly.effects.some((effect) => effect.kind === "scene-swap-comedy")).toBe(true);
   });
 
   it("makes Hazard's claws bleed or stun, never both", () => {
@@ -1727,6 +1837,238 @@ describe("catalog combat ability mapping", () => {
       target: "enemy",
       power: "imaginary",
       conditionalMultiplier: { actorEffect: "hidden", amount: 1 },
+    });
+  });
+
+  it("uses the Skunk's corrosion, instability, and explosion combo in order", () => {
+    const skunk = companions.find((character) => character.id === "skunk")!;
+    const abilities = skunk.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      return mapped ? [mapped] : [];
+    });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "skunk",
+          name: skunk.name,
+          side: "b",
+          maxHp: skunk.stats.hp,
+          attack: skunk.stats.attack,
+          imagination: skunk.stats.imagination,
+          defense: skunk.stats.defense,
+          speed: skunk.stats.speed,
+          abilities,
+        },
+      ],
+    });
+    const hero = state.combatants[0]!;
+    const enemy = state.combatants[1]!;
+    enemy.pa = 100;
+
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({
+      abilityId: "frasco-solvente",
+      targetId: hero.id,
+    });
+
+    hero.effects.push({ id: "corrosion", kind: "corrosion" });
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({
+      abilityId: "catalisador-instavel",
+      targetId: hero.id,
+    });
+
+    hero.effects.push({ id: "instability", kind: "instability" });
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({
+      abilityId: "reacao-explosiva",
+      targetId: hero.id,
+    });
+  });
+
+  it("has the Unstable Rabbit prime instability and the Misty Skunk exploit it", () => {
+    const rabbit = enemies.find((character) => character.id === "coelho-instavel")!;
+    const mistySkunk = enemies.find((character) => character.id === "gamba-nebuloso")!;
+    const abilitiesFor = (character: typeof rabbit) => character.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      return mapped ? [mapped] : [];
+    });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: rabbit.id,
+          name: rabbit.name,
+          side: "b",
+          maxHp: rabbit.stats.hp,
+          attack: rabbit.stats.attack,
+          imagination: rabbit.stats.imagination,
+          defense: rabbit.stats.defense,
+          speed: rabbit.stats.speed,
+          abilities: abilitiesFor(rabbit),
+        },
+        {
+          id: mistySkunk.id,
+          name: mistySkunk.name,
+          side: "b",
+          maxHp: mistySkunk.stats.hp,
+          attack: mistySkunk.stats.attack,
+          imagination: mistySkunk.stats.imagination,
+          defense: mistySkunk.stats.defense,
+          speed: mistySkunk.stats.speed,
+          abilities: abilitiesFor(mistySkunk),
+        },
+      ],
+    });
+    const hero = state.combatants[0]!;
+    const unstableRabbit = state.combatants[1]!;
+    const allySkunk = state.combatants[2]!;
+    unstableRabbit.pa = 100;
+    allySkunk.pa = 100;
+
+    expect(chooseEnemyAction(state, unstableRabbit)).toMatchObject({
+      abilityId: "catalisador-coelho",
+      targetId: hero.id,
+    });
+    hero.effects.push({ id: "instability", kind: "instability" });
+    expect(chooseEnemyAction(state, unstableRabbit)).toMatchObject({
+      abilityId: "reacao-coelho",
+      targetId: hero.id,
+    });
+    expect(chooseEnemyAction(state, allySkunk)).toMatchObject({
+      abilityId: "frasco-gamba",
+      targetId: hero.id,
+    });
+    hero.effects.push({ id: "corrosion", kind: "corrosion" });
+    expect(chooseEnemyAction(state, allySkunk)).toMatchObject({
+      abilityId: "neblina-toxica",
+    });
+  });
+
+  it("makes the Patriarch rebuild its barricade before choosing a damage attack", () => {
+    const patriarch = enemies.find((character) => character.id === "castor-patriarca")!;
+    const abilities = patriarch.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      if (!mapped) return [];
+      if (mapped.id === "barricada-troncos") {
+        mapped.summon = {
+          templates: [{
+            id: "barricada-troncos",
+            name: "Barricada",
+            side: "b",
+            maxHp: 400,
+            attack: 0,
+            imagination: 0,
+            defense: 0,
+            speed: 0,
+            abilities: [],
+          }],
+          maxAlive: 1,
+        };
+      }
+      return [mapped];
+    });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: patriarch.id,
+          name: patriarch.name,
+          side: "b",
+          maxHp: patriarch.stats.hp,
+          attack: patriarch.stats.attack,
+          imagination: patriarch.stats.imagination,
+          defense: patriarch.stats.defense,
+          speed: patriarch.stats.speed,
+          abilities,
+        },
+      ],
+    });
+    const enemy = state.combatants[1]!;
+    enemy.pa = 100;
+
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({
+      abilityId: "barricada-troncos",
+    });
+  });
+
+  it("makes Oliver pass unless he needs his shell or a lethal finisher", () => {
+    const oliver = companions.find((character) => character.id === "oliver")!;
+    const abilities = oliver.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      return mapped ? [mapped] : [];
+    });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: oliver.id,
+          name: oliver.name,
+          side: "b",
+          maxHp: oliver.stats.hp,
+          attack: oliver.stats.attack,
+          imagination: oliver.stats.imagination,
+          defense: oliver.stats.defense,
+          speed: oliver.stats.speed,
+          abilities,
+        },
+      ],
+    });
+    const target = state.combatants[0]!;
+    const enemy = state.combatants[1]!;
+    enemy.pa = 100;
+
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({ kind: "pass" });
+
+    enemy.hp = enemy.maxHp * 0.35;
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({ abilityId: "casco" });
+
+    enemy.hp = enemy.maxHp * 0.75;
+    target.hp = 60;
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({ kind: "pass" });
+
+    target.hp = 30;
+    expect(chooseEnemyAction(state, enemy)).toMatchObject({
+      abilityId: "ir-com-tudo",
+      targetId: target.id,
     });
   });
 });
