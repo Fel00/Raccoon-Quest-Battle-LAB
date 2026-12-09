@@ -131,6 +131,14 @@ function combatantSpriteId(combatant: CombatantState): string {
     : combatant.spriteId;
 }
 
+const bossEnemySpriteIds = new Set([
+  "castor-patriarca",
+  "rei-rato-chefe",
+  "besta-chefe",
+  "serpente-chefe",
+  "falso-profeta-fazenda",
+]);
+
 function findCharacterRecord(id: string): CharacterRecord | undefined {
   return [...pipVariations, ...companions, ...enemies].find((character) => character.id === id);
 }
@@ -3751,7 +3759,6 @@ function CombatScreen({
                     name={combatant.name}
                     folder={combatant.spriteFolder ?? (combatant.side === "b" ? "enemies" : "characters")}
                   />
-                  <span>{combatant.name}</span>
                   <span className="turn-forecast-pa">{futurePa} PA</span>
                 </div>
               );
@@ -3768,7 +3775,6 @@ function CombatScreen({
             aria-label={`Contagem global de Prova: ${battle.proof}`}
             title={proofDetails}
           >
-            <span>PROVA</span>
             <strong key={battle.proof}>{battle.proof}</strong>
           </div>
         )}
@@ -3790,7 +3796,7 @@ function CombatScreen({
             >
               {renderFloatingNumbers(enemy.id)}
               <div
-                className={`fighter enemy-fighter${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${inspectedCombatant?.id === enemy.id ? " inspected" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? ` target-valid ${enemy.side === active?.side ? "target-ally" : "target-enemy"}` : ""}${!enemy.alive ? " defeated" : ""}`}
+                className={`fighter enemy-fighter${bossEnemySpriteIds.has(combatantSpriteId(enemy)) ? " boss-fighter" : ""}${battle.activeId === enemy.id ? " active" : ""}${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${inspectedCombatant?.id === enemy.id ? " inspected" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? ` target-valid ${enemy.side === active?.side ? "target-ally" : "target-enemy"}` : ""}${!enemy.alive ? " defeated" : ""}`}
                 role="button"
                 tabIndex={0}
                 aria-pressed={inspectedCombatant?.id === enemy.id}
@@ -3918,9 +3924,9 @@ function CombatScreen({
                       ?? (inspectedCombatant.side === "b" ? "enemies" : "characters")}
                   />
                   <div>
-                    <span className="character-panel-kicker">
-                      {inspectedCombatant.id === active?.id ? "TURNO ATIVO" : "INSPECIONANDO"}
-                    </span>
+                    {inspectedCombatant.id !== active?.id && (
+                      <span className="character-panel-kicker">INSPECIONANDO</span>
+                    )}
                     <h2>{inspectedCombatant.name}</h2>
                     <p>{inspectedCombatant.combatClass ?? "Combatente"}</p>
                   </div>
