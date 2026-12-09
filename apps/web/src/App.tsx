@@ -2883,7 +2883,7 @@ function App() {
           }}
         >
           <header className="siege-room-header">
-            <button className="back" type="button" onClick={() => setScreen("menu")}>← Ao menu</button>
+            <button className="back" type="button" onClick={() => setScreen("menu")}>← Voltar</button>
             <div className="siege-room-title">
               <h1>O Cerco</h1>
               <p>Estude a ameaça e escolha até onde levar o desafio.</p>
