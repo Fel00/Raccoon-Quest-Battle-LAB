@@ -211,8 +211,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .detail-abilities p, .equipment-detail p { margin: 7px 0 0; color: #e1d8bd; font-size: 15px; line-height: 1.52; }
 .detail-meta { margin-bottom: 2px; }
 .equipment-detail { border: 1px solid #51492f; border-radius: 10px; padding: 16px; background: #29251c; }
-.pip-variation-detail { display: grid; gap: 14px; margin-top: 4px; border-top: 2px solid #b59a5c; padding-top: 18px; }
-.pip-variation-identity { padding: 12px; border: 1px solid #665a3d; border-radius: 12px; background: linear-gradient(135deg, rgba(177,148,79,.12), rgba(41,37,28,.8)); }
+.pip-variation-detail { display: grid; gap: 16px; margin-top: 4px; }
 .rail-variation { display: grid; gap: 2px; color: #dcc68e !important; }
 .rail-variation small { color: #aaa187; font-size: 10px; line-height: 1.25; }
 .catalog-rail { height: 100%; min-height: 0; overflow-y: scroll; overscroll-behavior: contain; display: grid; align-content: start; gap: 8px; padding: 12px; background: #1b1914; scrollbar-gutter: stable; }
@@ -283,7 +282,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 }
 
 .combat-screen { width: 100%; height: 100vh; height: 100dvh; min-height: 0; padding: 10px clamp(8px, 1.4vw, 18px) 12px; }
-.music-volume { position: fixed; top: 12px; right: 18px; width: 44px; min-width: 44px; margin: 0; }
+.music-volume { position: fixed; top: 12px; right: 24px; width: 44px; min-width: 44px; margin: 0; }
 .music-volume-icon { font-size: inherit; }
 .music-volume-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .turn-forecast-section { top: 72px; right: 96px; width: min(570px, calc(100vw - 420px)); min-width: 260px; }
@@ -333,7 +332,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
   .combat-header { gap: 8px; }
   .combat-header h1 { max-width: 45vw; overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
   .combat-header .back { padding: 8px; font-size: 11px; }
-  .music-volume { top: 8px; right: 8px; }
+  .music-volume { top: 8px; right: 12px; }
   .turn-forecast-section { top: 64px; right: 60px; width: calc(100vw - 150px); min-width: 0; }
   .turn-forecast { justify-content: flex-start; }
   .battlefield { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr) 44px; gap: 3px; padding-top: 78px; padding-bottom: 190px; }
@@ -368,11 +367,11 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 
 .combat-header { position: relative; height: 58px; margin: 0; padding-right: 58px; }
 .combat-header h1 { max-width: 520px; font-size: 22px; }
-.music-volume { position: fixed; z-index: 1000; top: 12px; right: 18px; width: 44px; min-width: 44px; margin: 0; }
+.music-volume { position: fixed; z-index: 1000; top: 12px; right: 24px; width: 44px; min-width: 44px; margin: 0; }
 .music-volume-icon { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #51492f; border-radius: 999px; color: #f5efdf; background: rgba(28,25,18,.94); }
 .music-volume-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .music-volume-popover { position: absolute; top: 50%; right: 50px; display: flex; align-items: center; gap: 8px; width: 0; overflow: hidden; opacity: 0; transform: translateY(-50%) scaleX(.75); transform-origin: right; transition: width .18s ease, opacity .12s ease, transform .18s ease; border: 1px solid #51492f; border-radius: 999px; padding: 7px 0; color: #d7ceb5; background: rgba(28,25,18,.96); white-space: nowrap; }
-.music-volume:hover .music-volume-popover, .music-volume:focus-within .music-volume-popover { width: 210px; opacity: 1; transform: translateY(-50%) scaleX(1); padding: 7px 10px; }
+.music-volume:hover .music-volume-popover, .music-volume:focus-within .music-volume-popover { width: 170px; opacity: 1; transform: translateY(-50%) scaleX(1); padding: 7px 10px; }
 .music-volume-popover input { width: 140px; accent-color: #d1b66e; }
 
 .turn-forecast-section { position: absolute; z-index: 20; top: 72px; right: 96px; width: min(570px, calc(100vw - 420px)); min-width: 260px; padding: 0; }
@@ -476,7 +475,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
   .combat-header { gap: 8px; }
   .combat-header h1 { max-width: 45vw; overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
   .combat-header .back { padding: 8px; font-size: 11px; }
-  .music-volume { top: 8px; right: 8px; }
+  .music-volume { top: 8px; right: 12px; }
   .turn-forecast-section { top: 64px; right: 60px; width: calc(100vw - 150px); min-width: 0; }
   .turn-forecast { justify-content: flex-start; }
   .battlefield { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr) 44px; gap: 3px; padding-top: 78px; padding-bottom: 190px; }
@@ -555,10 +554,10 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .compact-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .team-start-bar { position: sticky; z-index: 5; bottom: 0; margin-top: 8px; padding: 8px 0 0; background: linear-gradient(transparent, #17140f 30%); }
 /* Layout compacto do combate */
-.music-volume { position: fixed; z-index: 1000; top: 12px; right: 18px; width: 44px; min-width: 44px; margin: 0; }
+.music-volume { position: fixed; z-index: 1000; top: 12px; right: 24px; width: 44px; min-width: 44px; margin: 0; }
 .music-volume-icon { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #51492f; border-radius: 999px; color: #f5efdf; background: rgba(28,25,18,.94); font-size: 18px; }
 .music-volume-popover { position: absolute; top: 50%; right: 50px; display: flex; align-items: center; gap: 8px; width: 0; overflow: hidden; opacity: 0; transform: translateY(-50%) scaleX(.75); transform-origin: right; transition: width .18s ease, opacity .12s ease, transform .18s ease; border: 1px solid #51492f; border-radius: 999px; padding: 7px 0; color: #d7ceb5; background: rgba(28,25,18,.96); white-space: nowrap; }
-.music-volume:hover .music-volume-popover, .music-volume:focus-within .music-volume-popover { width: 210px; opacity: 1; transform: translateY(-50%) scaleX(1); padding: 7px 10px; }
+.music-volume:hover .music-volume-popover, .music-volume:focus-within .music-volume-popover { width: 170px; opacity: 1; transform: translateY(-50%) scaleX(1); padding: 7px 10px; }
 
 .combat-screen { position: relative; height: 100vh; min-height: 620px; overflow: hidden; display: grid; grid-template-rows: 58px minmax(0, 1fr); padding: 10px 18px 12px; }
 .combat-header { height: 58px; margin: 0; padding-right: 58px; }
@@ -621,7 +620,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 }
 
 .combat-screen { height: 100vh; height: 100dvh; min-height: 0; }
-.music-volume { position: fixed; top: 12px; right: 18px; width: 44px; min-width: 44px; margin: 0; }
+.music-volume { position: fixed; top: 12px; right: 24px; width: 44px; min-width: 44px; margin: 0; }
 .music-volume-icon { font-size: inherit; }
 .music-volume-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .turn-forecast-section { top: 72px; right: 96px; width: min(570px, calc(100vw - 420px)); min-width: 260px; }
@@ -662,7 +661,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
   .combat-header { gap: 8px; }
   .combat-header h1 { max-width: 45vw; overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
   .combat-header .back { padding: 8px; font-size: 11px; }
-  .music-volume { top: 8px; right: 8px; }
+  .music-volume { top: 8px; right: 12px; }
   .turn-forecast-section { top: 64px; right: 60px; width: calc(100vw - 150px); min-width: 0; }
   .battlefield { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr) 44px; gap: 3px; padding-top: 78px; padding-bottom: 190px; }
   .combat-side.enemies { grid-template-columns: repeat(2, minmax(0, 1fr)); }

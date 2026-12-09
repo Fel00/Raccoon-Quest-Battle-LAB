@@ -605,7 +605,7 @@ describe("equipment combat abilities", () => {
     expect(wearer.effects.some((effect) => effect.sourceId === "equipment-olhos-serpente")).toBe(false);
   });
 
-  it("does not let fruit replacement or Condenação remove the visor's mark", () => {
+  it("lets Condenação consume all effects on its selected target, including the visor mark", () => {
     const state = startRound(createBattle({
       seed: 817,
       combatants: [
@@ -685,9 +685,65 @@ describe("equipment combat abilities", () => {
     state.activeId = serpent.id;
     state.queue = [serpent.id];
     state.queueIndex = 0;
-    applyAction(state, { combatantId: serpent.id, kind: "ability", abilityId: "condenacao" });
+    applyAction(state, {
+      combatantId: serpent.id,
+      kind: "ability",
+      abilityId: "condenacao",
+      targetId: wearer.id,
+    });
 
-    expect(wearer.effects.some((effect) => effect.sourceId === "equipment-olhos-serpente")).toBe(true);
+    expect(wearer.effects).toHaveLength(0);
+    expect(state.combatants[4]!.effects.some((effect) => effect.kind === "serpent-mark")).toBe(true);
+  });
+
+  it("heals 2% per removed status and caps Condenação at six 0.5x hits", () => {
+    const state = startRound(createBattle({
+      seed: 817,
+      combatants: [
+        combatant("serpent", "a", {
+          hp: 100,
+          maxHp: 1000,
+          imagination: 50,
+          critRate: 0,
+          abilities: [{
+            id: "condenacao",
+            name: "Condenação",
+            target: "enemy",
+            power: "imaginary",
+            multiplier: 0.5,
+            condemnation: true,
+            canTargetHidden: true,
+          }],
+        }),
+        combatant("target", "b", { maxHp: 1000, defense: 0 }),
+      ],
+    }));
+    const serpent = state.combatants[0]!;
+    const target = state.combatants[1]!;
+    target.effects = Array.from({ length: 8 }, (_, index) => ({
+      id: `effect-${index}`,
+      kind: "stat" as const,
+      stat: "attack" as const,
+      amount: 5,
+    }));
+    serpent.pa = 10;
+    state.activeId = serpent.id;
+    state.queue = [serpent.id];
+    state.queueIndex = 0;
+
+    applyAction(state, {
+      combatantId: serpent.id,
+      kind: "ability",
+      abilityId: "condenacao",
+      targetId: target.id,
+    });
+
+    expect(serpent.hp).toBe(260);
+    expect(target.hp).toBe(850);
+    expect(target.effects).toHaveLength(0);
+    expect(state.events.filter((event) =>
+      event.type === "damage" && event.abilityId === "condenacao" && event.targetId === target.id,
+    )).toHaveLength(6);
   });
 
   it("uses the Manto do Arauto as one source of shared Prova", () => {

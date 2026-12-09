@@ -219,16 +219,18 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     },
   },
   condenacao: {
-    target: "enemies",
+    target: "enemy",
     power: "imaginary",
     multiplier: 0.5,
     condemnation: true,
+    canTargetHidden: true,
   },
   "condenacao-chefe": {
-    target: "enemies",
+    target: "enemy",
     power: "imaginary",
     multiplier: 0.5,
     condemnation: true,
+    canTargetHidden: true,
   },
   "meditacao-harold": {
     target: "self",
@@ -274,7 +276,23 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "dormir-rei-rato": {
     target: "self",
     selfEffects: [{ kind: "stun", turns: 2 }],
-    stunnedTurnHealingFractions: [0, 0.3],
+    stunnedTurnHealingFractions: [0, 0.5],
+  },
+  "pressao-submundo": {
+    target: "enemies",
+    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 1 }],
+    selfEffects: [{ kind: "threat", turns: 1 }],
+  },
+  "pressao-submundo-chefe": {
+    target: "enemies",
+    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 1 }],
+    selfEffects: [{ kind: "threat", turns: 1 }],
+  },
+  "batedor-carteiras": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "stat", stat: "defense", amount: -10, turns: 2 }],
   },
   "barreira-magica": {
     target: "allies",
@@ -283,12 +301,28 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "bomba-fumaca": {
     target: "ally",
     targetMustHaveClass: "Ladino",
+    heal: { stat: "attack", multiplier: 1.5 },
     effects: [{ kind: "hidden", turns: 1 }],
   },
   "fuga-tatica": {
     target: "self",
     passTurn: true,
-    selfEffects: [{ kind: "stat", stat: "critRate", amount: 100, turns: 1 }],
+    selfEffects: [
+      { kind: "hidden" },
+      { kind: "stat", stat: "critRate", amount: 100, turns: 2 },
+    ],
+  },
+  "cobranca-fracionada": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    hits: 5,
+  },
+  "juros-compostos": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 0.35,
+    hits: 5,
   },
   "explosao-espinhos": {
     target: "enemies",
@@ -442,7 +476,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "dormir-rei-chefe": {
     target: "self",
     selfEffects: [{ kind: "stun", turns: 2 }],
-    stunnedTurnHealingFractions: [0, 0.3],
+    stunnedTurnHealingFractions: [0, 0.5],
   },
   "bote-sombras": {
     target: "enemy",

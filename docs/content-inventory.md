@@ -166,7 +166,7 @@ Nomeados depois, sem uma seção própria de regras:
 
 ## 9. Oponentes
 
-Quarenta e seis fichas. Chefes e secretos estão no fim de cada capítulo. Várias habilidades de oponente são mais curtas que as dos heróis; o inventário não completa o que o PDF omitiu.
+Quarenta e oito fichas. Chefes e secretos estão no fim de cada capítulo. Várias habilidades de oponente são mais curtas que as dos heróis; o inventário não completa o que o PDF omitiu.
 
 ### Floresta — capítulo 1
 
@@ -187,6 +187,8 @@ Quarenta e seis fichas. Chefes e secretos estão no fim de cada capítulo. Vári
 | Cervo Guardião | Guerreiro | 450 | 20 | 15 | 30 | 3 | Galhada Poderosa; Postura de Defesa; Carga |
 | Esquilo Voador | Aventureiro | 90 | 14 | 5 | 8 | 5 | Planar; Noz Explosiva |
 | Pássaro da Tempestade | Mago | 400 | 20 | 40 | 20 | 5 | Garra Elétrica; Chuva de Penas; Refúgio na Altura. Chefe de área. |
+| Corvo Cobrador | Ladino | 440 | 72 | 18 | 51 | 4 | Cobrança Fracionada: cinco instâncias físicas que geram Gemas para a economia de Corvus. |
+| Corvo Investidor | Mago | 420 | 18 | 68 | 30 | 5 | Juros Compostos: cinco instâncias imaginárias que geram Moedas para a economia de Corvus. |
 | Castor Patriarca | Guerreiro | 700 | 30 | 10 | 35 | 2 | Machado Gigante; Chamar Reforços; Barricada de Troncos. Chefe final. |
 | A Besta | Demônio | 1200 | 80 | 0 | 50 | 3 | Ronco; Garra da fera; Abocanhar. Passivas: O sono eterno; Sangue para o Deus do sangue. Chefe secreto. |
 
@@ -298,13 +300,13 @@ A ficha base já revive uma vez com 50% e dois Guarda-Costas (Morte do Submundo)
 | --- | --- |
 | 1 | Começa com um Porco Obeso com +50% de vida, já Marcado pela Serpente |
 | 2 | O Beijo de Judas recupera 20 PA em vez de 10 |
-| 3 | Condenação causa 1x em área (dobrado em relação ao 0,5x base) |
+| 3 | Condenação causa 1x por efeito removido em um alvo único, até 3x de dano |
 | 4 | Vida da Serpente e do Porco dobrada |
 | 5 | +20 Imaginação base. Recompensa: A Serpente jogável |
 | 6 | Fruto da Tentação também reduz velocidade em 1 |
 | 7 | Até 4 marcas ao mesmo tempo. +10 Imaginação por alvo marcado |
 | 8 | +1 Velocidade e imune a sangramento. Recompensa: Olhos da Serpente |
-| 9 | Condenação aplica Traído em quem perdeu um status positivo |
+| 9 | Recupera 5% do dano causado como Vida e começa com mais um Cão Marcado aliado |
 | 10 | O Beijo de Judas “aumenta para 3,5x”, valor que a ficha base já tem (P-14) |
 | 11 | Críticos da Serpente causam +30 de dano |
 | 12 | Ataques contra ela têm 10% de errar. Quem errar é marcado |

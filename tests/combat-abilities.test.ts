@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createBattle, startRound } from "../packages/combat-engine/src/index.js";
+import { applyAction, createBattle, startRound, stat } from "../packages/combat-engine/src/index.js";
 import { battleEncounters, companions, enemies, pipVariations, weapons } from "../packages/game-data/src/index.js";
 import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
 import { toCombatAbility, toEquipmentCombatAbility } from "../apps/web/src/combatAbilities.js";
@@ -996,7 +996,7 @@ describe("catalog combat ability mapping", () => {
     expect(ability("rei-rato-chefe", "dormir-rei-chefe")).toMatchObject({
       target: "self",
       selfEffects: [{ kind: "stun", turns: 2 }],
-      stunnedTurnHealingFractions: [0, 0.3],
+      stunnedTurnHealingFractions: [0, 0.5],
     });
     expect(ability("cao-guarda", "latido-intimidador")).toMatchObject({
       target: "self",
@@ -1020,8 +1020,278 @@ describe("catalog combat ability mapping", () => {
         targetMustHaveEffect: "serpent-mark",
         allyTargetEffect: expect.objectContaining({ damageMultiplier: 0.5, actorGainPA: 10 }),
       }),
-      expect.objectContaining({ id: "condenacao", condemnation: true }),
+      expect.objectContaining({ id: "condenacao", target: "enemy", condemnation: true }),
     ]));
+  });
+
+  it("adds two distinct Corvus-company crows whose multihit attacks feed his economy", () => {
+    const collector = enemies.find((enemy) => enemy.id === "corvo-cobrador")!;
+    const investor = enemies.find((enemy) => enemy.id === "corvo-investidor")!;
+    const collectionAttack = toCombatAbility(collector.abilities[0]!)!;
+    const investmentAttack = toCombatAbility(investor.abilities[0]!)!;
+
+    expect(collector.chapter).toBe("Floresta");
+    expect(investor.chapter).toBe("Floresta");
+    expect(collectionAttack).toMatchObject({
+      power: "physical",
+      multiplier: 0.5,
+      hits: 5,
+    });
+    expect(investmentAttack).toMatchObject({
+      power: "imaginary",
+      multiplier: 0.35,
+      hits: 5,
+    });
+    expect(battleEncounters.find((encounter) => encounter.id === "compahia-transportadora")
+      ?.opponentIds).toContain(collector.id);
+    expect(battleEncounters.find((encounter) => encounter.id === "compahia-transportadora")
+      ?.opponentIds).toContain(investor.id);
+
+    const state = createBattle({
+      seed: 104,
+      combatants: [
+        {
+          id: "corvus",
+          name: "Corvus",
+          side: "a",
+          maxHp: 400,
+          attack: 30,
+          imagination: 55,
+          defense: 30,
+          speed: 3,
+          passives: ["asa-invisivel-mercado"],
+        },
+        {
+          id: collector.id,
+          name: collector.name,
+          side: "a",
+          combatClass: collector.class,
+          maxHp: collector.stats.hp,
+          attack: collector.stats.attack,
+          imagination: collector.stats.imagination,
+          defense: collector.stats.defense,
+          speed: collector.stats.speed,
+          abilities: [collectionAttack],
+        },
+        {
+          id: investor.id,
+          name: investor.name,
+          side: "a",
+          combatClass: investor.class,
+          maxHp: investor.stats.hp,
+          attack: investor.stats.attack,
+          imagination: investor.stats.imagination,
+          defense: investor.stats.defense,
+          speed: investor.stats.speed,
+          abilities: [investmentAttack],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 2000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    const corvusState = state.combatants[0]!;
+    const attackWith = (actorId: string, abilityId: string) => {
+      const actor = state.combatants.find((combatant) => combatant.id === actorId)!;
+      actor.pa = 10;
+      state.queue = [actor.id];
+      state.queueIndex = 0;
+      state.activeId = actor.id;
+      applyAction(state, { combatantId: actor.id, kind: "ability", abilityId, targetId: "target" });
+    };
+
+    attackWith(collector.id, collectionAttack.id);
+    expect(corvusState.marketGems).toBe(5);
+    attackWith(investor.id, investmentAttack.id);
+    expect(corvusState.marketCoins).toBe(5);
+  });
+
+  it("applies the Rat King's pressure and shares his attack bonus with allied Rogues", () => {
+    const ratKing = companions.find((character) => character.id === "rei-rato")!;
+    const bass = companions.find((character) => character.id === "bass")!;
+    const pressure = toCombatAbility(ratKing.abilities.find((ability) =>
+      ability.id === "pressao-submundo",
+    )!)!;
+    const pickpocket = toCombatAbility(bass.abilities.find((ability) =>
+      ability.id === "batedor-carteiras",
+    )!)!;
+    const smokeBomb = toCombatAbility(bass.abilities.find((ability) =>
+      ability.id === "bomba-fumaca",
+    )!)!;
+    const tacticalEscape = toCombatAbility(bass.abilities.find((ability) =>
+      ability.id === "fuga-tatica",
+    )!)!;
+    const state = startRound(createBattle({
+      seed: 919,
+      combatants: [
+        {
+          id: "rat-king",
+          name: ratKing.name,
+          side: "a",
+          combatClass: ratKing.class,
+          maxHp: ratKing.stats.hp,
+          attack: ratKing.stats.attack,
+          imagination: ratKing.stats.imagination,
+          defense: ratKing.stats.defense,
+          speed: ratKing.stats.speed,
+          passives: ["mestre-ruas"],
+          abilities: [pressure],
+        },
+        {
+          id: "bass",
+          name: bass.name,
+          side: "a",
+          combatClass: bass.class,
+          maxHp: bass.stats.hp,
+          attack: bass.stats.attack,
+          imagination: bass.stats.imagination,
+          defense: bass.stats.defense,
+          speed: bass.stats.speed,
+          abilities: [pickpocket, smokeBomb, tacticalEscape],
+        },
+        {
+          id: "ally-rogue",
+          name: "Ally Rogue",
+          side: "a",
+          combatClass: "Ladino",
+          maxHp: 300,
+          hp: 100,
+          attack: 12,
+          imagination: 10,
+          defense: 10,
+          speed: 4,
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 1000,
+          attack: 20,
+          imagination: 10,
+          defense: 20,
+          speed: 2,
+          precision: 100,
+        },
+      ],
+    }));
+    const king = state.combatants[0]!;
+    const bassState = state.combatants[1]!;
+    const rogue = state.combatants[2]!;
+    const enemy = state.combatants[3]!;
+
+    expect(stat(king, "attack")).toBe(50);
+    expect(stat(bassState, "attack")).toBe(85);
+    expect(stat(rogue, "attack")).toBe(32);
+
+    king.pa = 10;
+    state.activeId = king.id;
+    state.queue = [king.id];
+    state.queueIndex = 0;
+    applyAction(state, { combatantId: king.id, kind: "ability", abilityId: pressure.id });
+    expect(king.effects.some((effect) => effect.kind === "threat")).toBe(true);
+    expect(stat(enemy, "precision")).toBe(80);
+
+    bassState.pa = 10;
+    state.activeId = bassState.id;
+    state.queue = [bassState.id];
+    state.queueIndex = 0;
+    applyAction(state, {
+      combatantId: bassState.id,
+      kind: "ability",
+      abilityId: pickpocket.id,
+      targetId: enemy.id,
+    });
+    expect(stat(enemy, "defense")).toBe(10);
+
+    bassState.pa = 10;
+    state.activeId = bassState.id;
+    state.queue = [bassState.id];
+    state.queueIndex = 0;
+    applyAction(state, {
+      combatantId: bassState.id,
+      kind: "ability",
+      abilityId: smokeBomb.id,
+      targetId: rogue.id,
+    });
+    expect(rogue.hp).toBe(227.5);
+    expect(rogue.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+
+    bassState.pa = 10;
+    state.activeId = bassState.id;
+    state.queue = [bassState.id];
+    state.queueIndex = 0;
+    applyAction(state, {
+      combatantId: bassState.id,
+      kind: "ability",
+      abilityId: tacticalEscape.id,
+      targetId: bassState.id,
+    });
+    expect(bassState.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+    expect(bassState.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "critRate"
+      && effect.amount === 100
+      && effect.turnsLeft === 2,
+    )).toBe(true);
+    expect(state.events.some((event) =>
+      event.type === "turn-passed" && event.combatantId === bassState.id,
+    )).toBe(true);
+  });
+
+  it("heals the Rat King for 50% of his maximum health on the second sleep turn", () => {
+    const ratKing = companions.find((character) => character.id === "rei-rato")!;
+    const sleep = toCombatAbility(ratKing.abilities.find((ability) =>
+      ability.id === "dormir-rei-rato",
+    )!)!;
+    const state = startRound(createBattle({
+      seed: 920,
+      combatants: [
+        {
+          id: "rat-king",
+          name: ratKing.name,
+          side: "a",
+          maxHp: 500,
+          hp: 100,
+          attack: 30,
+          imagination: 10,
+          defense: 40,
+          speed: 16,
+          abilities: [sleep],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 500,
+          attack: 20,
+          imagination: 10,
+          defense: 10,
+          speed: 1,
+        },
+      ],
+    }));
+    const king = state.combatants[0]!;
+    king.pa = 30;
+    state.activeId = king.id;
+    state.queue = [king.id];
+    state.queueIndex = 0;
+    applyAction(state, { combatantId: king.id, kind: "ability", abilityId: sleep.id, targetId: king.id });
+    state.activeId = king.id;
+    state.queue = [king.id];
+    state.queueIndex = 0;
+    applyAction(state, { combatantId: king.id, kind: "pass" });
+    state.activeId = king.id;
+    state.queueIndex = 0;
+    applyAction(state, { combatantId: king.id, kind: "pass" });
+
+    expect(king.hp).toBe(350);
   });
 
   it("maps the Serpent boss abilities and follows the Fruit-to-Kiss sequence", () => {
@@ -1191,17 +1461,30 @@ describe("catalog combat ability mapping", () => {
     expect(mapped("rei-rato", "dormir-rei-rato")).toMatchObject({
       target: "self",
       selfEffects: [{ kind: "stun", turns: 2 }],
-      stunnedTurnHealingFractions: [0, 0.3],
+      stunnedTurnHealingFractions: [0, 0.5],
+    });
+    expect(mapped("rei-rato", "pressao-submundo")).toMatchObject({
+      target: "enemies",
+      effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 1 }],
+      selfEffects: [{ kind: "threat", turns: 1 }],
+    });
+    expect(mapped("bass", "batedor-carteiras")).toMatchObject({
+      power: "physical",
+      effects: [{ kind: "stat", stat: "defense", amount: -10, turns: 2 }],
     });
     expect(mapped("bass", "bomba-fumaca")).toMatchObject({
       target: "ally",
       targetMustHaveClass: "Ladino",
+      heal: { stat: "attack", multiplier: 1.5 },
       effects: [{ kind: "hidden", turns: 1 }],
     });
     expect(mapped("bass", "fuga-tatica")).toMatchObject({
       target: "self",
       passTurn: true,
-      selfEffects: [{ kind: "stat", stat: "critRate", amount: 100, turns: 1 }],
+      selfEffects: [
+        { kind: "hidden" },
+        { kind: "stat", stat: "critRate", amount: 100, turns: 2 },
+      ],
     });
   });
 

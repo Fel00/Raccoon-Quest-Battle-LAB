@@ -18,7 +18,7 @@ describe("game data catalog", () => {
     expect(weapons).toHaveLength(16);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
-    expect(enemies).toHaveLength(46);
+    expect(enemies).toHaveLength(48);
   });
 
   it("keeps all documented siege bosses at 13 ascensions", () => {

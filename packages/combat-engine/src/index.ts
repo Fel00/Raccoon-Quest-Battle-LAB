@@ -591,17 +591,21 @@ function refreshClassSynergies(state: BattleState): void {
       const priorBorrowedIds = new Set(ratKing.classBorrowedAbilityIds);
       ratKing.abilities = ratKing.abilities.filter((ability) => !priorBorrowedIds.has(ability.id));
       ratKing.classBorrowedAbilityIds = [];
-      ratKing.effects = ratKing.effects.filter((effect) => effect.sourceId !== "mestre-ruas");
+      for (const rogue of sideCombatants.filter((combatant) => combatant.combatClass === "Ladino")) {
+        rogue.effects = rogue.effects.filter((effect) => effect.sourceId !== "mestre-ruas");
+      }
       const alliedRogues = sideCombatants.filter((combatant) =>
         combatant.id !== ratKing.id && combatant.combatClass === "Ladino",
       );
       if (alliedRogues.length > 0) {
-        applyEffect(
-          ratKing,
-          { kind: "stat", stat: "attack", amount: alliedRogues.length * 10 },
-          state.round,
-          "mestre-ruas",
-        );
+        for (const rogue of sideCombatants.filter((combatant) => combatant.combatClass === "Ladino")) {
+          applyEffect(
+            rogue,
+            { kind: "stat", stat: "attack", amount: alliedRogues.length * 10 },
+            state.round,
+            "mestre-ruas",
+          );
+        }
       }
       const knownAbilityIds = new Set(ratKing.abilities.map((ability) => ability.id));
       for (const rogue of alliedRogues) {
@@ -2595,34 +2599,6 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         area: ability.prepareNextAttackArea,
       };
     }
-    if (ability.condemnation) {
-      const opponents = state.combatants.filter((combatant) =>
-        combatant.side !== actor.side && alive(combatant),
-      );
-      const removedEffects = opponents.reduce((total, combatant) =>
-        total + combatant.effects.filter((effect) => !isSerpentVisorEffect(effect)).length, 0);
-      const lostPositiveStatuses = new Set(opponents
-        .filter((combatant) => combatant.effects.some((effect) =>
-          !isSerpentVisorEffect(effect) && !isNegativeEffect(effect),
-        ))
-        .map((combatant) => combatant.id));
-      for (const opponent of opponents) {
-        opponent.effects = opponent.effects.filter(isSerpentVisorEffect);
-        if (lostPositiveStatuses.has(opponent.id) && hasPassive(actor, "siege-condemnation-betrayal")) {
-          const betrayal = applyEffect(
-            opponent,
-            { kind: "stat", stat: "defense", amount: -20 },
-            state.round,
-            "siege-condemnation-betrayal",
-          );
-          if (betrayal) addEvent(state, "effect-applied", { targetId: opponent.id, effect: "stat" });
-        }
-      }
-      ability = { ...ability, hits: removedEffects };
-      for (let index = 0; index < removedEffects; index += 1) {
-        heal(state, actor, actor.maxHp * 0.1, actor);
-      }
-    }
     if (!action.targetId
       && ability.target !== "allies"
       && ability.target !== "enemies"
@@ -2698,6 +2674,17 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     }
     if (ability.target === "enemy" && targets.length === 0 && !hasPassive(actor, "fanatico")) {
       throw new IllegalActionError("A threatened combatant must be targeted.");
+    }
+    if (ability.condemnation) {
+      const target = targets[0];
+      if (!target) throw new IllegalActionError("Condenação requires an opponent.");
+      const removedEffects = [...target.effects];
+      target.effects = [];
+      for (const effect of removedEffects) {
+        addEvent(state, "effect-ended", { combatantId: target.id, effect: effect.kind });
+        heal(state, actor, actor.maxHp * 0.02, actor);
+      }
+      ability = { ...ability, hits: Math.min(removedEffects.length, 6) };
     }
     const sceneSwapEffectIndex = actor.effects.findIndex((effect) =>
       effect.kind === "scene-swap-tragedy",

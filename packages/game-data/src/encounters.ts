@@ -51,7 +51,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "A Companhia Transportadora",
     difficulty: "Avançado",
     description: "A compahia de mercadores de Corvus está trocando com os castores, mas a disputa pelo lucro é intensa.",
-    opponentIds: ["corvus", "leonard", "castor-engenheiro", "castor-serrador", "castor-engenheiro", "castor-serrador", "passaro-tempestade", "passaro-tempestade", "passaro-imitador"],
+    opponentIds: ["corvus", "corvo-cobrador", "corvo-investidor", "corvo-cobrador", "corvo-investidor", "leonard", "louise", "castor-engenheiro", "castor-serrador"],
     background: "forest1.png",
     music: "O Castor Patriarca.mp3",
   },

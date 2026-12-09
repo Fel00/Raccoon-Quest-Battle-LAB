@@ -254,17 +254,52 @@ function Sprite({
 }
 
 function MusicVolumeControl({ volume, onChange, compact = false }: { volume: number; onChange: (volume: number) => void; compact?: boolean }) {
+  const [volumeBeforeMute, setVolumeBeforeMute] = useState(volume || 0.35);
+  const muted = volume === 0;
+
   return (
     <div className={`music-volume${compact ? " compact" : ""}`}>
-      <button type="button" className="music-volume-icon" aria-label="Ajustar volume da música">
+      <button
+        type="button"
+        className={`music-volume-icon${muted ? " muted" : ""}`}
+        aria-label={muted ? "Ativar som da música" : "Silenciar música"}
+        aria-pressed={muted}
+        onClick={() => {
+          if (muted) {
+            onChange(volumeBeforeMute);
+          } else {
+            setVolumeBeforeMute(volume);
+            onChange(0);
+          }
+        }}
+      >
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="M3 9v6h4l5 4V5L7 9H3Z" />
-          <path d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12" />
+          {muted ? (
+            <path d="M16 9l6 6m0-6l-6 6" />
+          ) : (
+            <>
+              <path d="M16 9a5 5 0 0 1 0 6" />
+              <path d="M19 6a9 9 0 0 1 0 12" />
+            </>
+          )}
         </svg>
       </button>
       <div className="music-volume-popover">
-        <label htmlFor="music-volume">Volume</label>
-        <input id="music-volume" aria-label="Volume da música" type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => onChange(Number(event.target.value))} />
+        <input
+          id="music-volume"
+          aria-label="Volume da música"
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={volume}
+          onChange={(event) => {
+            const nextVolume = Number(event.target.value);
+            if (nextVolume > 0) setVolumeBeforeMute(nextVolume);
+            onChange(nextVolume);
+          }}
+        />
       </div>
     </div>
   );
@@ -907,15 +942,15 @@ function CatalogPicker({
                   </div>
                   {selectedCharacter.transformation && (
                     <section className="pip-variation-detail">
-                      <div className="detail-identity pip-variation-identity">
+                      <div className="detail-identity">
                         <Sprite
                           id={selectedCharacter.transformation.spriteId}
                           name={selectedCharacter.transformation.name}
                         />
                         <div>
-                          <p className="eyebrow"></p>
+                          <p className="eyebrow">{selectedCharacter.transformation.race}</p>
                           <h3>{selectedCharacter.transformation.name}</h3>
-                          <strong>{selectedCharacter.transformation.race} · {selectedCharacter.transformation.class}</strong>
+                          <strong>{selectedCharacter.transformation.class}</strong>
                         </div>
                       </div>
                       <p className="detail-profile">{selectedCharacter.transformation.profile}</p>
@@ -974,12 +1009,12 @@ function CatalogPicker({
                   </section>
                   {picker.index === 0 && pipVariation && (
                     <section className="pip-variation-detail">
-                      <div className="detail-identity pip-variation-identity">
+                      <div className="detail-identity">
                         <Sprite id={pipVariation.id} name={pipVariation.name} />
                         <div>
-                          <p className="eyebrow">Variação desbloqueada</p>
+                          <p className="eyebrow">{pipVariation.race}</p>
                           <h3>{pipVariation.name}</h3>
-                          <strong>{pipVariation.race} · {pipVariation.class}</strong>
+                          <strong>{pipVariation.class}</strong>
                         </div>
                       </div>
                       <p className="detail-profile">{pipVariation.profile}</p>
