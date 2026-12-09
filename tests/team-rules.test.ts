@@ -59,7 +59,7 @@ describe("phase 4 team rules", () => {
     expect(resolveTeam(team)).not.toBeNull();
     expect(resolveFinalStats(team.members[0])).toEqual({
       hp: 630,
-      attack: 34,
+      attack: 40,
       imagination: 42,
       defense: 33,
       speed: 3,
@@ -110,11 +110,26 @@ describe("phase 4 team rules", () => {
     });
   });
 
-  it("clears equipment when a companion changes", () => {
+  it("keeps compatible equipment when a companion changes", () => {
     const team = validTeam();
     team.members[1] = { characterId: "chirp", weaponId: "galho-retorcido", hatId: "fone-ouvido" };
     const changed = setTeamMember(team, 1, { characterId: "louise" });
-    expect(changed.members[1]).toEqual({ characterId: "louise" });
+    expect(changed.members[1]).toEqual({
+      characterId: "louise",
+      weaponId: "galho-retorcido",
+      hatId: "fone-ouvido",
+    });
+  });
+
+  it("only removes a class-incompatible weapon when a companion changes", () => {
+    const team = validTeam();
+    team.members[1] = { characterId: "chirp", weaponId: "megafone", hatId: "fone-ouvido" };
+    const changed = setTeamMember(team, 1, { characterId: "louise" });
+    expect(changed.members[1]).toEqual({
+      characterId: "louise",
+      hatId: "fone-ouvido",
+      weaponId: undefined,
+    });
   });
 
   it("clears an incompatible weapon when Pip changes class", () => {

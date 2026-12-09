@@ -52,7 +52,7 @@ export const siegeBosses: SiegeBoss[] = [
     name: "O Rei Rato",
     combatantId: "rei-rato-chefe",
     opponentIds: ["rei-rato-chefe"],
-    background: "City1.png",
+    background: "sewer2.png",
     music: "Epic imaginary Ballad.mp3",
     ascensions: [
       { level: 1, description: "Começa com três Ratos Guarda-Costas." },
@@ -75,7 +75,7 @@ export const siegeBosses: SiegeBoss[] = [
     name: "A Serpente",
     combatantId: "serpente-chefe",
     opponentIds: ["serpente-chefe"],
-    background: "City2.png",
+    background: "city2.png",
     music: "Raccoon Quest (The Serpent).mp3",
     ascensions: [
       { level: 1, description: "Começa com um Porco Obeso com +50% de Vida, já Marcado pela Serpente." },

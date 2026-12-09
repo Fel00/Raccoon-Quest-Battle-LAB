@@ -187,8 +187,19 @@ export function setTeamMember(team: TeamSelection, index: number, member: TeamMe
   const previous = team.members[index];
   const characterChanged = index > 0 && previous.characterId !== member.characterId;
   let normalized = characterChanged
-    ? { ...member, weaponId: undefined, hatId: undefined }
+    ? { ...previous, ...member }
     : { ...member };
+  if (characterChanged) {
+    const character = findCharacter(normalized.characterId);
+    const weapon = normalized.weaponId ? findEquipment(normalized.weaponId) : undefined;
+    const hat = normalized.hatId ? findEquipment(normalized.hatId) : undefined;
+    if (weapon?.restrictions && character && !weapon.restrictions.includes(character.class)) {
+      normalized = { ...normalized, weaponId: undefined };
+    }
+    if (hat?.restrictions && character && !hat.restrictions.includes(character.class)) {
+      normalized = { ...normalized, hatId: undefined };
+    }
+  }
   if (!characterChanged && previous.hatId !== member.hatId) {
     const weapon = member.weaponId ? findEquipment(member.weaponId) : undefined;
     const effectiveCharacter = index === 0
@@ -197,6 +208,11 @@ export function setTeamMember(team: TeamSelection, index: number, member: TeamMe
     if (weapon?.kind === "weapon" && weapon.restrictions
       && effectiveCharacter && !weapon.restrictions.includes(effectiveCharacter.class)) {
       normalized = { ...normalized, weaponId: undefined };
+    }
+    const hat = member.hatId ? findEquipment(member.hatId) : undefined;
+    if (hat?.kind === "hat" && hat.restrictions
+      && effectiveCharacter && !hat.restrictions.includes(effectiveCharacter.class)) {
+      normalized = { ...normalized, hatId: undefined };
     }
   }
   const members = team.members.map((current, currentIndex) =>

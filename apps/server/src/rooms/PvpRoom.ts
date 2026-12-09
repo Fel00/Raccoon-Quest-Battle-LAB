@@ -39,9 +39,9 @@ export const PVP_COMBAT_BACKGROUNDS = [
   "forest2.png",
   "forest1.png",
   "farm1.png",
-  "City3.png",
-  "City2.png",
-  "City1.png",
+  "city3.png",
+  "city2.png",
+  "city1.png",
   "cave1.png",
 ] as const;
 
