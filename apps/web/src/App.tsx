@@ -30,6 +30,8 @@ import {
   weapons,
   type BattleEncounter,
   type CharacterRecord,
+  type EncounterDifficulty,
+  type Equipment,
   type SiegeBoss,
 } from "@raccoon/game-data";
 import {
@@ -68,7 +70,7 @@ type SpriteFolder = "characters" | "enemies" | "hats" | "items" | "weapons";
 type FloatingNumber = {
   id: string;
   text: string;
-  kind: "physical" | "imaginary" | "heal" | "miss" | "pass";
+  kind: "physical" | "imaginary" | "heal" | "miss" | "pass" | "effect-applied" | "effect-ended" | "stunned";
   critical: boolean;
   targetId: string;
 };
@@ -81,6 +83,36 @@ const combatStats: Array<{ key: StatName; label: string; percent?: boolean }> = 
   { key: "precision", label: "PREC", percent: true },
   { key: "critRate", label: "CRIT", percent: true },
 ];
+
+const combatEffectNames: Record<string, string> = {
+  bleed: "Sangramento",
+  stun: "Atordoamento",
+  hidden: "Escondido",
+  threat: "Ameaça",
+  "damage-immunity": "Imunidade a dano",
+  guard: "Proteção",
+  corrosion: "Corrosão",
+  instability: "Instabilidade",
+  "serpent-mark": "Marca da Serpente",
+  "rules-of-pip": "Regras de Pip",
+  "imagination-defense": "Defesa usa Imaginação",
+  camouflage: "Camuflagem",
+  "imaginary-barrier": "Barreira Imaginária",
+  "next-damage-reduction": "Redução de dano",
+  "stun-immunity": "Imunidade a Atordoamento",
+  "ability-seal": "Habilidade bloqueada",
+  malediction: "Maldição",
+  "healing-reduction": "Redução de cura",
+  cooperation: "Cooperação",
+  "grand-band": "Uma banda grandiosa",
+  "hidden-immunity": "Imunidade a Escondido",
+  evasion: "Evasão",
+  "physical-reflection": "Reflexão física",
+  witness: "Testemunha",
+  "scene-swap-tragedy": "Troca de Cena: Tragédia",
+  "scene-swap-comedy": "Troca de Cena: Comédia",
+  stat: "Alteração de atributo",
+};
 
 function displayHp(value: number): number {
   return Math.ceil(value);
@@ -123,7 +155,7 @@ function equipmentForPassive(passiveId: string) {
   );
 }
 
-function equipmentStatsLabel(equipment: (typeof weapons)[number]): string {
+function equipmentStatRows(equipment: (typeof weapons)[number]): { label: string; value: string }[] {
   const labels: Record<string, string> = {
     hp: "Vida",
     attack: "Ataque",
@@ -131,10 +163,42 @@ function equipmentStatsLabel(equipment: (typeof weapons)[number]): string {
     defense: "Defesa",
     speed: "Velocidade",
   };
-  const stats = Object.entries(equipment.stats)
+  return Object.entries(equipment.stats)
     .filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] !== 0)
-    .map(([key, value]) => `${value > 0 ? "+" : ""}${value} ${labels[key] ?? key}`);
+    .map(([key, value]) => ({
+      label: labels[key] ?? key,
+      value: `${value > 0 ? "+" : ""}${value}`,
+    }));
+}
+
+function equipmentStatsLabel(equipment: (typeof weapons)[number]): string {
+  const stats = equipmentStatRows(equipment).map(({ label, value }) => `${value} ${label}`);
   return stats.length > 0 ? stats.join(" · ") : "Nenhum bônus de atributo";
+}
+
+function teamMemberCharacter(
+  member: TeamSelection["members"][number],
+  index: number,
+): CharacterRecord | undefined {
+  if (index === 0) {
+    const variationId = hats.find((hat) => hat.id === member.hatId)?.enablesPipVariation ?? "pip-adventure";
+    return pipVariations.find((pip) => pip.id === variationId);
+  }
+  return companions.find((character) => character.id === member.characterId);
+}
+
+function teamMemberStatRows(character: CharacterRecord, hat?: Equipment, weapon?: Equipment) {
+  const format = (base: number, bonus: number) =>
+    `${base}${bonus > 0 ? `+${bonus}` : bonus < 0 ? String(bonus) : ""}`;
+  return [
+    { key: "hp", label: "Vida", value: format(character.stats.hp, (hat?.stats.hp ?? 0) + (weapon?.stats.hp ?? 0)) },
+    { key: "attack", label: "Ataque", value: format(character.stats.attack, (hat?.stats.attack ?? 0) + (weapon?.stats.attack ?? 0)) },
+    { key: "imagination", label: "Imaginação", value: format(character.stats.imagination, (hat?.stats.imagination ?? 0) + (weapon?.stats.imagination ?? 0)) },
+    { key: "defense", label: "Defesa", value: format(character.stats.defense, (hat?.stats.defense ?? 0) + (weapon?.stats.defense ?? 0)) },
+    { key: "speed", label: "Velocidade", value: format(character.stats.speed, (hat?.stats.speed ?? 0) + (weapon?.stats.speed ?? 0)) },
+    { key: "precision", label: "Precisão", value: `${character.stats.precision ?? 100}%` },
+    { key: "critRate", label: "Crítico", value: `${character.stats.critRate ?? 10}%` },
+  ];
 }
 
 function describeBattleEvent(event: BattleState["events"][number]): { description: string; combatantIds: string[] } | null {
@@ -479,6 +543,34 @@ function encounterOpponents(encounter: BattleEncounter): CharacterRecord[] {
   });
 }
 
+function encounterOpponentGroups(encounter: BattleEncounter): { character: CharacterRecord; count: number }[] {
+  const groups = new Map<string, { character: CharacterRecord; count: number }>();
+  for (const character of encounterOpponents(encounter)) {
+    const existing = groups.get(character.id);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      groups.set(character.id, { character, count: 1 });
+    }
+  }
+  return [...groups.values()];
+}
+
+function isBossEncounter(encounter: BattleEncounter): boolean {
+  return encounter.difficulty === "Chefe" || encounter.difficulty === "Lendário";
+}
+
+function encounterSceneStyle(background?: string) {
+  if (!background) return undefined;
+  return {
+    backgroundImage: `linear-gradient(180deg, rgba(20, 33, 25, .12), rgba(20, 33, 25, .62)), url("${import.meta.env.BASE_URL}sprites/backgrounds/${encodeURIComponent(background.toLowerCase())}")`,
+  };
+}
+
+function normalizeEncounterSearch(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+}
+
 function buildEncounterCombatants(encounter: BattleEncounter, alliedCharacterIds: Set<string>): CombatantSetup[] {
   const occurrences = new Map<string, number>();
   return encounterOpponents(encounter).map((character) => {
@@ -819,6 +911,104 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
   return combatants;
 }
 
+function EquipmentPickerPanel({
+  kind,
+  options,
+  selectedId,
+  pipSlot,
+  onSelect,
+}: {
+  kind: "hat" | "weapon";
+  options: Equipment[];
+  selectedId?: string;
+  pipSlot: boolean;
+  onSelect: (id: string | undefined) => void;
+}) {
+  const selected = options.find((item) => item.id === selectedId);
+  const selectedStats = selected ? equipmentStatRows(selected) : [];
+  const variation = kind === "hat" && selected?.enablesPipVariation
+    ? pipVariations.find((pip) => pip.id === selected.enablesPipVariation)
+    : undefined;
+  const category = kind === "hat" ? "Chapéus" : "Armas";
+  const folder = kind === "hat" ? "hats" : "weapons";
+
+  return (
+    <section className={`build-equipment-panel ${kind}`}>
+      <header className="build-equipment-heading">
+        <h3>{category}</h3>
+        <span>{options.length} disponíveis</span>
+      </header>
+      <div className="build-equipment-content">
+        <div className="build-equipment-detail">
+          {selected ? (
+            <>
+              <div className="build-equipment-summary">
+                <Sprite id={selected.id} name={selected.mundaneName} folder={folder} />
+                <div className="build-equipment-names">
+                  <span className="build-equipment-tier">Tier {selected.tier}</span>
+                  <strong>{selected.mundaneName}</strong>
+                  <small>{selected.name}</small>
+                </div>
+              </div>
+              <div className="build-equipment-stats" aria-label="Bônus de atributos">
+                {selectedStats.length > 0 ? selectedStats.map((stat) => (
+                  <span key={stat.label}>
+                    <strong>{stat.value}</strong>
+                    {stat.label}
+                  </span>
+                )) : (
+                  <span className="build-equipment-stats-empty">Nenhum bônus de atributo</span>
+                )}
+              </div>
+              <p className="build-equipment-effect">{selected.passiveOrActive}</p>
+              {pipSlot && variation && (
+                <div className="build-pip-variation">
+                  <Sprite id={variation.id} name={variation.name} />
+                  <div>
+                    <span>Variação de Pip</span>
+                    <strong>{variation.name}</strong>
+                    <small>{variation.race} · {variation.class}</small>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="build-equipment-empty">
+              <span aria-hidden="true">×</span>
+              <strong>Sem {kind === "hat" ? "chapéu" : "arma"}</strong>
+              <small>Selecione um item na lista</small>
+            </div>
+          )}
+        </div>
+        <div className="build-equipment-options" role="group" aria-label={`${category} disponíveis`}>
+          <button
+            className={`build-equipment-option build-equipment-none${selected ? "" : " selected"}`}
+            type="button"
+            aria-label={`Desequipar ${kind === "hat" ? "chapéu" : "arma"}`}
+            aria-pressed={!selected}
+            onClick={() => onSelect(undefined)}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+          {options.map((item) => (
+            <button
+              className={`build-equipment-option${selected?.id === item.id ? " selected" : ""}`}
+              key={item.id}
+              type="button"
+              title={item.mundaneName}
+              aria-label={item.mundaneName}
+              aria-pressed={selected?.id === item.id}
+              onClick={() => onSelect(item.id)}
+            >
+              <Sprite id={item.id} name={item.mundaneName} folder={folder} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function CatalogPicker({
   picker,
   team,
@@ -830,20 +1020,26 @@ function CatalogPicker({
   team: TeamSelection;
   mode: BattleMode;
   onClose: () => void;
-  onSelect: (patch: Partial<TeamSelection["members"][number]>) => void;
+  onSelect: (member: TeamSelection["members"][number]) => void;
 }) {
-  const member = team.members[picker.index];
-  let character =
-    picker.index === 0
-      ? pipVariations.find((pip) => pip.id === "pip-adventure")
-      : companions.find((companion) => companion.id === member.characterId);
-  if (picker.index === 0 && member.hatId) {
-    const hat = hats.find((item) => item.id === member.hatId);
-    if (hat?.enablesPipVariation) {
-      character = pipVariations.find((pip) => pip.id === hat.enablesPipVariation);
-    }
-  }
-
+  const pipSlot = picker.index === 0;
+  const initialMember = team.members[picker.index];
+  const compatibleWithCharacter = (item: Equipment, member: TeamSelection["members"][number]) => {
+    const character = teamMemberCharacter(member, picker.index);
+    return (mode !== "pvp" || !item.bannedFromPvP)
+      && (!item.restrictions || Boolean(character && item.restrictions.includes(character.class)));
+  };
+  const normalizeMember = (member: TeamSelection["members"][number]) => ({
+    ...member,
+    hatId: hats.some((item) => item.id === member.hatId && compatibleWithCharacter(item, member))
+      ? member.hatId
+      : undefined,
+    weaponId: weapons.some((item) => item.id === member.weaponId && compatibleWithCharacter(item, member))
+      ? member.weaponId
+      : undefined,
+  });
+  const [draftMember, setDraftMember] = useState(() => normalizeMember(initialMember));
+  const character = teamMemberCharacter(draftMember, picker.index);
   const availableCharacters = companions.filter((companion) => {
     if (team.members.some((selected, index) => index !== picker.index && selected.characterId === companion.id)) {
       return false;
@@ -857,240 +1053,166 @@ function CatalogPicker({
     }
     return true;
   });
+  const availableHats = hats.filter((item) => compatibleWithCharacter(item, draftMember));
+  const availableWeapons = weapons.filter((item) => compatibleWithCharacter(item, draftMember));
+  const selectedHat = hats.find((item) => item.id === draftMember.hatId);
+  const selectedWeapon = weapons.find((item) => item.id === draftMember.weaponId);
+  const statRows = character ? teamMemberStatRows(character, selectedHat, selectedWeapon) : [];
+  const transformationStatLabels: Record<string, string> = {
+    hp: "Vida",
+    attack: "Ataque",
+    imagination: "Imaginação",
+    defense: "Defesa",
+    speed: "Velocidade",
+  };
 
-  const title =
-    picker.kind === "character"
-      ? "Escolha um companheiro"
-      : picker.kind === "weapon"
-        ? "Escolha uma arma"
-        : picker.index === 0
-          ? "Escolha o chapéu e a variação de Pip"
-          : "Escolha um chapéu";
+  function updateDraft(patch: Partial<TeamSelection["members"][number]>) {
+    setDraftMember((current) => {
+      const updated = setTeamMember(
+        { ...team, mode },
+        picker.index,
+        { ...current, ...patch },
+      ).members[picker.index];
+      return normalizeMember(updated);
+    });
+  }
 
-  const cards =
-    picker.kind === "character"
-      ? availableCharacters.map((record) => ({ kind: "character" as const, record }))
-      : picker.kind === "weapon"
-        ? weapons
-          .filter((item) => mode !== "pvp" || !item.bannedFromPvP)
-          .filter((item) => !item.restrictions || (character && item.restrictions.includes(character.class)))
-          .map((record) => ({ kind: "weapon" as const, record }))
-        : hats
-          .filter((item) => mode !== "pvp" || !item.bannedFromPvP)
-          .map((record) => ({ kind: "hat" as const, record }));
-  const initialSelectedId =
-    picker.kind === "character" ? member.characterId
-      : picker.kind === "weapon" ? member.weaponId
-        : member.hatId;
-  const [selectedId, setSelectedId] = useState<string>(
-    cards.some(({ record }) => record.id === initialSelectedId)
-      ? initialSelectedId ?? cards[0]?.record.id ?? ""
-      : cards[0]?.record.id ?? "",
-  );
-  const selectedCard = cards.find(({ record }) => record.id === selectedId) ?? cards[0];
-  const selectedCharacter = selectedCard?.kind === "character" ? selectedCard.record : null;
-  const selectedEquipment =
-    selectedCard?.kind === "weapon" || selectedCard?.kind === "hat" ? selectedCard.record : null;
-  const pipVariation =
-    picker.index === 0 && selectedEquipment?.kind === "hat"
-      ? pipVariations.find((pip) => pip.id === selectedEquipment.enablesPipVariation)
-      : undefined;
+  const title = pipSlot ? "Configurar Pip" : "Formação do personagem";
 
   return (
-    <div className="picker-backdrop" role="presentation" onMouseDown={onClose}>
-      <section className="catalog-picker" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(event) => event.stopPropagation()}>
-        <header className="picker-header">
+    <div className="team-builder-backdrop" role="presentation" onMouseDown={onClose}>
+      <section
+        className="team-build-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="team-build-header">
+          <button className="back" type="button" onClick={onClose}>← Formação</button>
           <div>
-            <p className="eyebrow">Catálogo estratégico</p>
-            <h2>{title}</h2>
+            <p className="eyebrow">{pipSlot ? "Companheiro principal" : `Companheiro · Espaço ${picker.index + 1}`}</p>
+            <h2>{character?.name ?? title}</h2>
           </div>
-          <button className="back" type="button" onClick={onClose}>Fechar</button>
+          <button
+            className="primary"
+            type="button"
+            disabled={!character}
+            onClick={() => onSelect(draftMember)}
+          >
+            Confirmar formação
+          </button>
         </header>
-        {selectedCard && (
-          <div className="catalog-browser">
-            <div className="catalog-detail">
-              {selectedCharacter ? (
-                <>
-                  <div className="detail-identity">
-                    <Sprite id={selectedCharacter.id} name={selectedCharacter.name} />
+
+        <div className={`team-build-layout${pipSlot ? " pip-slot" : ""}`}>
+          {!pipSlot && (
+            <aside className="build-character-rail" aria-label="Personagens compatíveis">
+              {availableCharacters.map((companion) => (
+                <button
+                  className={`build-character-option${draftMember.characterId === companion.id ? " selected" : ""}`}
+                  key={companion.id}
+                  type="button"
+                  aria-label={`${companion.name}, ${companion.race}, ${companion.class}`}
+                  aria-pressed={draftMember.characterId === companion.id}
+                  onClick={() => updateDraft({ characterId: companion.id })}
+                >
+                  <Sprite id={companion.id} name={companion.name} />
+                  <strong className="build-character-option-name">{companion.name}</strong>
+                  <span className="build-character-option-meta">{companion.race} · {companion.class}</span>
+                </button>
+              ))}
+            </aside>
+          )}
+
+          <section className="build-character-detail" aria-label="Detalhes do personagem">
+            {character ? (
+              <>
+                <div className="build-character-information">
+                  <header className="build-character-identity">
+                    <p className="eyebrow">Espécie · {character.race}</p>
+                    <h3>{character.name}</h3>
+                    <p>{character.class}</p>
+                  </header>
+                  <p className="build-character-profile">{character.profile}</p>
+                  <section className="build-character-stats">
+                    <h4>Status</h4>
                     <div>
-                      <p className="eyebrow">{selectedCharacter.race}</p>
-                      <h3>{selectedCharacter.name}</h3>
-                      <strong>{selectedCharacter.class}</strong>
+                      {statRows.map((row) => (
+                        <span key={row.key}>
+                          {row.label}
+                          <strong>{row.value}</strong>
+                        </span>
+                      ))}
                     </div>
-                  </div>
-                  <p className="detail-profile">{selectedCharacter.profile}</p>
-                  <div className="detail-stats">
-                    <span>Vida <b>{selectedCharacter.stats.hp}</b></span>
-                    <span>Ataque <b>{selectedCharacter.stats.attack}</b></span>
-                    <span>Imaginação <b>{selectedCharacter.stats.imagination}</b></span>
-                    <span>Defesa <b>{selectedCharacter.stats.defense}</b></span>
-                    <span>Velocidade <b>{selectedCharacter.stats.speed}</b></span>
-                    <span>Precisão <b>{selectedCharacter.stats.precision}%</b></span>
-                    <span>Crítico <b>{selectedCharacter.stats.critRate}%</b></span>
-                  </div>
-                  <div className="detail-abilities">
-                    {selectedCharacter.abilities.map((ability) => (
-                      <section key={ability.id} className={ability.kind}>
+                  </section>
+                  <section className="build-character-abilities">
+                    <h4>Habilidades</h4>
+                    {character.abilities.map((ability) => (
+                      <article className={ability.kind} key={ability.id}>
                         <header>
-                          <h4>{ability.name}</h4>
+                          <strong>{ability.name}</strong>
                           <span>{ability.kind === "passive" ? "Passiva" : ability.paCost ? `${ability.paCost} PA` : "Ativa"}</span>
                         </header>
                         <p>{ability.description}</p>
-                      </section>
+                      </article>
                     ))}
-                  </div>
-                  {selectedCharacter.transformation && (
-                    <section className="pip-variation-detail">
-                      <div className="detail-identity">
-                        <Sprite
-                          id={selectedCharacter.transformation.spriteId}
-                          name={selectedCharacter.transformation.name}
-                        />
-                        <div>
-                          <p className="eyebrow">{selectedCharacter.transformation.race}</p>
-                          <h3>{selectedCharacter.transformation.name}</h3>
-                          <strong>{selectedCharacter.transformation.class}</strong>
-                        </div>
-                      </div>
-                      <p className="detail-profile">{selectedCharacter.transformation.profile}</p>
-                      <div className="detail-stats">
-                        <span>Vida <b>{selectedCharacter.transformation.stats.hp}</b></span>
-                        <span>Ataque <b>{selectedCharacter.transformation.stats.attack}</b></span>
-                        <span>Imaginação <b>{selectedCharacter.transformation.stats.imagination}</b></span>
-                        <span>Defesa <b>{selectedCharacter.transformation.stats.defense}</b></span>
-                        <span>Velocidade <b>{selectedCharacter.transformation.stats.speed}</b></span>
-                      </div>
-                      <div className="detail-abilities">
-                        {selectedCharacter.transformation.abilities.map((ability) => (
-                          <section key={ability.id} className={ability.kind}>
-                            <header>
-                              <h4>{ability.name}</h4>
-                              <span>{ability.kind === "passive" ? "Passiva" : ability.paCost ? `${ability.paCost} PA` : "Ativa"}</span>
-                            </header>
-                            <p>{ability.description}</p>
-                          </section>
-                        ))}
-                      </div>
-                    </section>
-                  )}
-                </>
-              ) : selectedEquipment ? (
-                <>
-                  <div className="detail-identity">
-                    <Sprite
-                      id={selectedEquipment.id}
-                      name={selectedEquipment.mundaneName}
-                      folder={selectedEquipment.kind === "hat" ? "hats" : "weapons"}
-                    />
-                    <div>
-                      <p className="eyebrow">Tier {selectedEquipment.tier}</p>
-                      <h3>{selectedEquipment.mundaneName}</h3>
-                      <small className="equipment-real-name">({selectedEquipment.name})</small>
-                    </div>
-                  </div>
-                  <div className="equipment-meta detail-meta">
-                    {selectedEquipment.bannedFromPvP && <span className="ban">Banido no PvP</span>}
-                    {selectedEquipment.restrictions
-                      ? <span>Classes: {selectedEquipment.restrictions.join(", ")}</span>
-                      : <span>Sem restrição de classe</span>}
-                  </div>
-                  <div className="detail-stats">
-                    {Object.entries(selectedEquipment.stats).map(([stat, value]) => (
-                      <span key={stat}>
-                        {stat === "hp" ? "Vida" : stat === "attack" ? "Ataque" : stat === "imagination" ? "Imaginação" : stat === "defense" ? "Defesa" : "Velocidade"}
-                        <b>{value}</b>
-                      </span>
-                    ))}
-                  </div>
-                  <section className="equipment-detail">
-                    <h4>Efeito</h4>
-                    <p>{selectedEquipment.passiveOrActive}</p>
                   </section>
-                  {picker.index === 0 && pipVariation && (
-                    <section className="pip-variation-detail">
-                      <div className="detail-identity">
-                        <Sprite id={pipVariation.id} name={pipVariation.name} />
+                  {character.transformation && (
+                    <section className="build-character-transformation" aria-label={`Transformação: ${character.transformation.name}`}>
+                      <header>
+                        <Sprite id={character.transformation.spriteId} name={character.transformation.name} />
                         <div>
-                          <p className="eyebrow">{pipVariation.race}</p>
-                          <h3>{pipVariation.name}</h3>
-                          <strong>{pipVariation.class}</strong>
+                          <span>Transformação</span>
+                          <h4>{character.transformation.name}</h4>
+                          <small>{character.transformation.race} · {character.transformation.class}</small>
                         </div>
+                      </header>
+                      <p className="build-transformation-trigger">
+                        {character.abilities.find((ability) => ability.kind === "passive")?.description}
+                      </p>
+                      <p>{character.transformation.profile}</p>
+                      <div className="build-transformation-stats">
+                        {Object.entries(character.transformation.stats).map(([stat, value]) => (
+                          <span key={stat}>{transformationStatLabels[stat] ?? stat}<strong>{value}</strong></span>
+                        ))}
                       </div>
-                      <p className="detail-profile">{pipVariation.profile}</p>
-                      <div className="detail-stats">
-                        <span>Vida <b>{pipVariation.stats.hp + (selectedEquipment.stats.hp ?? 0)}</b></span>
-                        <span>Ataque <b>{pipVariation.stats.attack + (selectedEquipment.stats.attack ?? 0)}</b></span>
-                        <span>Imaginação <b>{pipVariation.stats.imagination + (selectedEquipment.stats.imagination ?? 0)}</b></span>
-                        <span>Defesa <b>{pipVariation.stats.defense + (selectedEquipment.stats.defense ?? 0)}</b></span>
-                        <span>Velocidade <b>{pipVariation.stats.speed + (selectedEquipment.stats.speed ?? 0)}</b></span>
-                        <span>Precisão <b>{pipVariation.stats.precision}%</b></span>
-                        <span>Crítico <b>{pipVariation.stats.critRate}%</b></span>
-                      </div>
-                      <div className="detail-abilities">
-                        {pipVariation.abilities.map((ability) => (
-                          <section key={ability.id} className={ability.kind}>
-                            <header>
-                              <h4>{ability.name}</h4>
-                              <span>{ability.kind === "passive" ? "Passiva" : ability.paCost ? `${ability.paCost} PA` : "Ativa"}</span>
-                            </header>
+                      <div className="build-transformation-abilities">
+                        {character.transformation.abilities.map((ability) => (
+                          <article key={ability.id}>
+                            <strong>{ability.name}</strong>
                             <p>{ability.description}</p>
-                          </section>
+                          </article>
                         ))}
                       </div>
                     </section>
                   )}
-                </>
-              ) : null}
-            </div>
-            <div className="catalog-rail" aria-label="Opções disponíveis">
-              {cards.map(({ kind, record }) => (
-                <button
-                  className={`catalog-option ${selectedId === record.id ? "selected" : ""}`}
-                  key={record.id}
-                  type="button"
-                  onClick={() => setSelectedId(record.id)}
-                >
-                  <Sprite
-                    id={record.id}
-                    name={kind === "character" ? record.name : record.mundaneName}
-                    folder={kind === "character" ? "characters" : kind === "hat" ? "hats" : "weapons"}
-                  />
-                  <strong>{kind === "character" ? record.name : record.mundaneName}</strong>
-                  {kind === "character" ? (
-                    <span>{record.race} · {record.class}</span>
-                  ) : (
-                    <span className="catalog-option-meta">
-                      <small className="equipment-real-name">({record.name})</small>
-                      {picker.index === 0 && kind === "hat" && (
-                        <span className="rail-variation">
-                          {pipVariations.find((pip) => pip.id === record.enablesPipVariation)?.name ?? "Pip (Adventure)"}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <footer className="catalog-footer">
-          {selectedCard && (
-            <button
-              className="select-option catalog-confirm"
-              type="button"
-              onClick={() => onSelect(
-                selectedCard.kind === "character"
-                  ? { characterId: selectedCard.record.id }
-                  : selectedCard.kind === "weapon"
-                    ? { weaponId: selectedCard.record.id }
-                    : { hatId: selectedCard.record.id },
-              )}
-            >
-              Confirmar seleção
-            </button>
-          )}
-        </footer>
+                </div>
+                <div className="build-character-hero">
+                  <Sprite id={character.id} name={character.name} />
+                </div>
+              </>
+            ) : (
+              <p className="build-character-empty">Escolha um personagem na lista.</p>
+            )}
+          </section>
+
+          <aside className="build-equipment-column" aria-label="Equipamentos">
+            <EquipmentPickerPanel
+              kind="hat"
+              options={availableHats}
+              selectedId={draftMember.hatId}
+              pipSlot={pipSlot}
+              onSelect={(hatId) => updateDraft({ hatId })}
+            />
+            <EquipmentPickerPanel
+              kind="weapon"
+              options={availableWeapons}
+              selectedId={draftMember.weaponId}
+              pipSlot={false}
+              onSelect={(weaponId) => updateDraft({ weaponId })}
+            />
+          </aside>
+        </div>
       </section>
     </div>
   );
@@ -1123,6 +1245,9 @@ function App() {
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [currentEncounterTitle, setCurrentEncounterTitle] = useState("");
   const [currentEncounterBackground, setCurrentEncounterBackground] = useState<string | undefined>();
+  const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(() => battleEncounters[0]?.id ?? null);
+  const [encounterDifficultyFilter, setEncounterDifficultyFilter] = useState<EncounterDifficulty | "all">("all");
+  const [encounterSearch, setEncounterSearch] = useState("");
   const [selectedSiegeBossId, setSelectedSiegeBossId] = useState(siegeBosses[0]?.id ?? "");
   const [selectedSiegeAscension, setSelectedSiegeAscension] = useState(1);
   const [siegeRun, setSiegeRun] = useState<{ bossId: string; ascension: number } | null>(null);
@@ -1133,15 +1258,25 @@ function App() {
     kind: "character" | "weapon" | "hat";
   } | null>(null);
   const [guideSection, setGuideSection] = useState<GuideSection>("fundamentos");
-  const [ambientMusic, setAmbientMusic] = useState<HTMLAudioElement | null>(null);
+  const ambientMusicRef = useRef<HTMLAudioElement | null>(null);
+  const ambientTrackRef = useRef<string | null>(null);
 
   const resolved = useMemo(() => resolveTeam({ ...team, mode }), [team, mode]);
+  const encounterDifficultyOptions = Array.from(new Set(battleEncounters.map((encounter) => encounter.difficulty)));
+  const normalizedEncounterSearch = normalizeEncounterSearch(encounterSearch.trim());
+  const visibleEncounters = battleEncounters.filter((encounter) => {
+    const matchesDifficulty = encounterDifficultyFilter === "all"
+      || encounter.difficulty === encounterDifficultyFilter;
+    const searchText = normalizeEncounterSearch(
+      `${encounter.title} ${encounter.description} ${encounter.difficulty}`,
+    );
+    return matchesDifficulty && (!normalizedEncounterSearch || searchText.includes(normalizedEncounterSearch));
+  });
+  const selectedEncounter = visibleEncounters.find((encounter) => encounter.id === selectedEncounterId)
+    ?? visibleEncounters[0]
+    ?? null;
   const editorTeam = teamEditorContext === "pvp" ? pvpTeam : team;
   const editorMode: BattleMode = teamEditorContext === "pvp" ? "pvp" : mode;
-  const editorIssues = useMemo(
-    () => validateTeam({ ...editorTeam, mode: editorMode }),
-    [editorTeam, editorMode],
-  );
   const editorResolved = useMemo(
     () => resolveTeam({ ...editorTeam, mode: editorMode }),
     [editorTeam, editorMode],
@@ -1160,6 +1295,13 @@ function App() {
     || (screen === "team" && teamEditorContext === "pvp")
     || (screen === "combat" && isPvpCombat);
   const selectedSiegeBoss = siegeBosses.find((boss) => boss.id === selectedSiegeBossId) ?? siegeBosses[0];
+  const selectedSiegeCharacter = selectedSiegeBoss
+    ? findCharacterRecord(selectedSiegeBoss.combatantId)
+    : undefined;
+  const selectedSiegeModifiers = selectedSiegeBoss?.ascensions
+    .filter((ascension) => ascension.level <= selectedSiegeAscension) ?? [];
+  const nextSiegeAscension = selectedSiegeBoss?.ascensions
+    .find((ascension) => ascension.level === selectedSiegeAscension + 1);
   const combatScreenBattle = isPvpCombat ? pvpBattle : battle;
 
   useEffect(() => {
@@ -1375,14 +1517,23 @@ function App() {
       cancelIdentityEditor();
       return;
     }
+    if (pvpLobby) {
+      if (!window.confirm("Deseja sair da sala multiplayer?")) return;
+      if (pvpRoom) {
+        await handleLeavePvpRoom();
+      } else {
+        setPvpLobby(null);
+        setPvpMyRole(null);
+        setPvpNotice("");
+      }
+      return;
+    }
     if (pvpMenuView !== "menu") {
       setPvpMenuView("menu");
       setPvpError("");
       setPvpJoinCode("");
       return;
     }
-    if (pvpRoom && !window.confirm("Deseja sair da sala multiplayer?")) return;
-    if (pvpRoom) await handleLeavePvpRoom();
     setScreen("menu");
   }
 
@@ -1487,6 +1638,10 @@ function App() {
   }
 
   function playBattleMusic(track: string) {
+    if (ambientMusicRef.current) {
+      ambientMusicRef.current.pause();
+      ambientMusicRef.current.currentTime = 0;
+    }
     const audio = new Audio(`${import.meta.env.BASE_URL}music/${encodeURIComponent(track)}`);
     audio.loop = true;
     audio.volume = musicVolume;
@@ -1579,7 +1734,7 @@ function App() {
     launchBattle(
       `${boss.name} · Ascensão ${ascension}`,
       buildSiegeCombatants(boss, ascension, new Set(resolved.members.map((member) => member.characterId))),
-      boss.background,
+      "siege.png",
       boss.music,
       proofProphet && ascension >= 1 ? 2 : 0,
       proofProphet && ascension >= 8 ? 10 : 13,
@@ -1616,7 +1771,7 @@ function App() {
     if (battleMusic) {
       stopBattleMusic();
     }
-    setScreen(siegeRun ? "siege" : "team");
+    setScreen(siegeRun ? "siege" : "encounters");
   }
 
   function applyPlayerAction(abilityId: string | null, requestedTargetId?: string) {
@@ -1748,32 +1903,50 @@ function App() {
   }, [battle]);
 
   useEffect(() => {
-    if (screen === "combat") {
-      if (ambientMusic) {
-        ambientMusic.pause();
-        ambientMusic.currentTime = 0;
+    if (screen === "combat" || battleMusic) {
+      if (ambientMusicRef.current) {
+        ambientMusicRef.current.pause();
+        ambientMusicRef.current.currentTime = 0;
       }
       return;
     }
 
-    if (ambientMusic) {
-      ambientMusic.volume = musicVolume;
-      if (ambientMusic.paused) void ambientMusic.play().catch(() => undefined);
-      return;
-    }
-
-    const base = import.meta.env.BASE_URL;
-    const audio = new Audio(`${base}music/Raccoon%20Quest%20(Forest).mp3`);
-    audio.loop = true;
-    audio.volume = musicVolume;
-    void audio.play().catch(() => undefined);
-    setAmbientMusic(audio);
-
-    return () => {
+    const pvpMenuActive = screen === "pvp" || (screen === "team" && teamEditorContext === "pvp");
+    const track = pvpMenuActive ? "Raccoon Quest (Inside the Pastor's Lair).mp3" : "Raccoon Quest (Forest).mp3";
+    const source = `${import.meta.env.BASE_URL}music/${encodeURIComponent(track)}`;
+    let audio = ambientMusicRef.current;
+    if (!audio) {
+      audio = new Audio(source);
+      audio.loop = true;
+      audio.preload = "auto";
+      ambientMusicRef.current = audio;
+      ambientTrackRef.current = track;
+    } else if (ambientTrackRef.current !== track) {
       audio.pause();
       audio.currentTime = 0;
-    };
-  }, [screen, battle, battleMusic, musicVolume]);
+      audio.src = source;
+      audio.load();
+      ambientTrackRef.current = track;
+    }
+
+    audio.volume = musicVolume;
+    if (audio.paused) startAmbientMusic(audio);
+  }, [screen, battleMusic, musicVolume, teamEditorContext]);
+
+  function startAmbientMusic(audio = ambientMusicRef.current) {
+    if (!audio) return;
+    audio.volume = musicVolume;
+    void audio.play().catch((error: unknown) => {
+      if (error instanceof DOMException && (error.name === "AbortError" || error.name === "NotAllowedError")) return;
+      console.error("Não foi possível reproduzir a música do menu.", error);
+    });
+  }
+
+  function resumeAmbientMusicFromInteraction() {
+    if (screen !== "combat" && !battleMusic && ambientMusicRef.current?.paused) {
+      startAmbientMusic();
+    }
+  }
 
   function LegacyGuidePage({ active, onChange }: { active: GuideSection; onChange: (section: GuideSection) => void }) {
     const effectDescriptions: Array<{ name: string; description: string }> = [
@@ -1964,131 +2137,264 @@ function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main
+      className="app-shell"
+      onPointerDownCapture={resumeAmbientMusicFromInteraction}
+      onKeyDownCapture={resumeAmbientMusicFromInteraction}
+    >
       {screen === "menu" && (
-        <section className="menu-screen">
-          <div className="brand">
-            <Sprite id="pip-adventure" name="Pip" />
-            <div>
-              <p className="eyebrow">Combat Lab</p>
-              <h1>Raccoon Quest</h1>
-            </div>
-          </div>
+        <section
+          className="menu-screen main-menu-screen"
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(8, 24, 17, .76), rgba(10, 25, 18, .35) 52%, rgba(8, 20, 15, .55)), url("${import.meta.env.BASE_URL}sprites/backgrounds/menus/main_back.png")`,
+          }}
+        >
+          <header className="main-menu-brand">
+            <p className="eyebrow">Combat Lab</p>
+            <h1>Raccoon Quest</h1>
+          </header>
+          <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
 
-          <div className="mode-grid">
-            <ModeCard
-              title="PvE"
-              description="Monte uma equipe e lute contra encontros locais."
-              enabled
-              selected={false}
+          <nav className="main-menu-navigation" aria-label="Menu principal">
+            <button
+              className="main-menu-link"
+              type="button"
               onClick={() => {
                 setTeamEditorContext("pve");
                 updateMode("pve");
                 setScreen("team");
               }}
-            />
-            <ModeCard
-              title="PvP Online"
-              description="Conecte-se ao servidor e prepare partidas multiplayer por sala privada."
-              enabled
-              selected={false}
-              onClick={() => setScreen("pvp")}
-            />
-            <ModeCard
-              title="Guia do jogo"
-              description="Regras, fórmulas, efeitos, personagens, equipamentos e funcionamento do combate."
-              enabled
-              selected={false}
-              onClick={() => setScreen("guide")}
-            />
-          </div>
-          <div className="menu-actions">
-            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
-          </div>
+            >
+              <strong>Construção de equipe</strong>
+            </button>
+            <button className="main-menu-link" type="button" onClick={() => setScreen("encounters")}>
+              <strong>Cenários</strong>
+            </button>
+            <button className="main-menu-link" type="button" onClick={() => setScreen("siege")}>
+              <strong>Cerco</strong>
+            </button>
+            <button className="main-menu-link" type="button" onClick={() => setScreen("pvp")}>
+              <strong>PvP</strong>
+            </button>
+            <button className="main-menu-link" type="button" onClick={() => setScreen("guide")}>
+              <strong>Guia</strong>
+            </button>
+          </nav>
+
+          <section className="main-menu-party" aria-label="Formação atual">
+            {resolved ? (
+              <div className="main-menu-party-grid">
+                {resolved.members.map((member) => (
+                  <article className="main-menu-party-member" key={member.characterId}>
+                    <div className="main-menu-party-equipment" aria-label={`Equipamentos de ${member.characterName}`}>
+                      {member.hatId && (
+                        <Sprite id={member.hatId} name="Chapéu equipado" folder="hats" />
+                      )}
+                      {member.weaponId && (
+                        <Sprite id={member.weaponId} name="Arma equipada" folder="weapons" />
+                      )}
+                    </div>
+                    <Sprite id={member.characterId} name={member.characterName} />
+                    <strong>{member.characterName}</strong>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <button
+                className="main-menu-empty-party"
+                type="button"
+                onClick={() => {
+                  setTeamEditorContext("pve");
+                  updateMode("pve");
+                  setScreen("team");
+                }}
+              >
+                Monte sua equipe para ver sua formação aqui.
+              </button>
+            )}
+          </section>
         </section>
       )}
 
       {screen === "pvp" && (
-        <section className="pvp-screen">
-          <header className="topbar">
+        <section
+          className={`pvp-screen pvp-station-screen${pvpLobby ? " pvp-dimension-screen" : ""}`}
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(9, 18, 30, .86), rgba(9, 20, 32, .36) 50%, rgba(8, 18, 24, .82)), linear-gradient(0deg, rgba(17, 35, 32, .56), transparent 56%), url("${import.meta.env.BASE_URL}sprites/backgrounds/menus/pvp_back.png")`,
+          }}
+        >
+          <header className="topbar pvp-station-header">
             <button className="back" type="button" onClick={() => void handleBackFromPvp()}>
-              ← {pvpMenuView !== "menu" ? "Menu PvP" : "Voltar"}
+              ← {pvpLobby ? "Sair da sala" : pvpMenuView !== "menu" ? "Estação" : "Voltar"}
             </button>
-            <div>
-              <p className="eyebrow">Multiplayer</p>
-              <h1>Raccoon Quest — PvP Online</h1>
+            <div className="pvp-station-title">
+              <h1>{pvpLobby ? `Sala dimensional · ${pvpLobby.code}` : "Estação Dimensional"}</h1>
+              <p>{pvpLobby ? "Aventureiros reunidos entre mundos, preparando-se para o confronto." : "Conecte-se a outros aventureiros através do portal."}</p>
             </div>
-            <PvpConnectionStatus status={pvpStatus} />
-            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
+            <div className="pvp-header-tools">
+              <PvpConnectionStatus status={pvpStatus} />
+              <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
+            </div>
           </header>
 
-          {identityEditorOpen && (
-            <section className="pvp-identity-card">
-              <p className="eyebrow">Identidade anônima</p>
-              <h2>Como você aparecerá na sala</h2>
-              <label className="pvp-identity-name">
-                Nome de exibição
-                <input
-                  value={identityName}
-                  maxLength={20}
-                  onChange={(event) => setIdentityName(event.target.value)}
-                  placeholder="Seu apelido"
-                />
-              </label>
-              <span className="eyebrow">Escolha um avatar</span>
-              <div className="pvp-avatar-grid">
-                {[...pipVariations, ...companions].map((character) => (
-                  <button
-                    className={`pvp-avatar-option${identityAvatarId === character.id ? " selected" : ""}`}
-                    type="button"
-                    key={character.id}
-                    aria-pressed={identityAvatarId === character.id}
-                    onClick={() => setIdentityAvatarId(character.id)}
-                  >
-                    <Sprite id={character.id} name={character.name} />
-                    <span>{character.name}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="pvp-identity-preview">
-                <Sprite
-                  id={identityAvatarId}
-                  name={findCharacterRecord(identityAvatarId)?.name ?? identityAvatarId}
-                />
-                <div>
-                  <small>Prévia</small>
-                  <strong>{identityName.trim() || "Seu apelido"}</strong>
-                </div>
-              </div>
-              <div className="pvp-identity-actions">
-                <button
-                  className="primary"
-                  type="button"
-                  disabled={pvpStatus !== "connected"}
-                  onClick={() => void confirmAnonymousIdentity()}
-                >
-                  Confirmar identidade
-                </button>
-                <button className="back" type="button" onClick={cancelIdentityEditor}>
-                  Cancelar
-                </button>
-              </div>
-            </section>
-          )}
+          {!pvpLobby && (
+            <div className="pvp-station-layout">
+              <aside className="pvp-identity-station">
+                {identityEditorOpen ? (
+                  <section className="pvp-identity-card">
+                    <p className="eyebrow">Identidade anônima</p>
+                    <h2>Registro de viajante</h2>
+                    <label className="pvp-identity-name">
+                      Nome de exibição
+                      <input
+                        value={identityName}
+                        maxLength={20}
+                        onChange={(event) => setIdentityName(event.target.value)}
+                        placeholder="Seu apelido"
+                      />
+                    </label>
+                    <span className="eyebrow">Escolha um avatar</span>
+                    <div className="pvp-avatar-grid">
+                      {[...pipVariations, ...companions].map((character) => (
+                        <button
+                          className={`pvp-avatar-option${identityAvatarId === character.id ? " selected" : ""}`}
+                          type="button"
+                          key={character.id}
+                          aria-pressed={identityAvatarId === character.id}
+                          onClick={() => setIdentityAvatarId(character.id)}
+                        >
+                          <Sprite id={character.id} name={character.name} />
+                          <span>{character.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="pvp-identity-preview">
+                      <Sprite
+                        id={identityAvatarId}
+                        name={findCharacterRecord(identityAvatarId)?.name ?? identityAvatarId}
+                      />
+                      <div>
+                        <small>Prévia</small>
+                        <strong>{identityName.trim() || "Seu apelido"}</strong>
+                      </div>
+                    </div>
+                    <div className="pvp-identity-actions">
+                      <button
+                        className="primary"
+                        type="button"
+                        disabled={pvpStatus !== "connected"}
+                        onClick={() => void confirmAnonymousIdentity()}
+                      >
+                        Confirmar identidade
+                      </button>
+                      <button className="back" type="button" onClick={cancelIdentityEditor}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </section>
+                ) : anonymousIdentity ? (
+                  <section className="pvp-current-identity pvp-traveler-card">
+                    <p className="eyebrow">Identidade registrada</p>
+                    <div className="pvp-traveler-portrait">
+                      <Sprite
+                        id={anonymousIdentity.avatarId}
+                        name={findCharacterRecord(anonymousIdentity.avatarId)?.name ?? anonymousIdentity.avatarId}
+                      />
+                      <span className="pvp-traveler-orbit" aria-hidden="true" />
+                    </div>
+                    <span>Viajante dimensional</span>
+                    <strong>{anonymousIdentity.displayName}</strong>
+                    <button className="back" type="button" onClick={editAnonymousIdentity}>Editar identidade</button>
+                  </section>
+                ) : (
+                  <section className="pvp-identity-card pvp-identity-empty">
+                    <p className="eyebrow">Documento de viajante</p>
+                    <h2>Identidade não registrada</h2>
+                    <p>Escolha um apelido e um personagem para aparecer nas salas multiplayer.</p>
+                    <button className="back" type="button" onClick={editAnonymousIdentity}>
+                      Configurar identidade
+                    </button>
+                  </section>
+                )}
+              </aside>
 
-          {!identityEditorOpen && anonymousIdentity && !pvpLobby && (
-            <div className="pvp-current-identity">
-              <Sprite
-                id={anonymousIdentity.avatarId}
-                name={findCharacterRecord(anonymousIdentity.avatarId)?.name ?? anonymousIdentity.avatarId}
-              />
-              <span>Você aparecerá como <strong>{anonymousIdentity.displayName}</strong></span>
-              <button className="back" type="button" onClick={editAnonymousIdentity}>Editar identidade</button>
+              <section className="pvp-portal-console">
+                <div className="pvp-portal-stage" aria-hidden="true">
+                  <div className="pvp-portal-machine">
+                    <span className="pvp-machine-crystal pvp-machine-crystal-left" />
+                    <span className="pvp-machine-crystal pvp-machine-crystal-right" />
+                    <span className="pvp-machine-cog pvp-machine-cog-left">✥</span>
+                    <span className="pvp-machine-cog pvp-machine-cog-right">✥</span>
+                    <div className="pvp-portal-aperture">
+                    </div>
+                    <span className="pvp-machine-console">NÚCLEO · ESTÁVEL</span>
+                  </div>
+                </div>
+
+                {!identityEditorOpen && (
+                  <div className="pvp-actions">
+                    {pvpMenuView === "menu" ? (
+                      <div className="pvp-option-grid">
+                        <button
+                          className="pvp-option-card pvp-portal-action"
+                          type="button"
+                          disabled={pvpStatus !== "connected"}
+                          onClick={() => beginPvpEntry({ kind: "create" })}
+                        >
+                          <span className="pvp-action-mark" aria-hidden="true">＋</span>
+                          <strong>Criar sala</strong>
+                          <span>Ative uma conexão privada e convide outro jogador.</span>
+                        </button>
+                        <button
+                          className="pvp-option-card pvp-portal-action"
+                          type="button"
+                          disabled={pvpStatus !== "connected"}
+                          onClick={() => { setPvpMenuView("join"); setPvpError(""); }}
+                        >
+                          <span className="pvp-action-mark" aria-hidden="true">⌁</span>
+                          <strong>Entrar em sala</strong>
+                          <span>Use o código de convite para atravessar até outra sala.</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="pvp-code-entry pvp-portal-code-entry">
+                        <label htmlFor="pvp-room-code">Código da sala</label>
+                        <input
+                          id="pvp-room-code"
+                          value={pvpJoinCode}
+                          maxLength={6}
+                          onChange={(event) => setPvpJoinCode(event.target.value.toUpperCase())}
+                          placeholder="ABC234"
+                          autoComplete="off"
+                        />
+                        <small>A sala atribui automaticamente a vaga disponível; entradas seguintes assistem à preparação e à batalha.</small>
+                        <button
+                          className="primary"
+                          type="button"
+                          disabled={pvpStatus !== "connected"}
+                          onClick={beginJoinPvpRoom}
+                        >
+                          Entrar na sala
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                <p className="pvp-station-readout">
+                  <span><strong>{connectedPlayers}</strong> aventureiros conectados</span>
+                  <span>Salas privadas por convite</span>
+                </p>
+              </section>
+
             </div>
           )}
 
-          {pvpLobby ? (
-            <section className="pvp-lobby-card">
+          {pvpLobby && (
+            <section className="pvp-lobby-card pvp-dimension-lobby">
+              <div className="pvp-dimension-atmosphere" aria-hidden="true">
+                <span className="pvp-distant-world pvp-distant-world-one" />
+                <span className="pvp-distant-world pvp-distant-world-two" />
+              </div>
               <header className="pvp-lobby-heading">
                 <div>
                   <p className="eyebrow">Raccoon Quest Battle LAB — Preparação PvP</p>
@@ -2284,63 +2590,17 @@ function App() {
                       setPvpLobby(null);
                       setPvpMyRole(null);
                       setPvpNotice("");
-                      setScreen("menu");
+                      setScreen("pvp");
                       return;
                     }
                     if (window.confirm("Deseja sair da sala multiplayer?")) void handleLeavePvpRoom();
                   }}
                 >
                   {pvpMyRole === "spectator" && pvpLobby.phase !== "preparation" && !pvpRoom
-                    ? "Voltar ao menu" : "Sair da sala"}
+                    ? "Voltar à estação" : "Sair da sala"}
                 </button>
               </div>
             </section>
-          ) : !identityEditorOpen && (
-            <div className="pvp-actions">
-              {pvpMenuView === "menu" ? (
-                <div className="pvp-option-grid">
-                  <button
-                    className="pvp-option-card"
-                    type="button"
-                    disabled={pvpStatus !== "connected"}
-                    onClick={() => beginPvpEntry({ kind: "create" })}
-                  >
-                    <strong>Criar sala</strong>
-                    <span>Abra uma sala privada e convide outro jogador.</span>
-                  </button>
-                  <button
-                    className="pvp-option-card"
-                    type="button"
-                    disabled={pvpStatus !== "connected"}
-                    onClick={() => { setPvpMenuView("join"); setPvpError(""); }}
-                  >
-                    <strong>Entrar em sala</strong>
-                    <span>O primeiro a entrar ocupa a segunda vaga de jogador; os próximos assistem automaticamente, inclusive durante a batalha.</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="pvp-code-entry">
-                  <label htmlFor="pvp-room-code">Código da sala</label>
-                  <input
-                    id="pvp-room-code"
-                    value={pvpJoinCode}
-                    maxLength={6}
-                    onChange={(event) => setPvpJoinCode(event.target.value.toUpperCase())}
-                    placeholder="ABC234"
-                    autoComplete="off"
-                  />
-                  <small>A sala atribui automaticamente a vaga disponível; entradas seguintes assistem à preparação e à batalha.</small>
-                  <button
-                    className="primary"
-                    type="button"
-                    disabled={pvpStatus !== "connected"}
-                    onClick={beginJoinPvpRoom}
-                  >
-                    Entrar na sala
-                  </button>
-                </div>
-              )}
-            </div>
           )}
 
           {pvpError && <p className="pvp-error">{pvpError}</p>}
@@ -2349,7 +2609,12 @@ function App() {
       )}
 
       {screen === "team" && (
-        <section className="team-screen">
+        <section
+          className={`team-screen team-formation-screen${teamEditorContext === "pvp" ? " pvp-team-screen" : ""}`}
+          style={{
+            backgroundImage: `linear-gradient(rgba(9, 17, 15, .66), rgba(9, 17, 15, .8)), url("${import.meta.env.BASE_URL}sprites/backgrounds/menus/team_back.png")`,
+          }}
+        >
           <header className="topbar">
             <button
               className="back"
@@ -2359,140 +2624,80 @@ function App() {
               {teamEditorContext === "pvp" ? "← Voltar ao lobby" : "← Voltar"}
             </button>
             <div>
-              <p className="eyebrow">{editorMode === "pve" ? "PvE Solo" : editorMode.toUpperCase()}</p>
               <h1>Montagem da equipe</h1>
             </div>
             {teamEditorContext === "pvp" && <PvpConnectionStatus status={pvpStatus} />}
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
 
-          <div className="team-layout">
-            <div className="slots">
-              {editorTeam.members.map((member, index) => {
-                const pip = index === 0;
-                const selectedHat = hats.find((hat) => hat.id === member.hatId);
-                const memberWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
-                const effectivePipId = selectedHat?.enablesPipVariation ?? "pip-adventure";
-                const selected = pip
-                  ? pipVariations.find((character) => character.id === effectivePipId)
-                  : companions.find((character) => character.id === member.characterId);
-                const characterClass = selected?.class;
-                return (
-                  <article className="member-card" key={index}>
-                    <div className="slot-number">{index + 1}</div>
-                    <Sprite
-                      id={selected?.id ?? (member.characterId || "template")}
-                      name={selected?.name ?? "Espaço vazio"}
-                    />
-                    <div className="member-fields">
-                      {pip ? (
-                        <button
-                          className={`selection-button${selectedHat ? " equipment-selection has-equipment" : ""}`}
-                          type="button"
-                          onClick={() => setPicker({ index, kind: "hat" })}
-                        >
-                          {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
-                          <div className="equipment-selection-copy">
-                            <span>Pip · {selected?.class}</span>
-                            <strong>{selectedHat?.mundaneName ?? "Adventure · sem chapéu"}</strong>
-                            {selectedHat
-                              ? <small className="equipment-real-name">({selectedHat.name})</small>
-                              : <small>Troque o chapéu para mudar a variação, classe e habilidades</small>}
+          <div className="team-formation-grid">
+            {editorTeam.members.map((member, index) => {
+              const character = teamMemberCharacter(member, index);
+              const selectedHat = hats.find((hat) => hat.id === member.hatId);
+              const selectedWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
+              const statRows = character ? teamMemberStatRows(character, selectedHat, selectedWeapon) : [];
+              return (
+                <button
+                  className="team-character-card"
+                  key={index}
+                  type="button"
+                  aria-label={character ? `Editar ${character.name}` : `Escolher personagem para o espaço ${index + 1}`}
+                  onClick={() => setPicker({ index, kind: index === 0 ? "hat" : "character" })}
+                >
+                  {character ? (
+                    <>
+                      <div className="team-character-summary">
+                        <header className="team-character-heading">
+                          <div>
+                            <h2>{character.name}</h2>
+                            <p>{character.race} · {character.class}</p>
                           </div>
-                        </button>
-                      ) : (
-                        <button className="selection-button" type="button" onClick={() => setPicker({ index, kind: "character" })}>
-                          <span>{index === 1 ? "Segundo slot" : index === 2 ? "Terceiro slot" : "Quarto slot"}</span>
-                          <strong>{selected?.name ?? "Escolher companheiro"}</strong>
-                          <small>{selected ? `${selected.race} · ${selected.class}` : "Nenhuma opção vazia"}</small>
-                        </button>
-                      )}
-                      {!pip && (
-                        <button
-                          type="button"
-                          disabled={!selected}
-                          onClick={() => setPicker({ index, kind: "hat" })}
-                          className={`selection-button compact equipment-selection${selectedHat ? " has-equipment" : ""}`}
-                        >
-                          {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
-                          <div className="equipment-selection-copy">
-                            <span>Chapéu</span>
-                            <strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong>
-                            {selectedHat && <small className="equipment-real-name">({selectedHat.name})</small>}
-                          </div>
-                        </button>
-                      )}
-                      <button
-                        className={`selection-button compact equipment-selection${memberWeapon ? " has-equipment" : ""}`}
-                        type="button"
-                        disabled={!selected}
-                        onClick={() => setPicker({ index, kind: "weapon" })}
-                      >
-                        {memberWeapon && <Sprite id={memberWeapon.id} name={memberWeapon.mundaneName} folder="weapons" />}
-                        <div className="equipment-selection-copy">
-                          <span>Arma</span>
-                          <strong>{memberWeapon?.mundaneName ?? "Nenhuma"}</strong>
-                          {memberWeapon && <small className="equipment-real-name">({memberWeapon.name})</small>}
+                          <span aria-hidden="true">↗</span>
+                        </header>
+                        <div className="team-character-portrait">
+                          <Sprite id={character.id} name={character.name} />
                         </div>
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-
-            <aside className="validation-panel">
-
-              {editorIssues.length === 0 ? (
-                <p className="ok"></p>
-              ) : (
-                <ul>
-                  {editorIssues.map((issue) => (
-                    <li key={`${issue.code}-${issue.memberIndex ?? ""}`}>{issue.message}</li>
-                  ))}
-                </ul>
-              )}
-              {editorResolved && (
-                <div className="team-summary">
-                  {editorResolved.members.map((member) => (
-                    <article className="resolved-member" key={member.characterId}>
-                      <strong>{member.characterName}</strong>
-                      <span className="resolved-class">{member.class}</span>
-                      <div className="stats-grid">
-                        <span>Vida <b>{member.stats.hp}</b></span>
-                        <span>Ataque <b>{member.stats.attack}</b></span>
-                        <span>Imaginação <b>{member.stats.imagination}</b></span>
-                        <span>Defesa <b>{member.stats.defense}</b></span>
-                        <span>Velocidade <b>{member.stats.speed}</b></span>
-                        <span>Precisão <b>{member.stats.precision}%</b></span>
-                        <span>Crítico <b>{member.stats.critRate}%</b></span>
+                        <div className="team-character-equipment">
+                          <span>
+                            {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
+                            <span><small>Chapéu</small><strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong></span>
+                          </span>
+                          <span>
+                            {selectedWeapon && <Sprite id={selectedWeapon.id} name={selectedWeapon.mundaneName} folder="weapons" />}
+                            <span><small>Arma</small><strong>{selectedWeapon?.mundaneName ?? "Nenhuma"}</strong></span>
+                          </span>
+                        </div>
+                        <div className="team-character-stats" aria-label="Status do personagem">
+                          {statRows.map((row) => (
+                            <span key={row.key}>{row.label}<strong>{row.value}</strong></span>
+                          ))}
+                        </div>
                       </div>
-                      {(() => {
-                        const source = [...pipVariations, ...companions].find((item) => item.id === member.characterId);
-                        return source ? (
-                          <div className="ability-preview compact-preview">
-                            {source.abilities.map((ability) => (
-                              <span
-                                key={ability.id}
-                                className={ability.kind}
-                                title={ability.description}
-                                aria-label={`${ability.name}: ${ability.description}`}
-                                tabIndex={0}
-                              >
-                                <b>{ability.name}</b>{ability.kind === "passive" ? " · Passiva" : ability.paCost ? ` · ${ability.paCost} PA` : ""}
-                              </span>
-                            ))}
-                          </div>
-                        ) : null;
-                      })()}
-                    </article>
-                  ))}
-                </div>
-              )}
-            </aside>
+                      <div className="team-character-abilities">
+                        <h3>Habilidades</h3>
+                        {character.abilities.map((ability) => (
+                          <article className={ability.kind} key={ability.id}>
+                            <strong>{ability.name}</strong>
+                            <p>{ability.description}</p>
+                          </article>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="team-character-summary">
+                      <header className="team-character-heading">
+                        <h2>Escolher personagem</h2>
+                        <span aria-hidden="true">↗</span>
+                      </header>
+                      <p className="team-character-empty">Selecione para escolher um personagem.</p>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
-          <footer className="team-start-bar">
-            {teamEditorContext === "pvp" ? (
+          {teamEditorContext === "pvp" && (
+            <footer className="team-start-bar">
               <button
                 className="primary"
                 type="button"
@@ -2501,17 +2706,8 @@ function App() {
               >
                 Enviar equipe ao lobby
               </button>
-            ) : (
-              <button
-                className="primary"
-                type="button"
-                disabled={!editorResolved}
-                onClick={() => setScreen("encounters")}
-              >
-                Escolher cenário
-              </button>
-            )}
-          </footer>
+            </footer>
+          )}
           {teamEditorContext === "pvp" && pvpTeamError && <p className="pvp-error">{pvpTeamError}</p>}
           {picker && (
             <CatalogPicker
@@ -2519,8 +2715,8 @@ function App() {
               team={editorTeam}
               mode={editorMode}
               onClose={() => setPicker(null)}
-              onSelect={(memberPatch) => {
-                updateMember(picker.index, memberPatch);
+              onSelect={(memberSelection) => {
+                updateMember(picker.index, memberSelection);
                 setPicker(null);
               }}
             />
@@ -2529,75 +2725,209 @@ function App() {
       )}
 
       {screen === "encounters" && (
-        <section className="encounter-screen">
-          <header className="topbar">
-            <button className="back" type="button" onClick={() => setScreen("team")}>← Voltar à equipe</button>
-            <div>
-              <p className="eyebrow">PvE · cenários</p>
-              <h1>Escolha um encontro</h1>
+        <section className="encounter-screen expedition-screen">
+          <header className="expedition-header">
+            <div className="expedition-header-actions">
+              <button className="back expedition-menu-link" type="button" onClick={() => setScreen("menu")}>← Voltar</button>
             </div>
-            <button className="back siege-navigation" type="button" onClick={() => setScreen("siege")}>
-              Cerco →
-            </button>
+            <div className="expedition-title">
+              <h1>Quadro de Expedições</h1>
+              <p>Escolha sua próxima aventura.</p>
+            </div>
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
-          <div className="encounter-grid">
-            {battleEncounters.map((encounter) => {
-              const opponents = encounterOpponents(encounter);
-              return (
-                <article className="encounter-card" key={encounter.id}>
-                  <header className="encounter-card-header">
+
+          <div className="expedition-layout">
+            <section className="expedition-board-frame" aria-label="Mural de encontros disponíveis">
+              <header className="expedition-board-toolbar">
+                <div className="expedition-board-heading">
+                  <p className="eyebrow">Registros de campo</p>
+                  <h2>Expedições</h2>
+                  <span aria-live="polite">
+                    {visibleEncounters.length} {visibleEncounters.length === 1 ? "registro" : "registros"}
+                  </span>
+                </div>
+                <div className="expedition-filters">
+                  <label>
+                    <span>Buscar</span>
+                    <input
+                      type="search"
+                      value={encounterSearch}
+                      placeholder="Nome ou descrição"
+                      aria-label="Buscar encontros por nome ou descrição"
+                      onChange={(event) => setEncounterSearch(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    <span>Dificuldade</span>
+                    <select
+                      value={encounterDifficultyFilter}
+                      aria-label="Filtrar por dificuldade"
+                      onChange={(event) => {
+                        const difficulty = encounterDifficultyOptions.find((option) => option === event.target.value);
+                        setEncounterDifficultyFilter(difficulty ?? "all");
+                      }}
+                    >
+                      <option value="all">Todas</option>
+                      {encounterDifficultyOptions.map((difficulty) => (
+                        <option key={difficulty} value={difficulty}>{difficulty}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </header>
+
+              {visibleEncounters.length > 0 ? (
+                <ul className="expedition-board-grid">
+                  {visibleEncounters.map((encounter) => {
+                    const opponentGroups = encounterOpponentGroups(encounter);
+                    const isSelected = selectedEncounter?.id === encounter.id;
+                    const isBoss = isBossEncounter(encounter);
+                    return (
+                      <li key={encounter.id}>
+                        <article
+                          className={`expedition-slip${isSelected ? " selected" : ""}`}
+                          data-difficulty={encounter.difficulty}
+                          role="button"
+                          aria-label={`${encounter.title}, dificuldade ${encounter.difficulty}${isBoss ? ", encontro de chefe" : ""}`}
+                          aria-pressed={isSelected}
+                          tabIndex={0}
+                          onClick={() => setSelectedEncounterId(encounter.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelectedEncounterId(encounter.id);
+                            }
+                          }}
+                        >
+                          <span className="expedition-pin" aria-hidden="true" />
+                          <div className="expedition-slip-meta">
+                            <span className="expedition-slip-kind">Relatório de campo</span>
+                            <span className="expedition-difficulty">{encounter.difficulty}</span>
+                          </div>
+                          {isBoss && <span className="expedition-boss-mark">Chefe</span>}
+                          <h3>{encounter.title}</h3>
+                          <p className="expedition-slip-description">{encounter.description}</p>
+                          <div
+                            className={`expedition-scene${encounter.background ? "" : " no-art"}`}
+                            style={encounterSceneStyle(encounter.background)}
+                            role="img"
+                            aria-label={encounter.background
+                              ? `Cenário de combate de ${encounter.title}`
+                              : `Sem ilustração de cenário para ${encounter.title}`}
+                          >
+                            {!encounter.background && <span>Registro sem arte de local</span>}
+                            <span className="expedition-scene-caption">Cenário registrado</span>
+                          </div>
+                          <div className="expedition-sightings">
+                            <span>{encounter.opponentIds.length} avistamentos</span>
+                            <div className="expedition-sighting-sprites" aria-label="Criaturas registradas">
+                              {opponentGroups.slice(0, 4).map(({ character, count }) => (
+                                <span className="expedition-sighting" key={character.id} title={`${character.name} ×${count}`}>
+                                  <Sprite
+                                    id={character.id}
+                                    name={character.name}
+                                    folder={enemies.some((enemy) => enemy.id === character.id) ? "enemies" : "characters"}
+                                  />
+                                  {count > 1 && <small>×{count}</small>}
+                                </span>
+                              ))}
+                              {opponentGroups.length > 4 && (
+                                <span className="expedition-sighting-more">+{opponentGroups.length - 4}</span>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="expedition-no-results">Nenhum registro corresponde a essa busca.</p>
+              )}
+            </section>
+
+            <aside className="expedition-inspector" aria-live="polite">
+              {selectedEncounter ? (
+                <>
+                  <div className="expedition-inspector-header">
                     <div>
-                      <p className="eyebrow">Encontro</p>
-                      <h2>{encounter.title}</h2>
+                      <p className="eyebrow">Relatório de expedição</p>
+                      <span className="expedition-inspector-difficulty">{selectedEncounter.difficulty}</span>
                     </div>
-                    <span className="encounter-difficulty">
-                      Dificuldade · {encounter.difficulty}
-                    </span>
-                  </header>
-                  <p className="encounter-description">{encounter.description}</p>
-                  <div className="encounter-opponents">
-                    <ul className="encounter-opponent-list">
-                      {opponents.map((opponent, index) => (
-                        <li key={`${opponent.id}-${index}`}>
-                          <span>{opponent.name}</span>
-                          <small>{opponent.class}</small>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="encounter-sprites" aria-label="Sprites dos oponentes">
-                      {opponents.map((opponent, index) => (
-                        <Sprite
-                          key={`${opponent.id}-${index}`}
-                          id={opponent.id}
-                          name={opponent.name}
-                          folder={enemies.some((enemy) => enemy.id === opponent.id) ? "enemies" : "characters"}
-                        />
-                      ))}
-                    </div>
+                    {isBossEncounter(selectedEncounter) && <span className="expedition-boss-mark">Chefe</span>}
                   </div>
-                  <button className="primary encounter-start" type="button" onClick={() => startBattle(encounter)}>
+                  <h2>{selectedEncounter.title}</h2>
+                  <div
+                    className={`expedition-inspector-scene${selectedEncounter.background ? "" : " no-art"}`}
+                    style={encounterSceneStyle(selectedEncounter.background)}
+                    role="img"
+                    aria-label={selectedEncounter.background
+                      ? `Cenário de combate de ${selectedEncounter.title}`
+                      : `Sem ilustração de cenário para ${selectedEncounter.title}`}
+                  >
+                    {!selectedEncounter.background && <span>Sem arte de cenário</span>}
+                  </div>
+                  <p className="expedition-inspector-description">{selectedEncounter.description}</p>
+                  <div className="expedition-enemy-heading">
+                    <h3>Criaturas avistadas</h3>
+                    <span>{selectedEncounter.opponentIds.length} no total</span>
+                  </div>
+                  <ul className="expedition-enemy-list">
+                    {encounterOpponentGroups(selectedEncounter).map(({ character, count }) => (
+                      <li key={character.id}>
+                        <Sprite
+                          id={character.id}
+                          name={character.name}
+                          folder={enemies.some((enemy) => enemy.id === character.id) ? "enemies" : "characters"}
+                        />
+                        <span className="expedition-enemy-info">
+                          <strong>{character.name}</strong>
+                          <small>{character.class}</small>
+                        </span>
+                        <span className="expedition-enemy-count">×{count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button className="primary encounter-start expedition-start" type="button" onClick={() => startBattle(selectedEncounter)}>
                     Iniciar encontro
                   </button>
-                </article>
-              );
-            })}
+                </>
+              ) : (
+                <div className="expedition-inspector-empty">
+                  <p className="eyebrow">Relatório de expedição</p>
+                  <h2>Sem registros encontrados</h2>
+                  <p>Ajuste a busca ou o filtro para continuar explorando.</p>
+                </div>
+              )}
+            </aside>
           </div>
         </section>
       )}
 
       {screen === "siege" && selectedSiegeBoss && (
-        <section className="encounter-screen siege-screen">
-          <header className="topbar">
-            <button className="back" type="button" onClick={() => setScreen("encounters")}>← Encontros</button>
-            <div>
-              <p className="eyebrow">PvE · Cerco</p>
-              <h1>Escolha um chefe e uma Ascensão</h1>
+        <section
+          className="encounter-screen siege-screen"
+          style={{
+            backgroundImage: `linear-gradient(180deg, rgba(20, 27, 21, .78), rgba(20, 27, 21, .91)), url("${import.meta.env.BASE_URL}sprites/backgrounds/menus/siege_back.png")`,
+          }}
+        >
+          <header className="siege-room-header">
+            <button className="back" type="button" onClick={() => setScreen("menu")}>← Voltar</button>
+            <div className="siege-room-title">
+              <h1>O Cerco</h1>
+              <p>Estude a ameaça e escolha até onde levar o desafio.</p>
             </div>
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
-          <div className="siege-layout">
+
+          <div className="siege-layout siege-containment-layout">
             <nav className="siege-boss-list" aria-label="Chefes do Cerco">
+              <header className="siege-catalog-heading">
+                <p className="eyebrow">Arquivo de ameaças</p>
+                <h2>Chefes catalogados</h2>
+                <span>{siegeBosses.length} registros · {selectedSiegeBoss.ascensions.length} ascensões cada</span>
+              </header>
               {siegeBosses.map((boss) => (
                 <button
                   type="button"
@@ -2608,53 +2938,126 @@ function App() {
                     setSelectedSiegeBossId(boss.id);
                     setSelectedSiegeAscension(1);
                   }}
+                  data-threat={boss.id}
                 >
                   <Sprite id={boss.combatantId} name={boss.name} folder="enemies" />
-                  <span><strong>{boss.name}</strong><small>13 Ascensões disponíveis</small></span>
+                  <span className="siege-boss-option-copy">
+                    <strong>{boss.name}</strong>
+                    <small>{boss.ascensions.length} ascensões disponíveis</small>
+                    {selectedSiegeBoss.id === boss.id && (
+                      <small className="siege-boss-current">Selecionada · Ascensão {selectedSiegeAscension}</small>
+                    )}
+                  </span>
                 </button>
               ))}
             </nav>
-            <article className="siege-details">
-              <div className="siege-boss-heading">
-                <Sprite id={selectedSiegeBoss.combatantId} name={selectedSiegeBoss.name} folder="enemies" />
-                <div>
-                  <p className="eyebrow">Chefe do Cerco</p>
-                  <h2>{selectedSiegeBoss.name}</h2>
-                  <p>As ascensões acumulam. Você pode iniciar por qualquer nível.</p>
+
+            <main className="siege-main-panel" data-threat={selectedSiegeBoss.id}>
+              <section className="siege-threat-hero">
+                <div
+                  className="siege-threat-art"
+                  style={{
+                    backgroundImage: `linear-gradient(90deg, rgba(21, 29, 22, .08), rgba(21, 29, 22, .58)), url("${import.meta.env.BASE_URL}sprites/backgrounds/${encodeURIComponent(selectedSiegeBoss.background)}")`,
+                  }}
+                  role="img"
+                  aria-label={`Cenário associado a ${selectedSiegeBoss.name}`}
+                >
+                  <Sprite id={selectedSiegeBoss.combatantId} name={selectedSiegeBoss.name} folder="enemies" />
                 </div>
-              </div>
-              <div className="siege-ascension-grid" aria-label="Selecionar Ascensão">
-                {selectedSiegeBoss.ascensions.map((ascension) => (
-                  <button
-                    type="button"
-                    key={ascension.level}
-                    className={selectedSiegeAscension === ascension.level ? "selected" : ""}
-                    aria-pressed={selectedSiegeAscension === ascension.level}
-                    onClick={() => setSelectedSiegeAscension(ascension.level)}
-                  >
-                    {ascension.level}
-                  </button>
-                ))}
-              </div>
-              <div className="siege-modifier-list">
-                <h3>Modificadores acumulados até a Ascensão {selectedSiegeAscension}</h3>
-                <ol>
-                  {selectedSiegeBoss.ascensions
-                    .filter((ascension) => ascension.level <= selectedSiegeAscension)
-                    .map((ascension) => (
-                      <li key={ascension.level}><strong>{ascension.level}.</strong> {ascension.description}</li>
-                    ))}
+                <div className="siege-threat-copy">
+                  <p className="eyebrow">Registro de ameaça</p>
+                  <h2>{selectedSiegeBoss.name}</h2>
+                  {selectedSiegeCharacter && (
+                    <>
+                      <p className="siege-threat-profile">{selectedSiegeCharacter.profile}</p>
+                      <div className="siege-threat-facts" aria-label="Dados do chefe">
+                        <span><small>Espécie</small><strong>{selectedSiegeCharacter.race}</strong></span>
+                        <span><small>Classe</small><strong>{selectedSiegeCharacter.class}</strong></span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
+
+              <section className="siege-progression-panel" aria-label="Progressão de ascensões">
+                <header className="siege-section-heading">
+                  <div>
+                    <p className="eyebrow">Escalada de ameaça</p>
+                    <h2>Trilha de ascensão</h2>
+                  </div>
+                  <span>Todas as etapas podem ser selecionadas</span>
+                </header>
+                <ol className="siege-ascension-track">
+                  {selectedSiegeBoss.ascensions.map((ascension) => {
+                    const isSelected = selectedSiegeAscension === ascension.level;
+                    const isBeforeSelection = ascension.level < selectedSiegeAscension;
+                    return (
+                      <li
+                        key={ascension.level}
+                        className={isBeforeSelection ? "before-selection" : ""}
+                        data-level={ascension.level}
+                      >
+                        <button
+                          type="button"
+                          className={`siege-ascension-step${isSelected ? " selected" : ""}${isBeforeSelection ? " before-selection" : ""}`}
+                          aria-label={`Selecionar Ascensão ${ascension.level}${isSelected ? ", selecionada" : ""}`}
+                          aria-pressed={isSelected}
+                          aria-current={isSelected ? "step" : undefined}
+                          title={ascension.description}
+                          onClick={() => setSelectedSiegeAscension(ascension.level)}
+                        >
+                          <span>{String(ascension.level).padStart(2, "0")}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ol>
+              </section>
+
+              <div className="siege-modifier-panels">
+                <section className="siege-active-modifiers">
+                  <header className="siege-section-heading">
+                    <div>
+                      <p className="eyebrow">Acúmulo atual</p>
+                      <h2>Modificadores ativos</h2>
+                    </div>
+                    <span>{selectedSiegeModifiers.length} ativos</span>
+                  </header>
+                  <ol>
+                    {selectedSiegeModifiers.map((ascension) => (
+                      <li key={ascension.level}>
+                        <span className="siege-modifier-level">{String(ascension.level).padStart(2, "0")}</span>
+                        <p>{ascension.description}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+
+                <aside className="siege-next-panel">
+                  <p className="eyebrow">O que vem a seguir</p>
+                  {nextSiegeAscension ? (
+                    <>
+                      <h2>Ascensão {nextSiegeAscension.level}</h2>
+                      <p className="siege-next-description">{nextSiegeAscension.description}</p>
+                    </>
+                  ) : (
+                    <>
+                      <h2>Última ascensão</h2>
+                      <p className="siege-next-description">A etapa máxima disponível já está selecionada.</p>
+                    </>
+                  )}
+                </aside>
               </div>
+
               <button
-                className="primary encounter-start"
+                className="primary encounter-start siege-start"
                 type="button"
                 disabled={!resolved}
                 onClick={() => startSiegeBattle(selectedSiegeBoss.id, selectedSiegeAscension)}
               >
                 Iniciar Cerco · Ascensão {selectedSiegeAscension}
               </button>
-            </article>
+            </main>
           </div>
         </section>
       )}
@@ -2740,6 +3143,7 @@ function CombatScreen({
   const battleHistoryRef = useRef<HTMLOListElement | null>(null);
   const continueSiegeRef = useRef(onContinueSiege);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [inspectedCombatantId, setInspectedCombatantId] = useState<string | null>(battle.activeId);
   const combatantsOnField = battle.combatants.filter((combatant) =>
     combatant.summonOwnerId === undefined || combatant.alive,
   );
@@ -2750,6 +3154,7 @@ function CombatScreen({
   );
   const [pendingTargetAbilityId, setPendingTargetAbilityId] = useState<string | null>(null);
   const pendingTargetAbility = active?.abilities.find((ability) => ability.id === pendingTargetAbilityId);
+  const inspectedCombatant = battle.combatants.find((combatant) => combatant.id === inspectedCombatantId) ?? active;
   const crownedOfferSpearSelfAim = Boolean(
     active?.spriteId === "corvus"
     && active.marketCrown
@@ -2764,6 +3169,9 @@ function CombatScreen({
   useEffect(() => {
     setPendingTargetAbilityId(null);
   }, [battle.activeId, battle.phase]);
+  useEffect(() => {
+    setInspectedCombatantId(battle.activeId);
+  }, [battle.activeId, battle.round, battle.queueIndex]);
   useEffect(() => {
     continueSiegeRef.current = onContinueSiege;
   }, [onContinueSiege]);
@@ -2812,7 +3220,11 @@ function CombatScreen({
         || combatant.effects.some((effect) => effect.kind === pendingTargetAbility.targetMustHaveEffect))
     : [];
   function selectTarget(target: CombatantState) {
-    if (!pendingTargetAbility || !pendingTargets.some((candidate) => candidate.id === target.id)) return;
+    if (!pendingTargetAbility || !pendingTargets.some((candidate) => candidate.id === target.id)) {
+      setInspectedCombatantId(target.id);
+      return;
+    }
+    setInspectedCombatantId(target.id);
     applyAction(pendingTargetAbility.id, target.id);
     setPendingTargetAbilityId(null);
   }
@@ -2828,6 +3240,7 @@ function CombatScreen({
     : previewedTurns;
   const forecastActionsByCombatant = new Map<string, number>();
   const activeCharacter = active ? findCharacterRecord(active.spriteId) : undefined;
+  const inspectedCharacter = inspectedCombatant ? findCharacterRecord(inspectedCombatant.spriteId) : undefined;
   const activePassives = activeCharacter?.abilities.filter((ability) => ability.kind === "passive") ?? [];
   const copiedPassives = active?.borrowedPassives
     .map(findAbilityRecord)
@@ -2931,6 +3344,26 @@ function CombatScreen({
           targetId: String(event.targetId ?? ""),
         }];
       }
+      if (event.type === "turn-stunned") {
+        return [{
+          id: `stunned-${eventIndex}`,
+          text: "Atordoado",
+          kind: "stunned",
+          critical: false,
+          targetId: String(event.combatantId ?? ""),
+        }];
+      }
+      if (event.type === "effect-applied" || event.type === "effect-ended") {
+        const applied = event.type === "effect-applied";
+        const effectId = String(event.effect ?? "");
+        return [{
+          id: `effect-${eventIndex}`,
+          text: `${applied ? "+" : "−"} ${combatEffectNames[effectId] ?? effectId}`,
+          kind: applied ? "effect-applied" : "effect-ended",
+          critical: false,
+          targetId: String(event.targetId ?? event.combatantId ?? ""),
+        }];
+      }
       if (amount <= 0) return [];
 
       if (event.type === "damage") {
@@ -2999,9 +3432,12 @@ function CombatScreen({
       hidden: { icon: "◌", label: "Escondido" },
       threat: { icon: "❗", label: "Ameaça" },
       guard: { icon: "🛡", label: "Protegido" },
+      "damage-immunity": { icon: "🛡", label: "Imune a dano" },
       corrosion: { icon: "🧪", label: "Corrosão" },
       instability: { icon: "⚗", label: "Instabilidade" },
       "serpent-mark": { icon: "🐍", label: "Marca da Serpente" },
+      cooperation: { icon: "🤝", label: "Cooperação" },
+      "grand-band": { icon: "🎼", label: "Uma banda grandiosa" },
       "rules-of-pip": { icon: "📜", label: "Inventando regras" },
       camouflage: { icon: "🌫", label: "Camuflado" },
       "imagination-defense": { icon: "🛡", label: "Defesa usa Imaginação" },
@@ -3010,13 +3446,27 @@ function CombatScreen({
       "next-damage-reduction": { icon: "🛡", label: "Redução do Próximo Dano" },
       "stun-immunity": { icon: "🎵", label: "Imune a Atordoamento" },
       "ability-seal": { icon: "🚫", label: "Habilidade bloqueada" },
+      evasion: { icon: "💨", label: "Evasão" },
+      "physical-reflection": { icon: "🪞", label: "Reflexão física" },
       witness: { icon: "👁", label: "Testemunha" },
       "hidden-immunity": { icon: "⛓", label: "Não pode ficar Escondido" },
       malediction: { icon: "☠", label: "Maldição" },
       "scene-swap-tragedy": { icon: "🎭", label: "Troca de Cena: Tragédia" },
       "scene-swap-comedy": { icon: "🎭", label: "Troca de Cena: Comédia" },
     };
-    const statuses: Array<{ key: string; text: string; title?: string }> = [];
+    const statuses: Array<{
+      key: string;
+      text: string;
+      title?: string;
+      kind?: string;
+      category?: "benefit" | "danger" | "special";
+    }> = [];
+    const harmfulKinds = new Set(["bleed", "stun", "corrosion", "healing-reduction", "ability-seal", "malediction"]);
+    const beneficialKinds = new Set([
+      "guard", "hidden", "damage-immunity", "stun-immunity", "hidden-immunity",
+      "imaginary-barrier", "next-damage-reduction", "evasion", "physical-reflection",
+      "cooperation", "grand-band",
+    ]);
     const team = battle.combatants.filter((candidate) =>
       candidate.side === combatant.side && candidate.alive,
     );
@@ -3035,6 +3485,7 @@ function CombatScreen({
         key: `passive-level-${passive.id}`,
         text: `${passive.icon} ${passive.label} · ${level}`,
         title: findAbilityRecord(passive.id)?.description,
+        category: "benefit",
       });
     }
     if (combatant.marketCrown) {
@@ -3042,6 +3493,7 @@ function CombatScreen({
         key: "market-crown",
         text: "👑 Coroa do Mercado",
         title: "Status permanente: Vida, Ataque, Imaginação, Defesa e Velocidade aumentados.",
+        category: "benefit",
       });
     }
     if (combatant.effects.some((effect) => effect.kind === "stat" && effect.sourceId === "corvus-promotion")) {
@@ -3049,6 +3501,7 @@ function CombatScreen({
         key: "corvus-promotion",
         text: "⬆️ Promoção",
         title: "Status permanente: +6 de Velocidade.",
+        category: "benefit",
       });
     }
     const statEffects = new Map<string, {
@@ -3064,6 +3517,7 @@ function CombatScreen({
       if (marker) {
         if (shownKinds.has(effect.kind)) continue;
         shownKinds.add(effect.kind);
+        const matchingEffects = combatant.effects.filter((activeEffect) => activeEffect.kind === effect.kind);
         const detail = effect.kind === "corrosion"
           ? ` ${effect.amount ?? -10} DEF`
           : effect.kind === "bleed"
@@ -3088,10 +3542,29 @@ function CombatScreen({
                         ? ` (+${Math.round(effect.amount ?? 10)} Sangramento)`
                         : "";
         const source = effect.sourceId ? findAbilityRecord(effect.sourceId) : undefined;
+        const durations = matchingEffects.map((activeEffect, index) => {
+          const duration = activeEffect.turnsLeft !== undefined
+            ? `${activeEffect.turnsLeft} turno(s)`
+            : activeEffect.roundsLeft !== undefined
+              ? `${activeEffect.roundsLeft} rodada(s)`
+              : "permanente";
+          const intensity = activeEffect.amount === undefined
+            ? ""
+            : ` · intensidade ${activeEffect.amount}${activeEffect.percentage ? "%" : ""}`;
+          return `${matchingEffects.length > 1 ? `Aplicação ${index + 1}: ` : ""}${duration}${intensity}`;
+        });
         statuses.push({
           key: effect.kind,
           text: `${marker.icon} ${marker.label}${detail}`,
-          title: source?.description,
+          title: [
+            source?.description,
+            matchingEffects.length > 1 ? `Aplicações registradas: ${matchingEffects.length}` : "",
+            ...durations.map((duration) => `Duração: ${duration}`),
+          ].filter(Boolean).join("\n"),
+          kind: effect.kind,
+          category: harmfulKinds.has(effect.kind)
+            ? "danger"
+            : beneficialKinds.has(effect.kind) ? "benefit" : "special",
         });
         continue;
       }
@@ -3123,6 +3596,7 @@ function CombatScreen({
         key: "sono-eterno",
         text: "💤 IA · Imune a Atordoamento",
         title: findAbilityRecord("sono-eterno")?.description,
+        category: "benefit",
       });
     }
     for (const [key, effect] of statEffects) {
@@ -3138,12 +3612,26 @@ function CombatScreen({
         key,
         text: `${Math.round(effect.amount) > 0 ? "+" : ""}${Math.round(effect.amount)}${effect.percentage ? "%" : ""} ${statName}`,
         title: details.join("\n"),
+        kind: "stat",
+        category: effect.amount >= 0 ? "benefit" : "danger",
       });
     }
     if (statuses.length === 0) return null;
     return (
       <div className="fighter-statuses" aria-label={`Efeitos de ${combatant.name}`}>
-        {statuses.map((status) => <span key={status.key} title={status.title}>{status.text}</span>)}
+        {statuses.map((status) => (
+          <span
+            className="fighter-status"
+            data-category={status.category ?? "special"}
+            data-effect-kind={status.kind}
+            key={status.key}
+            title={status.title}
+            aria-label={status.text}
+            tabIndex={0}
+          >
+            {status.text}
+          </span>
+        ))}
       </div>
     );
   }
@@ -3174,13 +3662,13 @@ function CombatScreen({
     >
       <header className="combat-header">
         <button className="back" type="button" onClick={onExit}>
-          {isPvp ? "← Sala PvP" : siegeRun ? "← Cerco" : "← Equipe"}
+          {isPvp ? "← Sala PvP" : siegeRun ? "← Cerco" : "← Cenários"}
         </button>
         <div>
           <p className="eyebrow">
             {isPvp ? `PvP Online · Rodada ${battle.round}`
               : siegeRun ? `Cerco · Ascensão ${siegeRun.ascension} · Rodada ${battle.round}`
-                : `Batalha de teste · Rodada ${battle.round}`}
+                : `Expedição · Rodada ${battle.round}`}
           </p>
           <h1>{battle.phase === "ended" ? "Combate encerrado" : encounterTitle}</h1>
         </div>
@@ -3251,9 +3739,10 @@ function CombatScreen({
                 - priorActions * 10);
               return (
                 <div
-                  className={`turn-forecast-card${index === 0 ? " next-action" : ""}${entry.roundBoundaryBefore ? " round-boundary" : ""}`}
+                  className={`turn-forecast-card${index === 0 ? " next-action" : ""}${entry.roundBoundaryBefore ? " round-boundary" : ""}${combatant.side === playerSide ? " ally" : " enemy"}${!combatant.alive ? " defeated" : ""}`}
                   key={`${entry.round}-${index}-${entry.combatantId}`}
                   role="listitem"
+                  aria-current={combatant.id === battle.activeId ? "step" : undefined}
                   aria-label={`${index + 1}: ${combatant.name}, rodada ${entry.round}${boundaryLabel}`}
                   title={`${combatant.name} · Rodada ${entry.round}${boundaryLabel}`}
                 >
@@ -3301,10 +3790,13 @@ function CombatScreen({
             >
               {renderFloatingNumbers(enemy.id)}
               <div
-                className={`fighter enemy-fighter${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? " target-valid" : ""}`}
-                role={pendingTargets.some((target) => target.id === enemy.id) ? "button" : undefined}
-                tabIndex={pendingTargets.some((target) => target.id === enemy.id) ? 0 : undefined}
-                aria-label={pendingTargets.some((target) => target.id === enemy.id) ? `Selecionar ${enemy.name}` : undefined}
+                className={`fighter enemy-fighter${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${inspectedCombatant?.id === enemy.id ? " inspected" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? ` target-valid ${enemy.side === active?.side ? "target-ally" : "target-enemy"}` : ""}${!enemy.alive ? " defeated" : ""}`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={inspectedCombatant?.id === enemy.id}
+                aria-label={pendingTargets.some((target) => target.id === enemy.id)
+                  ? `Selecionar ${enemy.name} como alvo`
+                  : `Inspecionar ${enemy.name}`}
                 onClick={() => selectTarget(enemy)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -3341,10 +3833,13 @@ function CombatScreen({
             >
               {renderFloatingNumbers(ally.id)}
               <div
-                className={`fighter${battle.activeId === ally.id ? " active" : ""}${ally.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${pendingTargets.some((target) => target.id === ally.id) ? " target-valid" : ""}`}
-                role={pendingTargets.some((target) => target.id === ally.id) ? "button" : undefined}
-                tabIndex={pendingTargets.some((target) => target.id === ally.id) ? 0 : undefined}
-                aria-label={pendingTargets.some((target) => target.id === ally.id) ? `Selecionar ${ally.name}` : undefined}
+                className={`fighter${battle.activeId === ally.id ? " active" : ""}${inspectedCombatant?.id === ally.id ? " inspected" : ""}${ally.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${pendingTargets.some((target) => target.id === ally.id) ? ` target-valid ${ally.side === active?.side ? "target-ally" : "target-enemy"}` : ""}${!ally.alive ? " defeated" : ""}`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={inspectedCombatant?.id === ally.id}
+                aria-label={pendingTargets.some((target) => target.id === ally.id)
+                  ? `Selecionar ${ally.name} como alvo`
+                  : `Inspecionar ${ally.name}`}
                 onClick={() => selectTarget(ally)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -3360,34 +3855,18 @@ function CombatScreen({
                 />
                 <strong>{ally.name}</strong>
                 <div className="hp-bar ally"><span style={{ width: `${Math.max(0, ally.hp / ally.maxHp * 100)}%` }} /></div>
-                <small>{displayHp(ally.hp)}/{displayHp(ally.maxHp)} HP · {ally.pa} PA</small>
+                <small>{displayHp(ally.hp)}/{displayHp(ally.maxHp)} HP</small>
                 {renderStatuses(ally)}
                 {renderCorvusResources(ally)}
                 {ally.passives.includes("setup-laboratorio") && (
                   <div className="fighter-resource">🧪 Frascos Extras {ally.extraFlasks}/3</div>
                 )}
-                <div className="combat-stats" aria-label={`Status de ${ally.name}`}>
-                  {combatStats.map(({ key, label, percent }) => {
-                    const base = ally.base[key];
-                    const fieldBonus = key === "imagination"
-                      && battle.fieldEffects.some((effect) => effect.kind === "sala-brincadeira")
-                      ? 10
-                      : 0;
-                    const modifier = stat(ally, key) + fieldBonus - base;
-                    return (
-                      <span key={key} title={label}>
-                        <small>{label}</small>
-                        <b>{displayCombatStat(base, modifier, percent)}</b>
-                      </span>
-                    );
-                  })}
-                </div>
               </div>
             </div>
           ))}
         </div>
       </div>
-      <footer className="action-bar">
+      <footer className={`action-bar${battle.phase === "ended" ? " is-result" : " is-command-deck"}`}>
         {battle.phase === "ended" ? (
           <div className={`result${siegeRun ? " siege-result" : ""}`}>
             {siegeRun ? (
@@ -3426,6 +3905,80 @@ function CombatScreen({
           </div>
         ) : (
           <>
+            {inspectedCombatant && (
+              <aside
+                className={`active-character-panel${inspectedCombatant.id === active?.id ? " is-active" : ""}`}
+                aria-label={`Painel tático de ${inspectedCombatant.name}`}
+              >
+                <div className="character-panel-identity">
+                  <Sprite
+                    id={combatantSpriteId(inspectedCombatant)}
+                    name={inspectedCombatant.name}
+                    folder={inspectedCombatant.spriteFolder
+                      ?? (inspectedCombatant.side === "b" ? "enemies" : "characters")}
+                  />
+                  <div>
+                    <span className="character-panel-kicker">
+                      {inspectedCombatant.id === active?.id ? "TURNO ATIVO" : "INSPECIONANDO"}
+                    </span>
+                    <h2>{inspectedCombatant.name}</h2>
+                    <p>{inspectedCombatant.combatClass ?? "Combatente"}</p>
+                  </div>
+                </div>
+                <div className="character-panel-vitals">
+                  <div className="character-panel-health">
+                    <div className="character-panel-value">
+                      <span>VIDA</span>
+                      <strong>{displayHp(inspectedCombatant.hp)} / {displayHp(inspectedCombatant.maxHp)}</strong>
+                    </div>
+                    <div className="character-panel-health-track">
+                      <span
+                        className={inspectedCombatant.side === playerSide ? "ally" : "enemy"}
+                        style={{
+                          width: `${Math.max(0, inspectedCombatant.hp / inspectedCombatant.maxHp * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="character-panel-pa">
+                    <span>PA</span>
+                    <strong>{inspectedCombatant.pa}</strong>
+                  </div>
+                </div>
+                <div className="character-panel-resources">
+                  {renderCorvusResources(inspectedCombatant)}
+                  {inspectedCombatant.passives.includes("setup-laboratorio") && (
+                    <span>🧪 Frascos Extras {inspectedCombatant.extraFlasks}/3</span>
+                  )}
+                  {!inspectedCombatant.alive && <span className="defeated-label">Fora de combate</span>}
+                </div>
+                <div className="character-panel-stats" aria-label={`Atributos de ${inspectedCombatant.name}`}>
+                  {combatStats.map(({ key, label, percent }) => {
+                    const base = inspectedCombatant.base[key];
+                    const fieldBonus = key === "imagination"
+                      && battle.fieldEffects.some((effect) => effect.kind === "sala-brincadeira")
+                      ? 10
+                      : 0;
+                    const modifier = stat(inspectedCombatant, key) + fieldBonus - base;
+                    return (
+                      <span key={key} title={label}>
+                        <small>{label}</small>
+                        <b>{displayCombatStat(base, modifier, percent)}</b>
+                      </span>
+                    );
+                  })}
+                </div>
+                {renderStatuses(inspectedCombatant)}
+              </aside>
+            )}
+            <div className="combat-command-controls">
+              <div className="combat-command-heading">
+                <div>
+                  <span>PAINEL DE COMANDO</span>
+                  <strong>{active ? `Ações de ${active.name}` : "Ações de combate"}</strong>
+                </div>
+                {active && <span className="command-pa">{active.pa} PA disponíveis</span>}
+              </div>
             {isPvp && pvpError && <p className="pvp-error" role="alert">{pvpError}</p>}
             {isPvp && !canAct && active && (
               <p className="pvp-turn-wait" aria-live="polite">
@@ -3442,6 +3995,7 @@ function CombatScreen({
                   pendingAttackTarget?.alive
                     && !pendingAttackTarget.effects.some((effect) => effect.kind === "hidden") ? (
                     <button
+                      className="prepared-attack-button"
                       type="button"
                       onClick={() => applyAction(pendingAttack.abilityId, pendingAttack.targetId)}
                     >
@@ -3450,7 +4004,9 @@ function CombatScreen({
                   ) : (
                     <>
                       <span>O alvo do ataque preparado não pode mais ser atingido.</span>
-                      <button type="button" onClick={() => applyAction(null)}>Cancelar ataque preparado</button>
+                      <button className="target-cancel-button" type="button" onClick={() => applyAction(null)}>
+                        Cancelar ataque preparado
+                      </button>
                     </>
                   )
                 ) : !pendingTargetAbility && active.abilities.map((ability) => {
@@ -3458,32 +4014,158 @@ function CombatScreen({
                     || active.hp / active.maxHp < ability.useBelowHealthFraction;
                   const cooldownUntil = active.abilityReadyRounds[ability.id] ?? 0;
                   const onCooldown = cooldownUntil > battle.round;
+                  const cost = ability.cost ?? 10;
+                  const lowPa = active.pa < cost;
+                  const flaskCanCoverCost = active.passives.includes("setup-laboratorio") && active.extraFlasks > 0;
                   const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
                   const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
+                  const targetLabels = {
+                    enemy: "um inimigo",
+                    ally: "um aliado",
+                    any: "qualquer combatente",
+                    self: "si mesmo",
+                    enemies: "todos os inimigos",
+                    allies: "todos os aliados",
+                    none: "sem alvo",
+                  };
+                  const effectLabels: Record<string, string> = {
+                    bleed: "Sangramento",
+                    stun: "Atordoamento",
+                    hidden: "Escondido",
+                    guard: "Proteção",
+                    "damage-immunity": "Imunidade a dano",
+                    corrosion: "Corrosão",
+                    instability: "Instabilidade",
+                    "serpent-mark": "Marca da Serpente",
+                    cooperation: "Cooperação",
+                    "grand-band": "Uma banda grandiosa",
+                    "rules-of-pip": "Regras de Pip",
+                    camouflage: "Camuflagem",
+                    "imagination-defense": "Defesa usa Imaginação",
+                    "imaginary-barrier": "Barreira Imaginária",
+                    "next-damage-reduction": "Redução de dano",
+                    "stun-immunity": "Imunidade a Atordoamento",
+                    "ability-seal": "Bloqueio de habilidade",
+                    malediction: "Maldição",
+                    "healing-reduction": "Redução de cura",
+                    "hidden-immunity": "Imunidade a Escondido",
+                    evasion: "Evasão",
+                    "physical-reflection": "Reflexão física",
+                    witness: "Testemunha",
+                    "scene-swap-tragedy": "Troca de Cena: Tragédia",
+                    "scene-swap-comedy": "Troca de Cena: Comédia",
+                    stat: "Alteração de atributo",
+                  };
+                  const effectDescriptions = [...(ability.effects ?? []), ...(ability.selfEffects ?? [])]
+                    .map((effect) => {
+                      const effectName = effectLabels[effect.kind] ?? effect.kind;
+                      const amount = effect.amount === undefined
+                        ? ""
+                        : ` ${effect.amount}${effect.percentage ? "%" : ""}`;
+                      const statName = effect.stat ? ` ${effect.stat}` : "";
+                      const duration = effect.turns !== undefined
+                        ? ` · ${effect.turns} turno(s)`
+                        : effect.rounds !== undefined ? ` · ${effect.rounds} rodada(s)` : "";
+                      return `${effectName}${statName}${amount}${duration}`;
+                    });
+                  const additionalEffects = [
+                    ability.heal
+                      ? `Cura${ability.heal.flat === undefined ? "" : ` ${ability.heal.flat}`}${ability.heal.stat
+                        ? ` + ${ability.heal.multiplier ?? 1}× ${ability.heal.stat}`
+                        : ""}`
+                      : "",
+                    ability.healFractionOfMaxHp === undefined
+                      ? ""
+                      : `Cura ${Math.round(ability.healFractionOfMaxHp * 100)}% da Vida máxima`,
+                    ability.gainPA ? `Ganha ${ability.gainPA} PA` : "",
+                    ability.paDrain ? `Remove ${ability.paDrain} PA do alvo` : "",
+                    ability.selfDamageFraction
+                      ? `Causa ${Math.round(ability.selfDamageFraction * 100)}% da própria Vida em dano`
+                      : "",
+                    ability.summon
+                      ? `Invoca ${ability.summon.count ?? ability.summon.templates.length} combatente(s)`
+                      : "",
+                    ability.prepareNextAttackArea ? "Prepara o próximo ataque em área" : "",
+                  ].filter(Boolean);
+                  const tooltip = [
+                    ability.name,
+                    source?.description ?? ability.description,
+                    `Custo: ${cost} PA`,
+                    `Alvo: ${targetLabels[ability.target]}`,
+                    effectDescriptions.length + additionalEffects.length > 0
+                      ? `Efeitos: ${[...effectDescriptions, ...additionalEffects].join("; ")}`
+                      : "",
+                    ability.cooldownRounds
+                      ? `Recarga após uso: ${ability.cooldownRounds} rodada(s)`
+                      : "",
+                    ability.useBelowHealthFraction !== undefined
+                      ? `Condição: Vida abaixo de ${Math.round(ability.useBelowHealthFraction * 100)}%`
+                      : "",
+                    ability.targetMustHaveEffect
+                      ? `Alvo precisa ter: ${effectLabels[ability.targetMustHaveEffect] ?? ability.targetMustHaveEffect}`
+                      : "",
+                    ability.targetMustHaveClass ? `Alvo da classe: ${ability.targetMustHaveClass}` : "",
+                    ability.targetSpeedGreaterThanActor ? "Alvo precisa ser mais rápido que o usuário" : "",
+                    ability.ignoreThreat ? "Ignora o efeito de Ameaça ao escolher alvos" : "",
+                    ability.canTargetHidden ? "Pode atingir personagens Escondidos" : "",
+                    onCooldown ? `Indisponível: recarga de ${cooldownUntil - battle.round} rodada(s)` : "",
+                    !belowHealthThreshold
+                      ? `Indisponível: requer Vida abaixo de ${Math.round((ability.useBelowHealthFraction ?? 0) * 100)}%`
+                      : "",
+                    lowPa
+                      ? flaskCanCoverCost
+                        ? `PA insuficiente; pode consumir 1 frasco extra (${active.extraFlasks} disponível(is))`
+                        : `PA insuficiente: ${active.pa}/${cost}`
+                      : "",
+                  ].filter(Boolean).join("\n");
                   return (
                     <button
+                      className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
                       key={ability.id}
                       type="button"
                       disabled={!belowHealthThreshold || onCooldown}
-                      title={source?.description ?? ability.description}
+                      title={tooltip}
                       onClick={() => {
                         if (hasTarget) setPendingTargetAbilityId(ability.id);
                         else applyAction(ability.id, ability.target === "self" ? active.id : undefined);
                       }}
                     >
-                      {ability.name}
-                      <small>{onCooldown ? `Recarga: ${cooldownUntil - battle.round} rodada(s)` : `${ability.cost ?? 10} PA`}</small>
+                      <span className={`skill-icon ${ability.power ?? ability.target}`} aria-hidden="true">
+                        {ability.power === "physical"
+                          ? "⚔"
+                          : ability.power === "imaginary"
+                            ? "✦"
+                            : ability.heal || ability.target === "ally" || ability.target === "allies"
+                              ? "✚"
+                              : ability.summon ? "◈" : "◆"}
+                      </span>
+                      <span className="skill-name">{ability.name}</span>
+                      <small className="skill-cost">
+                        {onCooldown ? `⌛ ${cooldownUntil - battle.round} rodada(s)` : `${cost} PA`}
+                      </small>
+                      {lowPa && <small className="skill-pa-shortage">{flaskCanCoverCost ? "Frasco disponível" : "PA insuficiente"}</small>}
                     </button>
                   );
                 })}
                 {pendingTargetAbility && (
                   <div className="target-picker target-selection-only" role="group" aria-label={`Escolha o alvo para ${pendingTargetAbility.name}`}>
-                    <strong>Escolha o alvo destacado: {pendingTargetAbility.name}</strong>
+                    <strong>Escolha um alvo destacado · {pendingTargetAbility.name}</strong>
                     {pendingTargets.length === 0 && <span>Nenhum alvo válido disponível.</span>}
-                    <button type="button" onClick={() => setPendingTargetAbilityId(null)}>Cancelar</button>
+                    {pendingTargets.length > 0 && (
+                      <span className="target-candidates">
+                        Alvos válidos: {pendingTargets.map((target) => target.name).join(", ")}
+                      </span>
+                    )}
+                    <button className="target-cancel-button" type="button" onClick={() => setPendingTargetAbilityId(null)}>
+                      Cancelar
+                    </button>
                   </div>
                 )}
-                {!pendingTargetAbility && <button type="button" onClick={() => applyAction(null)}>Passar turno</button>}
+                {!pendingTargetAbility && (
+                  <button className="pass-turn-button" type="button" onClick={() => applyAction(null)}>
+                    Passar turno
+                  </button>
+                )}
                 {active.passives.includes("setup-laboratorio") && !pendingTargetAbility && (
                   <p className="flask-guidance" aria-live="polite">
                     Frascos extras: {active.extraFlasks}. Se a PA não cobrir o custo, uma ação gasta 1 frasco; passar preserva os frascos.
@@ -3523,6 +4205,7 @@ function CombatScreen({
                 </ul>
               </div>
             )}
+            </div>
           </>
         )}
       </footer>

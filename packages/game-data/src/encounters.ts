@@ -25,7 +25,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Moderado",
     description: "Estudantes de magia praticam seus feitiços em um ambiente controlado.",
     opponentIds: ["harold", "iniciado-arcana", "sapo-peculiar", "iniciado-arcana", "sapo-peculiar"],
-    background: "forest1.png",
+    background: "cellar1.png",
     music: "Raccoon Quest.mp3",
   },
   {
@@ -34,7 +34,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Moderado",
     description: "Um grupo de guardiões da floresta patrulha a área, prontos para enfrentar qualquer intruso.",
     opponentIds: ["cervo-guardiao", "ourico-espinhoso", "esquilo-voador", "esquilo-coletor", "esquilo-coletor", "passaro-tempestade", "coruja-sabia"],
-    background: "forest2.png",
+    background: "forest3.png",
     music: "Raccoon Quest.mp3",
   },
   {
@@ -52,7 +52,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Avançado",
     description: "A compahia de mercadores de Corvus está trocando com os castores, mas a disputa pelo lucro é intensa.",
     opponentIds: ["corvus", "corvo-cobrador", "corvo-investidor", "corvo-cobrador", "corvo-investidor", "leonard", "louise", "castor-engenheiro", "castor-serrador"],
-    background: "forest1.png",
+    background: "forest2.png",
     music: "O Castor Patriarca.mp3",
   },
   {
@@ -79,7 +79,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Moderado",
     description: "Ratos, aves e animais de rua disputam cada recurso no coração da cidade.",
     opponentIds: ["rato-esfomeado", "rato-esfomeado", "cao-raivoso", "pombo-sujo", "gato-vadio"],
-    background: "City1.png",
+    background: "city1.png",
     music: "Raccoon Quest.mp3",
   },
   {
@@ -88,7 +88,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Avançado",
     description: "Animais domésticos foram convencidos pela Serpente de que você é servo do Rei Rato.",
     opponentIds: ["sophie", "oswaldo", "toby", "ourico-espinhoso", "ourico-espinhoso", "ourico-espinhoso", "oliver", "papagaio-falante", "coelho-domestico"],
-    background: "City3.png",
+    background: "city3.png",
     music: "Raccoon Quest (The Serpent).mp3",
   },
   {
@@ -97,7 +97,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Avançado",
     description: "Você tentou conseguir informações na taverna, mas os ratos estão armados e não querem conversar.",
     opponentIds: ["rato-guarda-costas", "rato-guarda-costas", "rato-batedor", "rato-capanga", "rato-capanga", "bartholomew", "rato-esfomeado", "rato-madeira", "rato-celeiro"],
-    background: "City1.png",
+    background: "sewer1.png",
     music: "Epic imaginary Ballad.mp3",
   },
   {
@@ -106,7 +106,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Chefe",
     description: "Os servos da Serpente se reúnem para proteger seu mestre.",
     opponentIds: ["serpente-chefe", "cao-marcado", "coelho-marcado", "gato-vadio", "oliver", "papagaio-falante"],
-    background: "City3.png",
+    background: "city3.png",
     music: "Raccoon Quest (The Serpent).mp3",
   },
   {
@@ -115,7 +115,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Chefe",
     description: "O Rei Rato e Bass coordenam uma emboscada com guardas, batedores e cães raivosos.",
     opponentIds: ["rei-rato-chefe", "bass", "rato-guarda-costas", "rato-batedor", "rato-capanga", "cao-raivoso"],
-    background: "cave1.png",
+    background: "sewer2.png",
     music: "Epic imaginary Ballad.mp3",
   },
   {
@@ -124,7 +124,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Moderado",
     description: "Os animais da fazenda se organizam para expulsar os invasores.",
     opponentIds: ["galinha-frenetica", "galinha-frenetica", "pato-bravo", "ovelha-teimosa", "porco-obeso", "cao-guarda", "cavalo-tracao"],
-    background: "farm1.png",
+    background: "hills1.png",
     music: "Festival of the Brave.mp3",
   },
   {
@@ -142,7 +142,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Chefe",
     description: "Um culto inteiro sustenta seu profeta com cura, provações e pressão constante.",
     opponentIds: ["fanatico-colheita", "fanatico-colheita", "devoto-cabra", "devoto-cabra", "acolita-leite", "acolita-leite"],
-    background: "farm1.png",
+    background: "hills2.png",
     music: "Festival of the Brave.mp3",
   },
   {
@@ -160,7 +160,7 @@ export const battleEncounters: BattleEncounter[] = [
     difficulty: "Lendário",
     description: "Os três arautos da escuridão se unem",
     opponentIds: ["serpente-chefe", "besta-chefe", "falso-profeta-fazenda"],
-    background: "cave1.png",
+    background: "siege.png",
     music: "Raccoon Quest (The False Prophet).mp3",
   },
 ];
