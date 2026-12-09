@@ -70,7 +70,7 @@ type SpriteFolder = "characters" | "enemies" | "hats" | "items" | "weapons";
 type FloatingNumber = {
   id: string;
   text: string;
-  kind: "physical" | "imaginary" | "heal" | "miss" | "pass";
+  kind: "physical" | "imaginary" | "heal" | "miss" | "pass" | "effect-applied" | "effect-ended" | "stunned";
   critical: boolean;
   targetId: string;
 };
@@ -83,6 +83,36 @@ const combatStats: Array<{ key: StatName; label: string; percent?: boolean }> = 
   { key: "precision", label: "PREC", percent: true },
   { key: "critRate", label: "CRIT", percent: true },
 ];
+
+const combatEffectNames: Record<string, string> = {
+  bleed: "Sangramento",
+  stun: "Atordoamento",
+  hidden: "Escondido",
+  threat: "Ameaça",
+  "damage-immunity": "Imunidade a dano",
+  guard: "Proteção",
+  corrosion: "Corrosão",
+  instability: "Instabilidade",
+  "serpent-mark": "Marca da Serpente",
+  "rules-of-pip": "Regras de Pip",
+  "imagination-defense": "Defesa usa Imaginação",
+  camouflage: "Camuflagem",
+  "imaginary-barrier": "Barreira Imaginária",
+  "next-damage-reduction": "Redução de dano",
+  "stun-immunity": "Imunidade a Atordoamento",
+  "ability-seal": "Habilidade bloqueada",
+  malediction: "Maldição",
+  "healing-reduction": "Redução de cura",
+  cooperation: "Cooperação",
+  "grand-band": "Uma banda grandiosa",
+  "hidden-immunity": "Imunidade a Escondido",
+  evasion: "Evasão",
+  "physical-reflection": "Reflexão física",
+  witness: "Testemunha",
+  "scene-swap-tragedy": "Troca de Cena: Tragédia",
+  "scene-swap-comedy": "Troca de Cena: Comédia",
+  stat: "Alteração de atributo",
+};
 
 function displayHp(value: number): number {
   return Math.ceil(value);
@@ -3113,6 +3143,7 @@ function CombatScreen({
   const battleHistoryRef = useRef<HTMLOListElement | null>(null);
   const continueSiegeRef = useRef(onContinueSiege);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [inspectedCombatantId, setInspectedCombatantId] = useState<string | null>(battle.activeId);
   const combatantsOnField = battle.combatants.filter((combatant) =>
     combatant.summonOwnerId === undefined || combatant.alive,
   );
@@ -3123,6 +3154,7 @@ function CombatScreen({
   );
   const [pendingTargetAbilityId, setPendingTargetAbilityId] = useState<string | null>(null);
   const pendingTargetAbility = active?.abilities.find((ability) => ability.id === pendingTargetAbilityId);
+  const inspectedCombatant = battle.combatants.find((combatant) => combatant.id === inspectedCombatantId) ?? active;
   const crownedOfferSpearSelfAim = Boolean(
     active?.spriteId === "corvus"
     && active.marketCrown
@@ -3137,6 +3169,9 @@ function CombatScreen({
   useEffect(() => {
     setPendingTargetAbilityId(null);
   }, [battle.activeId, battle.phase]);
+  useEffect(() => {
+    setInspectedCombatantId(battle.activeId);
+  }, [battle.activeId, battle.round, battle.queueIndex]);
   useEffect(() => {
     continueSiegeRef.current = onContinueSiege;
   }, [onContinueSiege]);
@@ -3185,7 +3220,11 @@ function CombatScreen({
         || combatant.effects.some((effect) => effect.kind === pendingTargetAbility.targetMustHaveEffect))
     : [];
   function selectTarget(target: CombatantState) {
-    if (!pendingTargetAbility || !pendingTargets.some((candidate) => candidate.id === target.id)) return;
+    if (!pendingTargetAbility || !pendingTargets.some((candidate) => candidate.id === target.id)) {
+      setInspectedCombatantId(target.id);
+      return;
+    }
+    setInspectedCombatantId(target.id);
     applyAction(pendingTargetAbility.id, target.id);
     setPendingTargetAbilityId(null);
   }
@@ -3201,6 +3240,7 @@ function CombatScreen({
     : previewedTurns;
   const forecastActionsByCombatant = new Map<string, number>();
   const activeCharacter = active ? findCharacterRecord(active.spriteId) : undefined;
+  const inspectedCharacter = inspectedCombatant ? findCharacterRecord(inspectedCombatant.spriteId) : undefined;
   const activePassives = activeCharacter?.abilities.filter((ability) => ability.kind === "passive") ?? [];
   const copiedPassives = active?.borrowedPassives
     .map(findAbilityRecord)
@@ -3304,6 +3344,26 @@ function CombatScreen({
           targetId: String(event.targetId ?? ""),
         }];
       }
+      if (event.type === "turn-stunned") {
+        return [{
+          id: `stunned-${eventIndex}`,
+          text: "Atordoado",
+          kind: "stunned",
+          critical: false,
+          targetId: String(event.combatantId ?? ""),
+        }];
+      }
+      if (event.type === "effect-applied" || event.type === "effect-ended") {
+        const applied = event.type === "effect-applied";
+        const effectId = String(event.effect ?? "");
+        return [{
+          id: `effect-${eventIndex}`,
+          text: `${applied ? "+" : "−"} ${combatEffectNames[effectId] ?? effectId}`,
+          kind: applied ? "effect-applied" : "effect-ended",
+          critical: false,
+          targetId: String(event.targetId ?? event.combatantId ?? ""),
+        }];
+      }
       if (amount <= 0) return [];
 
       if (event.type === "damage") {
@@ -3372,9 +3432,12 @@ function CombatScreen({
       hidden: { icon: "◌", label: "Escondido" },
       threat: { icon: "❗", label: "Ameaça" },
       guard: { icon: "🛡", label: "Protegido" },
+      "damage-immunity": { icon: "🛡", label: "Imune a dano" },
       corrosion: { icon: "🧪", label: "Corrosão" },
       instability: { icon: "⚗", label: "Instabilidade" },
       "serpent-mark": { icon: "🐍", label: "Marca da Serpente" },
+      cooperation: { icon: "🤝", label: "Cooperação" },
+      "grand-band": { icon: "🎼", label: "Uma banda grandiosa" },
       "rules-of-pip": { icon: "📜", label: "Inventando regras" },
       camouflage: { icon: "🌫", label: "Camuflado" },
       "imagination-defense": { icon: "🛡", label: "Defesa usa Imaginação" },
@@ -3383,13 +3446,27 @@ function CombatScreen({
       "next-damage-reduction": { icon: "🛡", label: "Redução do Próximo Dano" },
       "stun-immunity": { icon: "🎵", label: "Imune a Atordoamento" },
       "ability-seal": { icon: "🚫", label: "Habilidade bloqueada" },
+      evasion: { icon: "💨", label: "Evasão" },
+      "physical-reflection": { icon: "🪞", label: "Reflexão física" },
       witness: { icon: "👁", label: "Testemunha" },
       "hidden-immunity": { icon: "⛓", label: "Não pode ficar Escondido" },
       malediction: { icon: "☠", label: "Maldição" },
       "scene-swap-tragedy": { icon: "🎭", label: "Troca de Cena: Tragédia" },
       "scene-swap-comedy": { icon: "🎭", label: "Troca de Cena: Comédia" },
     };
-    const statuses: Array<{ key: string; text: string; title?: string }> = [];
+    const statuses: Array<{
+      key: string;
+      text: string;
+      title?: string;
+      kind?: string;
+      category?: "benefit" | "danger" | "special";
+    }> = [];
+    const harmfulKinds = new Set(["bleed", "stun", "corrosion", "healing-reduction", "ability-seal", "malediction"]);
+    const beneficialKinds = new Set([
+      "guard", "hidden", "damage-immunity", "stun-immunity", "hidden-immunity",
+      "imaginary-barrier", "next-damage-reduction", "evasion", "physical-reflection",
+      "cooperation", "grand-band",
+    ]);
     const team = battle.combatants.filter((candidate) =>
       candidate.side === combatant.side && candidate.alive,
     );
@@ -3408,6 +3485,7 @@ function CombatScreen({
         key: `passive-level-${passive.id}`,
         text: `${passive.icon} ${passive.label} · ${level}`,
         title: findAbilityRecord(passive.id)?.description,
+        category: "benefit",
       });
     }
     if (combatant.marketCrown) {
@@ -3415,6 +3493,7 @@ function CombatScreen({
         key: "market-crown",
         text: "👑 Coroa do Mercado",
         title: "Status permanente: Vida, Ataque, Imaginação, Defesa e Velocidade aumentados.",
+        category: "benefit",
       });
     }
     if (combatant.effects.some((effect) => effect.kind === "stat" && effect.sourceId === "corvus-promotion")) {
@@ -3422,6 +3501,7 @@ function CombatScreen({
         key: "corvus-promotion",
         text: "⬆️ Promoção",
         title: "Status permanente: +6 de Velocidade.",
+        category: "benefit",
       });
     }
     const statEffects = new Map<string, {
@@ -3437,6 +3517,7 @@ function CombatScreen({
       if (marker) {
         if (shownKinds.has(effect.kind)) continue;
         shownKinds.add(effect.kind);
+        const matchingEffects = combatant.effects.filter((activeEffect) => activeEffect.kind === effect.kind);
         const detail = effect.kind === "corrosion"
           ? ` ${effect.amount ?? -10} DEF`
           : effect.kind === "bleed"
@@ -3461,10 +3542,29 @@ function CombatScreen({
                         ? ` (+${Math.round(effect.amount ?? 10)} Sangramento)`
                         : "";
         const source = effect.sourceId ? findAbilityRecord(effect.sourceId) : undefined;
+        const durations = matchingEffects.map((activeEffect, index) => {
+          const duration = activeEffect.turnsLeft !== undefined
+            ? `${activeEffect.turnsLeft} turno(s)`
+            : activeEffect.roundsLeft !== undefined
+              ? `${activeEffect.roundsLeft} rodada(s)`
+              : "permanente";
+          const intensity = activeEffect.amount === undefined
+            ? ""
+            : ` · intensidade ${activeEffect.amount}${activeEffect.percentage ? "%" : ""}`;
+          return `${matchingEffects.length > 1 ? `Aplicação ${index + 1}: ` : ""}${duration}${intensity}`;
+        });
         statuses.push({
           key: effect.kind,
           text: `${marker.icon} ${marker.label}${detail}`,
-          title: source?.description,
+          title: [
+            source?.description,
+            matchingEffects.length > 1 ? `Aplicações registradas: ${matchingEffects.length}` : "",
+            ...durations.map((duration) => `Duração: ${duration}`),
+          ].filter(Boolean).join("\n"),
+          kind: effect.kind,
+          category: harmfulKinds.has(effect.kind)
+            ? "danger"
+            : beneficialKinds.has(effect.kind) ? "benefit" : "special",
         });
         continue;
       }
@@ -3496,6 +3596,7 @@ function CombatScreen({
         key: "sono-eterno",
         text: "💤 IA · Imune a Atordoamento",
         title: findAbilityRecord("sono-eterno")?.description,
+        category: "benefit",
       });
     }
     for (const [key, effect] of statEffects) {
@@ -3511,12 +3612,26 @@ function CombatScreen({
         key,
         text: `${Math.round(effect.amount) > 0 ? "+" : ""}${Math.round(effect.amount)}${effect.percentage ? "%" : ""} ${statName}`,
         title: details.join("\n"),
+        kind: "stat",
+        category: effect.amount >= 0 ? "benefit" : "danger",
       });
     }
     if (statuses.length === 0) return null;
     return (
       <div className="fighter-statuses" aria-label={`Efeitos de ${combatant.name}`}>
-        {statuses.map((status) => <span key={status.key} title={status.title}>{status.text}</span>)}
+        {statuses.map((status) => (
+          <span
+            className="fighter-status"
+            data-category={status.category ?? "special"}
+            data-effect-kind={status.kind}
+            key={status.key}
+            title={status.title}
+            aria-label={status.text}
+            tabIndex={0}
+          >
+            {status.text}
+          </span>
+        ))}
       </div>
     );
   }
@@ -3553,7 +3668,7 @@ function CombatScreen({
           <p className="eyebrow">
             {isPvp ? `PvP Online · Rodada ${battle.round}`
               : siegeRun ? `Cerco · Ascensão ${siegeRun.ascension} · Rodada ${battle.round}`
-                : `Batalha de teste · Rodada ${battle.round}`}
+                : `Expedição · Rodada ${battle.round}`}
           </p>
           <h1>{battle.phase === "ended" ? "Combate encerrado" : encounterTitle}</h1>
         </div>
@@ -3624,9 +3739,10 @@ function CombatScreen({
                 - priorActions * 10);
               return (
                 <div
-                  className={`turn-forecast-card${index === 0 ? " next-action" : ""}${entry.roundBoundaryBefore ? " round-boundary" : ""}`}
+                  className={`turn-forecast-card${index === 0 ? " next-action" : ""}${entry.roundBoundaryBefore ? " round-boundary" : ""}${combatant.side === playerSide ? " ally" : " enemy"}${!combatant.alive ? " defeated" : ""}`}
                   key={`${entry.round}-${index}-${entry.combatantId}`}
                   role="listitem"
+                  aria-current={combatant.id === battle.activeId ? "step" : undefined}
                   aria-label={`${index + 1}: ${combatant.name}, rodada ${entry.round}${boundaryLabel}`}
                   title={`${combatant.name} · Rodada ${entry.round}${boundaryLabel}`}
                 >
@@ -3674,10 +3790,13 @@ function CombatScreen({
             >
               {renderFloatingNumbers(enemy.id)}
               <div
-                className={`fighter enemy-fighter${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? " target-valid" : ""}`}
-                role={pendingTargets.some((target) => target.id === enemy.id) ? "button" : undefined}
-                tabIndex={pendingTargets.some((target) => target.id === enemy.id) ? 0 : undefined}
-                aria-label={pendingTargets.some((target) => target.id === enemy.id) ? `Selecionar ${enemy.name}` : undefined}
+                className={`fighter enemy-fighter${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${inspectedCombatant?.id === enemy.id ? " inspected" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? ` target-valid ${enemy.side === active?.side ? "target-ally" : "target-enemy"}` : ""}${!enemy.alive ? " defeated" : ""}`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={inspectedCombatant?.id === enemy.id}
+                aria-label={pendingTargets.some((target) => target.id === enemy.id)
+                  ? `Selecionar ${enemy.name} como alvo`
+                  : `Inspecionar ${enemy.name}`}
                 onClick={() => selectTarget(enemy)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -3714,10 +3833,13 @@ function CombatScreen({
             >
               {renderFloatingNumbers(ally.id)}
               <div
-                className={`fighter${battle.activeId === ally.id ? " active" : ""}${ally.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${pendingTargets.some((target) => target.id === ally.id) ? " target-valid" : ""}`}
-                role={pendingTargets.some((target) => target.id === ally.id) ? "button" : undefined}
-                tabIndex={pendingTargets.some((target) => target.id === ally.id) ? 0 : undefined}
-                aria-label={pendingTargets.some((target) => target.id === ally.id) ? `Selecionar ${ally.name}` : undefined}
+                className={`fighter${battle.activeId === ally.id ? " active" : ""}${inspectedCombatant?.id === ally.id ? " inspected" : ""}${ally.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${pendingTargets.some((target) => target.id === ally.id) ? ` target-valid ${ally.side === active?.side ? "target-ally" : "target-enemy"}` : ""}${!ally.alive ? " defeated" : ""}`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={inspectedCombatant?.id === ally.id}
+                aria-label={pendingTargets.some((target) => target.id === ally.id)
+                  ? `Selecionar ${ally.name} como alvo`
+                  : `Inspecionar ${ally.name}`}
                 onClick={() => selectTarget(ally)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -3733,34 +3855,18 @@ function CombatScreen({
                 />
                 <strong>{ally.name}</strong>
                 <div className="hp-bar ally"><span style={{ width: `${Math.max(0, ally.hp / ally.maxHp * 100)}%` }} /></div>
-                <small>{displayHp(ally.hp)}/{displayHp(ally.maxHp)} HP · {ally.pa} PA</small>
+                <small>{displayHp(ally.hp)}/{displayHp(ally.maxHp)} HP</small>
                 {renderStatuses(ally)}
                 {renderCorvusResources(ally)}
                 {ally.passives.includes("setup-laboratorio") && (
                   <div className="fighter-resource">🧪 Frascos Extras {ally.extraFlasks}/3</div>
                 )}
-                <div className="combat-stats" aria-label={`Status de ${ally.name}`}>
-                  {combatStats.map(({ key, label, percent }) => {
-                    const base = ally.base[key];
-                    const fieldBonus = key === "imagination"
-                      && battle.fieldEffects.some((effect) => effect.kind === "sala-brincadeira")
-                      ? 10
-                      : 0;
-                    const modifier = stat(ally, key) + fieldBonus - base;
-                    return (
-                      <span key={key} title={label}>
-                        <small>{label}</small>
-                        <b>{displayCombatStat(base, modifier, percent)}</b>
-                      </span>
-                    );
-                  })}
-                </div>
               </div>
             </div>
           ))}
         </div>
       </div>
-      <footer className="action-bar">
+      <footer className={`action-bar${battle.phase === "ended" ? " is-result" : " is-command-deck"}`}>
         {battle.phase === "ended" ? (
           <div className={`result${siegeRun ? " siege-result" : ""}`}>
             {siegeRun ? (
@@ -3799,6 +3905,80 @@ function CombatScreen({
           </div>
         ) : (
           <>
+            {inspectedCombatant && (
+              <aside
+                className={`active-character-panel${inspectedCombatant.id === active?.id ? " is-active" : ""}`}
+                aria-label={`Painel tático de ${inspectedCombatant.name}`}
+              >
+                <div className="character-panel-identity">
+                  <Sprite
+                    id={combatantSpriteId(inspectedCombatant)}
+                    name={inspectedCombatant.name}
+                    folder={inspectedCombatant.spriteFolder
+                      ?? (inspectedCombatant.side === "b" ? "enemies" : "characters")}
+                  />
+                  <div>
+                    <span className="character-panel-kicker">
+                      {inspectedCombatant.id === active?.id ? "TURNO ATIVO" : "INSPECIONANDO"}
+                    </span>
+                    <h2>{inspectedCombatant.name}</h2>
+                    <p>{inspectedCombatant.combatClass ?? "Combatente"}</p>
+                  </div>
+                </div>
+                <div className="character-panel-vitals">
+                  <div className="character-panel-health">
+                    <div className="character-panel-value">
+                      <span>VIDA</span>
+                      <strong>{displayHp(inspectedCombatant.hp)} / {displayHp(inspectedCombatant.maxHp)}</strong>
+                    </div>
+                    <div className="character-panel-health-track">
+                      <span
+                        className={inspectedCombatant.side === playerSide ? "ally" : "enemy"}
+                        style={{
+                          width: `${Math.max(0, inspectedCombatant.hp / inspectedCombatant.maxHp * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="character-panel-pa">
+                    <span>PA</span>
+                    <strong>{inspectedCombatant.pa}</strong>
+                  </div>
+                </div>
+                <div className="character-panel-resources">
+                  {renderCorvusResources(inspectedCombatant)}
+                  {inspectedCombatant.passives.includes("setup-laboratorio") && (
+                    <span>🧪 Frascos Extras {inspectedCombatant.extraFlasks}/3</span>
+                  )}
+                  {!inspectedCombatant.alive && <span className="defeated-label">Fora de combate</span>}
+                </div>
+                <div className="character-panel-stats" aria-label={`Atributos de ${inspectedCombatant.name}`}>
+                  {combatStats.map(({ key, label, percent }) => {
+                    const base = inspectedCombatant.base[key];
+                    const fieldBonus = key === "imagination"
+                      && battle.fieldEffects.some((effect) => effect.kind === "sala-brincadeira")
+                      ? 10
+                      : 0;
+                    const modifier = stat(inspectedCombatant, key) + fieldBonus - base;
+                    return (
+                      <span key={key} title={label}>
+                        <small>{label}</small>
+                        <b>{displayCombatStat(base, modifier, percent)}</b>
+                      </span>
+                    );
+                  })}
+                </div>
+                {renderStatuses(inspectedCombatant)}
+              </aside>
+            )}
+            <div className="combat-command-controls">
+              <div className="combat-command-heading">
+                <div>
+                  <span>PAINEL DE COMANDO</span>
+                  <strong>{active ? `Ações de ${active.name}` : "Ações de combate"}</strong>
+                </div>
+                {active && <span className="command-pa">{active.pa} PA disponíveis</span>}
+              </div>
             {isPvp && pvpError && <p className="pvp-error" role="alert">{pvpError}</p>}
             {isPvp && !canAct && active && (
               <p className="pvp-turn-wait" aria-live="polite">
@@ -3815,6 +3995,7 @@ function CombatScreen({
                   pendingAttackTarget?.alive
                     && !pendingAttackTarget.effects.some((effect) => effect.kind === "hidden") ? (
                     <button
+                      className="prepared-attack-button"
                       type="button"
                       onClick={() => applyAction(pendingAttack.abilityId, pendingAttack.targetId)}
                     >
@@ -3823,7 +4004,9 @@ function CombatScreen({
                   ) : (
                     <>
                       <span>O alvo do ataque preparado não pode mais ser atingido.</span>
-                      <button type="button" onClick={() => applyAction(null)}>Cancelar ataque preparado</button>
+                      <button className="target-cancel-button" type="button" onClick={() => applyAction(null)}>
+                        Cancelar ataque preparado
+                      </button>
                     </>
                   )
                 ) : !pendingTargetAbility && active.abilities.map((ability) => {
@@ -3831,32 +4014,158 @@ function CombatScreen({
                     || active.hp / active.maxHp < ability.useBelowHealthFraction;
                   const cooldownUntil = active.abilityReadyRounds[ability.id] ?? 0;
                   const onCooldown = cooldownUntil > battle.round;
+                  const cost = ability.cost ?? 10;
+                  const lowPa = active.pa < cost;
+                  const flaskCanCoverCost = active.passives.includes("setup-laboratorio") && active.extraFlasks > 0;
                   const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
                   const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
+                  const targetLabels = {
+                    enemy: "um inimigo",
+                    ally: "um aliado",
+                    any: "qualquer combatente",
+                    self: "si mesmo",
+                    enemies: "todos os inimigos",
+                    allies: "todos os aliados",
+                    none: "sem alvo",
+                  };
+                  const effectLabels: Record<string, string> = {
+                    bleed: "Sangramento",
+                    stun: "Atordoamento",
+                    hidden: "Escondido",
+                    guard: "Proteção",
+                    "damage-immunity": "Imunidade a dano",
+                    corrosion: "Corrosão",
+                    instability: "Instabilidade",
+                    "serpent-mark": "Marca da Serpente",
+                    cooperation: "Cooperação",
+                    "grand-band": "Uma banda grandiosa",
+                    "rules-of-pip": "Regras de Pip",
+                    camouflage: "Camuflagem",
+                    "imagination-defense": "Defesa usa Imaginação",
+                    "imaginary-barrier": "Barreira Imaginária",
+                    "next-damage-reduction": "Redução de dano",
+                    "stun-immunity": "Imunidade a Atordoamento",
+                    "ability-seal": "Bloqueio de habilidade",
+                    malediction: "Maldição",
+                    "healing-reduction": "Redução de cura",
+                    "hidden-immunity": "Imunidade a Escondido",
+                    evasion: "Evasão",
+                    "physical-reflection": "Reflexão física",
+                    witness: "Testemunha",
+                    "scene-swap-tragedy": "Troca de Cena: Tragédia",
+                    "scene-swap-comedy": "Troca de Cena: Comédia",
+                    stat: "Alteração de atributo",
+                  };
+                  const effectDescriptions = [...(ability.effects ?? []), ...(ability.selfEffects ?? [])]
+                    .map((effect) => {
+                      const effectName = effectLabels[effect.kind] ?? effect.kind;
+                      const amount = effect.amount === undefined
+                        ? ""
+                        : ` ${effect.amount}${effect.percentage ? "%" : ""}`;
+                      const statName = effect.stat ? ` ${effect.stat}` : "";
+                      const duration = effect.turns !== undefined
+                        ? ` · ${effect.turns} turno(s)`
+                        : effect.rounds !== undefined ? ` · ${effect.rounds} rodada(s)` : "";
+                      return `${effectName}${statName}${amount}${duration}`;
+                    });
+                  const additionalEffects = [
+                    ability.heal
+                      ? `Cura${ability.heal.flat === undefined ? "" : ` ${ability.heal.flat}`}${ability.heal.stat
+                        ? ` + ${ability.heal.multiplier ?? 1}× ${ability.heal.stat}`
+                        : ""}`
+                      : "",
+                    ability.healFractionOfMaxHp === undefined
+                      ? ""
+                      : `Cura ${Math.round(ability.healFractionOfMaxHp * 100)}% da Vida máxima`,
+                    ability.gainPA ? `Ganha ${ability.gainPA} PA` : "",
+                    ability.paDrain ? `Remove ${ability.paDrain} PA do alvo` : "",
+                    ability.selfDamageFraction
+                      ? `Causa ${Math.round(ability.selfDamageFraction * 100)}% da própria Vida em dano`
+                      : "",
+                    ability.summon
+                      ? `Invoca ${ability.summon.count ?? ability.summon.templates.length} combatente(s)`
+                      : "",
+                    ability.prepareNextAttackArea ? "Prepara o próximo ataque em área" : "",
+                  ].filter(Boolean);
+                  const tooltip = [
+                    ability.name,
+                    source?.description ?? ability.description,
+                    `Custo: ${cost} PA`,
+                    `Alvo: ${targetLabels[ability.target]}`,
+                    effectDescriptions.length + additionalEffects.length > 0
+                      ? `Efeitos: ${[...effectDescriptions, ...additionalEffects].join("; ")}`
+                      : "",
+                    ability.cooldownRounds
+                      ? `Recarga após uso: ${ability.cooldownRounds} rodada(s)`
+                      : "",
+                    ability.useBelowHealthFraction !== undefined
+                      ? `Condição: Vida abaixo de ${Math.round(ability.useBelowHealthFraction * 100)}%`
+                      : "",
+                    ability.targetMustHaveEffect
+                      ? `Alvo precisa ter: ${effectLabels[ability.targetMustHaveEffect] ?? ability.targetMustHaveEffect}`
+                      : "",
+                    ability.targetMustHaveClass ? `Alvo da classe: ${ability.targetMustHaveClass}` : "",
+                    ability.targetSpeedGreaterThanActor ? "Alvo precisa ser mais rápido que o usuário" : "",
+                    ability.ignoreThreat ? "Ignora o efeito de Ameaça ao escolher alvos" : "",
+                    ability.canTargetHidden ? "Pode atingir personagens Escondidos" : "",
+                    onCooldown ? `Indisponível: recarga de ${cooldownUntil - battle.round} rodada(s)` : "",
+                    !belowHealthThreshold
+                      ? `Indisponível: requer Vida abaixo de ${Math.round((ability.useBelowHealthFraction ?? 0) * 100)}%`
+                      : "",
+                    lowPa
+                      ? flaskCanCoverCost
+                        ? `PA insuficiente; pode consumir 1 frasco extra (${active.extraFlasks} disponível(is))`
+                        : `PA insuficiente: ${active.pa}/${cost}`
+                      : "",
+                  ].filter(Boolean).join("\n");
                   return (
                     <button
+                      className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
                       key={ability.id}
                       type="button"
                       disabled={!belowHealthThreshold || onCooldown}
-                      title={source?.description ?? ability.description}
+                      title={tooltip}
                       onClick={() => {
                         if (hasTarget) setPendingTargetAbilityId(ability.id);
                         else applyAction(ability.id, ability.target === "self" ? active.id : undefined);
                       }}
                     >
-                      {ability.name}
-                      <small>{onCooldown ? `Recarga: ${cooldownUntil - battle.round} rodada(s)` : `${ability.cost ?? 10} PA`}</small>
+                      <span className={`skill-icon ${ability.power ?? ability.target}`} aria-hidden="true">
+                        {ability.power === "physical"
+                          ? "⚔"
+                          : ability.power === "imaginary"
+                            ? "✦"
+                            : ability.heal || ability.target === "ally" || ability.target === "allies"
+                              ? "✚"
+                              : ability.summon ? "◈" : "◆"}
+                      </span>
+                      <span className="skill-name">{ability.name}</span>
+                      <small className="skill-cost">
+                        {onCooldown ? `⌛ ${cooldownUntil - battle.round} rodada(s)` : `${cost} PA`}
+                      </small>
+                      {lowPa && <small className="skill-pa-shortage">{flaskCanCoverCost ? "Frasco disponível" : "PA insuficiente"}</small>}
                     </button>
                   );
                 })}
                 {pendingTargetAbility && (
                   <div className="target-picker target-selection-only" role="group" aria-label={`Escolha o alvo para ${pendingTargetAbility.name}`}>
-                    <strong>Escolha o alvo destacado: {pendingTargetAbility.name}</strong>
+                    <strong>Escolha um alvo destacado · {pendingTargetAbility.name}</strong>
                     {pendingTargets.length === 0 && <span>Nenhum alvo válido disponível.</span>}
-                    <button type="button" onClick={() => setPendingTargetAbilityId(null)}>Cancelar</button>
+                    {pendingTargets.length > 0 && (
+                      <span className="target-candidates">
+                        Alvos válidos: {pendingTargets.map((target) => target.name).join(", ")}
+                      </span>
+                    )}
+                    <button className="target-cancel-button" type="button" onClick={() => setPendingTargetAbilityId(null)}>
+                      Cancelar
+                    </button>
                   </div>
                 )}
-                {!pendingTargetAbility && <button type="button" onClick={() => applyAction(null)}>Passar turno</button>}
+                {!pendingTargetAbility && (
+                  <button className="pass-turn-button" type="button" onClick={() => applyAction(null)}>
+                    Passar turno
+                  </button>
+                )}
                 {active.passives.includes("setup-laboratorio") && !pendingTargetAbility && (
                   <p className="flask-guidance" aria-live="polite">
                     Frascos extras: {active.extraFlasks}. Se a PA não cobrir o custo, uma ação gasta 1 frasco; passar preserva os frascos.
@@ -3896,6 +4205,7 @@ function CombatScreen({
                 </ul>
               </div>
             )}
+            </div>
           </>
         )}
       </footer>
