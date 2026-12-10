@@ -5,6 +5,7 @@ import {
   enemies,
   hats,
   battleEncounters,
+  getDailyExpedition,
   pipVariations,
   siegeBosses,
   validateCatalog,
@@ -74,21 +75,69 @@ describe("game data catalog", () => {
       "sombras-no-dossel",
       "patrulha-da-floresta",
       "matilha-sanguinaria",
+      "compahia-transportadora",
+      "travessia-do-rio",
+      "abrigo-do-cacador",
       "madeireira-patriarca",
       "sono-da-besta",
+      "escola-de-magia",
       "disputa-pelo-lixo",
-      "submundo-do-rei-rato",
-      "marcas-na-cidade",
-      "defesa-do-petshop",
+      "revanche-dos-domesticos",
+      "taverna-dos-ratos",
+      "tesouro-sob-a-cidade",
       "revolta-no-submundo",
+      "defesa-do-petshop",
+      "cerco-da-falesia",
+      "chegada-na-fazenda",
       "fazenda-em-alerta",
-      "reproducao-no-celeiro",
       "infestacao-no-celeiro",
       "rebanho-do-profeta",
-      "julgamento-da-fazenda",
+      "fogueira-da-colheita",
       "julgamento-do-profeta",
       "fim-do-mundo",
     ]);
+    expect(battleEncounters.map((encounter) => encounter.chapter)).toEqual([
+      ...Array.from({ length: 10 }, () => "Floresta"),
+      ...Array.from({ length: 7 }, () => "Cidade"),
+      ...Array.from({ length: 6 }, () => "Fazenda"),
+      "Confronto final",
+    ]);
+  });
+
+  it("adds seven rotating daily challenges and stable featured encounter modifiers", () => {
+    const dates = Array.from({ length: 7 }, (_, weekday) => new Date(2026, 11, 6 + weekday));
+    const expeditions = dates.map((date) => getDailyExpedition(date));
+    const knownCombatantIds = new Set([
+      ...pipVariations.map((character) => character.id),
+      ...companions.map((character) => character.id),
+      ...enemies.map((enemy) => enemy.id),
+    ]);
+
+    expect(expeditions.map((expedition) => expedition.dayName)).toEqual([
+      "domingo",
+      "segunda-feira",
+      "terça-feira",
+      "quarta-feira",
+      "quinta-feira",
+      "sexta-feira",
+      "sábado",
+    ]);
+    expect(expeditions.every((expedition) =>
+      expedition.challenges.length === 2
+      && expedition.challenges.every((challenge) =>
+        challenge.dailyChallenge
+        && challenge.statusMultipliers
+        && challenge.opponentIds.every((id) => knownCombatantIds.has(id)),
+      )
+      && expedition.featuredEncounters.length === 8
+      && expedition.featuredEncounters.every((featured) =>
+        battleEncounters.some((encounter) => encounter.id === featured.encounterId)
+        && Object.keys(featured.multipliers).length >= 1
+        && Object.keys(featured.multipliers).length <= 3
+        && Object.values(featured.multipliers).every((multiplier) => multiplier >= 0.8 && multiplier <= 1.6),
+      ),
+    )).toBe(true);
+    expect(getDailyExpedition(dates[0]).featuredEncounters).toEqual(expeditions[0].featuredEncounters);
   });
 
   it("features every catalog enemy and accepts optional scene art and music", () => {
@@ -98,6 +147,7 @@ describe("game data catalog", () => {
     expect(battleEncounters.some((encounter) => Boolean(encounter.background))).toBe(true);
     expect(battleEncounters.find((encounter) => encounter.id === "madeireira-patriarca")?.music)
       .toBe("O Castor Patriarca.mp3");
+    expect(siegeBosses[0].ascensions[8]?.description).not.toContain("Sangramento");
   });
 
   it("has no duplicate ids or missing equipment and Pip references", () => {
@@ -122,6 +172,17 @@ describe("game data catalog", () => {
 
     expect(sawyer?.abilities.find((item) => item.id === "casca-resistente")?.kind).toBe("passive");
     expect(engineer?.abilities.find((item) => item.id === "estrutura-reforcada")?.kind).toBe("passive");
+  });
+
+  it("buffs the guard dog for the farm chapter", () => {
+    const guardDog = enemies.find((enemy) => enemy.id === "cao-guarda");
+
+    expect(guardDog?.stats).toMatchObject({
+      hp: 800,
+      attack: 55,
+      defense: 55,
+      speed: 4,
+    });
   });
 
   it("adds Corvus with his resource-management abilities and market-crown passive", () => {

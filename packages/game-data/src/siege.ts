@@ -17,7 +17,7 @@ export const siegeBosses: SiegeBoss[] = [
       { level: 6, description: "Ataque +20%; ataques físicos à barricada têm 50% de chance de causar Sangramento no atacante por dois turnos." },
       { level: 7, description: "Barricadas com 80 de Defesa; ataques dos castores reduzem a Defesa do alvo em 10 por 3 turnos, sem limite acumulado." },
       { level: 8, description: "Velocidade do Patriarca +2; ataques dos castores concedem 2 PA ao Patriarca." },
-      { level: 9, description: "Vida do Patriarca +70%; imune a Sangramento e Atordoamento." },
+      { level: 9, description: "Vida do Patriarca +70%; imune a Atordoamento." },
       { level: 10, description: "Barricada destruída: +5 de Ataque permanente, até +50." },
       { level: 11, description: "+10 de Ataque por castor em campo e +30% de Taxa Crítica." },
       { level: 12, description: "Vida dos castores aliados +100%." },

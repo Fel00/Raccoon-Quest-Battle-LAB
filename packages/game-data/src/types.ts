@@ -82,8 +82,22 @@ export type BattleEncounter = {
   difficulty: EncounterDifficulty;
   description: string;
   opponentIds: string[];
+  chapter?: "Floresta" | "Cidade" | "Fazenda" | "Confronto final";
   background?: string;
   music?: string;
+  statusMultipliers?: EncounterStatMultipliers;
+  dailyChallenge?: boolean;
+};
+
+export type EncounterStatMultipliers = Partial<Record<"hp" | "attack" | "imagination" | "defense" | "speed", number>>;
+
+export type DailyExpedition = {
+  dayName: string;
+  challenges: BattleEncounter[];
+  featuredEncounters: Array<{
+    encounterId: string;
+    multipliers: EncounterStatMultipliers;
+  }>;
 };
 
 export type Equipment = {

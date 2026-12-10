@@ -2970,6 +2970,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const critical = roll(state.rng, targetCritChance);
           state.rng = critical.state;
           criticalHit ||= critical.hit;
+          if (critical.hit && ability.criticalHealFractionOfMaxHp) {
+            heal(state, actor, actor.maxHp * ability.criticalHealFractionOfMaxHp, actor);
+          }
           if (critical.hit && hasEquipment(actor, "olhos-serpente")) {
             actor.pa += 4;
             addEvent(state, "pa-gained", {

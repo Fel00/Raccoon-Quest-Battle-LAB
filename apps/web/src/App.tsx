@@ -26,12 +26,14 @@ import {
   enemies,
   hats,
   battleEncounters,
+  getDailyExpedition,
   pipVariations,
   siegeBosses,
   weapons,
   type BattleEncounter,
   type CharacterRecord,
   type EncounterDifficulty,
+  type EncounterStatMultipliers,
   type Equipment,
   type SiegeBoss,
 } from "@raccoon/game-data";
@@ -585,9 +587,50 @@ function normalizeEncounterSearch(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 }
 
-function buildEncounterCombatants(encounter: BattleEncounter, alliedCharacterIds: Set<string>): CombatantSetup[] {
+function encounterMultiplierLabel(multipliers?: EncounterStatMultipliers): string {
+  if (!multipliers) return "";
+  const labels: Record<keyof EncounterStatMultipliers, string> = {
+    hp: "Vida",
+    attack: "Ataque",
+    imagination: "Imaginação",
+    defense: "Defesa",
+    speed: "Velocidade",
+  };
+  return Object.entries(multipliers)
+    .map(([stat, multiplier]) => {
+      const difference = Math.round((multiplier - 1) * 100);
+      return `${labels[stat as keyof EncounterStatMultipliers]} ${difference >= 0 ? "+" : ""}${difference}%`;
+    })
+    .join(" · ");
+}
+
+function mergeEncounterMultipliers(
+  base: EncounterStatMultipliers | undefined,
+  daily: EncounterStatMultipliers | undefined,
+): EncounterStatMultipliers {
+  const merged = { ...base };
+  for (const [stat, multiplier] of Object.entries(daily ?? {}) as Array<
+    [keyof EncounterStatMultipliers, number]
+  >) {
+    merged[stat] = (merged[stat] ?? 1) * multiplier;
+  }
+  return merged;
+}
+
+function dailyModifiersForEncounter(
+  expedition: ReturnType<typeof getDailyExpedition>,
+  encounterId: string,
+): EncounterStatMultipliers | undefined {
+  return expedition.featuredEncounters.find((featured) => featured.encounterId === encounterId)?.multipliers;
+}
+
+function buildEncounterCombatants(
+  encounter: BattleEncounter,
+  alliedCharacterIds: Set<string>,
+  featuredMultipliers?: EncounterStatMultipliers,
+): CombatantSetup[] {
   const occurrences = new Map<string, number>();
-  return encounterOpponents(encounter).map((character) => {
+  const combatants = encounterOpponents(encounter).map((character) => {
     const occurrence = (occurrences.get(character.id) ?? 0) + 1;
     occurrences.set(character.id, occurrence);
     const instanceId = alliedCharacterIds.has(character.id)
@@ -595,6 +638,18 @@ function buildEncounterCombatants(encounter: BattleEncounter, alliedCharacterIds
       : (occurrence === 1 ? character.id : `${character.id}-${occurrence}`);
     return buildCombatantSetup(character, "b", instanceId);
   });
+  const multipliers = mergeEncounterMultipliers(encounter.statusMultipliers, featuredMultipliers);
+  for (const combatant of combatants) {
+    if (multipliers.hp) {
+      combatant.maxHp = Math.max(1, Math.round(combatant.maxHp * multipliers.hp));
+      if (combatant.hp !== undefined) combatant.hp = Math.max(1, Math.round(combatant.hp * multipliers.hp));
+    }
+    if (multipliers.attack) combatant.attack *= multipliers.attack;
+    if (multipliers.imagination) combatant.imagination *= multipliers.imagination;
+    if (multipliers.defense) combatant.defense *= multipliers.defense;
+    if (multipliers.speed) combatant.speed *= multipliers.speed;
+  }
+  return combatants;
 }
 
 function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacterIds: Set<string>): CombatantSetup[] {
@@ -692,7 +747,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(9)) {
       bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.7);
       bossCombatant.hp = bossCombatant.maxHp;
-      bossPassives.push("siege-bleed-stun-immunity");
+      bossPassives.push("siege-stun-immunity");
     }
     if (has(5)) bossPassives.push("siege-beaver-pa-on-ko");
     if (has(6)) bossPassives.push("siege-barricade-bleed");
@@ -1305,9 +1360,11 @@ function App() {
   const ambientTrackRef = useRef<string | null>(null);
 
   const resolved = useMemo(() => resolveTeam({ ...team, mode }), [team, mode]);
-  const encounterDifficultyOptions = Array.from(new Set(battleEncounters.map((encounter) => encounter.difficulty)));
+  const dailyExpedition = getDailyExpedition(new Date());
+  const expeditionEncounters = [...battleEncounters, ...dailyExpedition.challenges];
+  const encounterDifficultyOptions = Array.from(new Set(expeditionEncounters.map((encounter) => encounter.difficulty)));
   const normalizedEncounterSearch = normalizeEncounterSearch(encounterSearch.trim());
-  const visibleEncounters = battleEncounters.filter((encounter) => {
+  const visibleEncounters = expeditionEncounters.filter((encounter) => {
     const matchesDifficulty = encounterDifficultyFilter === "all"
       || encounter.difficulty === encounterDifficultyFilter;
     const searchText = normalizeEncounterSearch(
@@ -1762,7 +1819,11 @@ function App() {
     setSiegeRun(null);
     launchBattle(
       encounter.title,
-      buildEncounterCombatants(encounter, new Set(resolved.members.map((member) => member.characterId))),
+      buildEncounterCombatants(
+        encounter,
+        new Set(resolved.members.map((member) => member.characterId)),
+        dailyModifiersForEncounter(dailyExpedition, encounter.id),
+      ),
       encounter.background,
       encounter.music,
     );
@@ -2775,7 +2836,12 @@ function App() {
             </div>
             <div className="expedition-title">
               <h1>Quadro de Expedições</h1>
-              <p>Escolha sua próxima aventura.</p>
+              <p>
+                Hoje, {dailyExpedition.dayName}: desafios ativos por dois dias —{" "}
+                {dailyExpedition.challenges.map((challenge) => challenge.title).join(" · ")}
+                {" · "}
+                {dailyExpedition.featuredEncounters.length} cenários recebem bônus variados
+              </p>
             </div>
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
@@ -2826,6 +2892,7 @@ function App() {
                     const opponentGroups = encounterOpponentGroups(encounter);
                     const isSelected = selectedEncounter?.id === encounter.id;
                     const isBoss = isBossEncounter(encounter);
+                    const dailyMultipliers = dailyModifiersForEncounter(dailyExpedition, encounter.id);
                     return (
                       <li key={encounter.id}>
                         <article
@@ -2845,10 +2912,18 @@ function App() {
                         >
                           <span className="expedition-pin" aria-hidden="true" />
                           <div className="expedition-slip-meta">
-                            <span className="expedition-slip-kind">Relatório de campo</span>
+                            <span className="expedition-slip-kind">
+                              {encounter.dailyChallenge ? "Desafio diário · janela de 2 dias" : "Relatório de campo"}
+                            </span>
                             <span className="expedition-difficulty">{encounter.difficulty}</span>
                           </div>
+                          {encounter.chapter && <span className="expedition-chapter">{encounter.chapter}</span>}
                           {isBoss && <span className="expedition-boss-mark">Chefe</span>}
+                          {dailyMultipliers && (
+                            <span className="expedition-daily-bonus">
+                              Destaque de hoje · {encounterMultiplierLabel(dailyMultipliers)}
+                            </span>
+                          )}
                           <h3>{encounter.title}</h3>
                           <p className="expedition-slip-description">{encounter.description}</p>
                           <div
@@ -2895,12 +2970,15 @@ function App() {
                 <>
                   <div className="expedition-inspector-header">
                     <div>
-                      <p className="eyebrow">Relatório de expedição</p>
+                      <p className="eyebrow">
+                        {selectedEncounter.dailyChallenge ? "Desafio diário · janela de 2 dias" : "Relatório de expedição"}
+                      </p>
                       <span className="expedition-inspector-difficulty">{selectedEncounter.difficulty}</span>
                     </div>
                     {isBossEncounter(selectedEncounter) && <span className="expedition-boss-mark">Chefe</span>}
                   </div>
                   <h2>{selectedEncounter.title}</h2>
+                  {selectedEncounter.chapter && <span className="expedition-chapter">{selectedEncounter.chapter}</span>}
                   <div
                     className={`expedition-inspector-scene${selectedEncounter.background ? "" : " no-art"}`}
                     style={encounterSceneStyle(selectedEncounter.background)}
@@ -2912,6 +2990,15 @@ function App() {
                     {!selectedEncounter.background && <span>Sem arte de cenário</span>}
                   </div>
                   <p className="expedition-inspector-description">{selectedEncounter.description}</p>
+                  {(selectedEncounter.statusMultipliers
+                    || dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id)) && (
+                    <p className="expedition-modifier-note">
+                      Modificadores de hoje: {encounterMultiplierLabel(mergeEncounterMultipliers(
+                        selectedEncounter.statusMultipliers,
+                        dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id),
+                      ))}
+                    </p>
+                  )}
                   <div className="expedition-enemy-heading">
                     <h3>Criaturas avistadas</h3>
                     <span>{selectedEncounter.opponentIds.length} no total</span>

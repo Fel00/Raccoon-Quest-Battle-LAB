@@ -1000,10 +1000,14 @@ describe("catalog combat ability mapping", () => {
     });
     expect(ability("cao-guarda", "latido-intimidador")).toMatchObject({
       target: "self",
-      selfEffects: [{ kind: "threat", turns: 2 }],
+      selfEffects: [
+        { kind: "threat", turns: 2 },
+        { kind: "stat", stat: "critRate", amount: 60, turns: 2 },
+      ],
     });
     expect(ability("cao-guarda", "mordida-defesa")).toMatchObject({
       conditionalMultiplier: { actorEffect: "threat", amount: 0.3 },
+      criticalHealFractionOfMaxHp: 0.1,
     });
   });
 

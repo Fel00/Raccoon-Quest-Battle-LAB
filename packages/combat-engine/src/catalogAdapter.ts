@@ -708,13 +708,17 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "latido-intimidador": {
     target: "self",
-    selfEffects: [{ kind: "threat", turns: 2 }],
+    selfEffects: [
+      { kind: "threat", turns: 2 },
+      { kind: "stat", stat: "critRate", amount: 60, turns: 2 },
+    ],
   },
   "mordida-defesa": {
     target: "enemy",
     power: "physical",
     multiplier: 1,
     conditionalMultiplier: { actorEffect: "threat", amount: 0.3 },
+    criticalHealFractionOfMaxHp: 0.1,
   },
   coice: {
     target: "enemy",

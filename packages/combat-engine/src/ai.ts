@@ -267,6 +267,32 @@ function choosePatriarchBarricade(state: BattleState, enemy: CombatantState): Pl
   return isLegalAction(state, action) ? action : null;
 }
 
+function chooseGuardDogCombo(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (enemy.spriteId !== "cao-guarda") return null;
+  const bark = enemy.abilities.find((ability) => ability.id === "latido-intimidador");
+  const bite = enemy.abilities.find((ability) => ability.id === "mordida-defesa");
+  if (!bark || !bite) return null;
+
+  const criticalBuffActive = enemy.effects.some((effect) =>
+    effect.kind === "stat"
+    && effect.stat === "critRate"
+    && effect.sourceId === bark.id,
+  );
+  const ability = criticalBuffActive ? bite : bark;
+  if (isSealed(enemy, ability) || (enemy.abilityReadyRounds[ability.id] ?? 0) > state.round) return null;
+
+  const target = criticalBuffActive
+    ? pickTarget(state, enemy, state.combatants.filter((combatant) =>
+      combatant.side !== enemy.side
+      && combatant.alive
+      && combatant.hp > 0
+      && !combatant.effects.some((effect) => effect.kind === "hidden"),
+    ))
+    : enemy;
+  const action = actionFor(enemy, ability, target);
+  return isLegalAction(state, action) ? action : null;
+}
+
 function wouldKnockOutTarget(state: BattleState, action: PlayerAction, targetId: string): boolean {
   const simulation = structuredClone(state);
   simulation.activeId = action.combatantId;
@@ -589,6 +615,8 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
   }
   const barricadeAction = choosePatriarchBarricade(state, enemy);
   if (barricadeAction) return barricadeAction;
+  const guardDogAction = chooseGuardDogCombo(state, enemy);
+  if (guardDogAction) return guardDogAction;
   const alchemyAction = chooseAlchemyCombo(state, enemy);
   if (alchemyAction) return alchemyAction;
   if (enemy.spriteId === "bartholomew") {

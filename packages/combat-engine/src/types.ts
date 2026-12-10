@@ -103,6 +103,7 @@ export interface AbilityDef {
   };
   onCriticalSelfEffects?: EffectDef[];
   onNonCriticalSelfEffects?: EffectDef[];
+  criticalHealFractionOfMaxHp?: number;
   gainPA?: number;
   paDrain?: number;
   consumeTargetEffectGainPA?: number;
