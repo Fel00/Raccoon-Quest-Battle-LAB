@@ -323,6 +323,124 @@ function chooseRufusSupport(state: BattleState, enemy: CombatantState): PlayerAc
   return null;
 }
 
+function abilityDamagePotential(combatant: CombatantState, ability: AbilityDef): number {
+  if (!ability.power || !ability.multiplier) return 0;
+  const powerStat = ability.powerStat ?? (ability.power === "physical" ? "attack" : "imagination");
+  const basePower = ability.combineAttackAndImagination
+    ? stat(combatant, "attack") + stat(combatant, "imagination")
+    : stat(combatant, powerStat);
+  return basePower * ability.multiplier * (ability.hits ?? 1);
+}
+
+function strongestDamagePotential(state: BattleState, combatant: CombatantState): number {
+  return Math.max(0, ...combatant.abilities
+    .filter((ability) =>
+      (combatant.abilityReadyRounds[ability.id] ?? 0) <= state.round && !isSealed(combatant, ability),
+    )
+    .map((ability) => abilityDamagePotential(combatant, ability)));
+}
+
+function healingAmount(state: BattleState, actor: CombatantState, ability: AbilityDef): number {
+  const owner = actor.summonOwnerId
+    ? state.combatants.find((combatant) => combatant.id === actor.summonOwnerId)
+    : undefined;
+  return (ability.heal?.flat ?? 0)
+    + (ability.heal?.stat ? stat(actor, ability.heal.stat) * (ability.heal.multiplier ?? 0) : 0)
+    + (ability.heal?.ownerStat && owner ? stat(owner, ability.heal.ownerStat) * (ability.heal.multiplier ?? 0) : 0)
+    + actor.maxHp * (ability.healFractionOfMaxHp ?? 0);
+}
+
+function chooseChirpSupport(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (enemy.spriteId !== "chirp") return null;
+  const allies = state.combatants.filter((combatant) =>
+    combatant.side === enemy.side && combatant.alive && combatant.hp > 0,
+  );
+  const heal = enemy.abilities.find((ability) => ability.id === "melodia-graca");
+  const actionSong = enemy.abilities.find((ability) => ability.id === "melodia-acao");
+  const lowHealthTarget = allies
+    .filter((ally) => ally.hp < ally.maxHp && ally.hp / ally.maxHp <= 0.4)
+    .sort((left, right) => left.hp / left.maxHp - right.hp / right.maxHp)[0];
+
+  if (heal && lowHealthTarget && healingAmount(state, enemy, heal) > 0) {
+    const action = actionFor(enemy, heal, lowHealthTarget);
+    if (lowHealthTarget.hp / lowHealthTarget.maxHp <= 0.25 && isLegalAction(state, action)) return action;
+  }
+
+  if (actionSong && (enemy.abilityReadyRounds[actionSong.id] ?? 0) <= state.round && !isSealed(enemy, actionSong)) {
+    const target = allies
+      .filter((ally) => ally.id !== enemy.id && ally.pa < (actionSong.cost ?? 10))
+      .map((ally) => ({ ally, damage: strongestDamagePotential(state, ally) }))
+      .filter(({ damage }) => damage > 0)
+      .sort((left, right) => right.damage - left.damage)[0]?.ally;
+    if (target) {
+      const action = actionFor(enemy, actionSong, target);
+      if (isLegalAction(state, action)) return action;
+    }
+  }
+
+  if (heal && lowHealthTarget && healingAmount(state, enemy, heal) > 0) {
+    const action = actionFor(enemy, heal, lowHealthTarget);
+    if (isLegalAction(state, action)) return action;
+  }
+  return null;
+}
+
+function chooseClareSupport(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (enemy.spriteId !== "clare") return null;
+  const allies = state.combatants.filter((combatant) =>
+    combatant.side === enemy.side && combatant.alive && combatant.hp > 0,
+  );
+  const song = enemy.abilities.find((ability) => ability.id === "cancao-cura");
+  const hymn = enemy.abilities.find((ability) => ability.id === "hino-protecao");
+  const hymnDebuffActive = enemy.effects.some((effect) =>
+    effect.kind === "stat"
+    && effect.stat === "imagination"
+    && effect.sourceId === hymn?.id
+    && (effect.amount ?? 0) < 0,
+  );
+
+  if (hymn && !hymnDebuffActive) {
+    const action = actionFor(enemy, hymn);
+    if (isLegalAction(state, action)) return action;
+  }
+
+  if (song && healingAmount(state, enemy, song) > 0) {
+    const target = [...allies]
+      .sort((left, right) =>
+        strongestDamagePotential(state, right) - strongestDamagePotential(state, left),
+      )[0];
+    if (target) {
+      const action = actionFor(enemy, song, target);
+      if (isLegalAction(state, action)) return action;
+    }
+  }
+  return null;
+}
+
+function chooseTobySupport(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (enemy.spriteId !== "toby") return null;
+  const bark = enemy.abilities.find((ability) => ability.id === "latido-motivacional");
+  if (!bark || (enemy.abilityReadyRounds[bark.id] ?? 0) > state.round || isSealed(enemy, bark)) return null;
+
+  const target = state.combatants
+    .filter((combatant) =>
+      combatant.side === enemy.side
+      && combatant.id !== enemy.id
+      && combatant.alive
+      && combatant.hp > 0
+      && !combatant.effects.some((effect) =>
+        effect.kind === "stat" && effect.stat === "speed" && effect.amount === 3,
+      ),
+    )
+    .map((ally) => ({ ally, damage: strongestDamagePotential(state, ally) }))
+    .filter(({ damage }) => damage > 0)
+    .sort((left, right) => right.damage - left.damage)[0]?.ally;
+
+  if (!target) return null;
+  const action = actionFor(enemy, bark, target);
+  return isLegalAction(state, action) ? action : null;
+}
+
 function wouldKnockOutTarget(state: BattleState, action: PlayerAction, targetId: string): boolean {
   const simulation = structuredClone(state);
   simulation.activeId = action.combatantId;
@@ -649,6 +767,12 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
   if (guardDogAction) return guardDogAction;
   const rufusAction = chooseRufusSupport(state, enemy);
   if (rufusAction) return rufusAction;
+  const chirpAction = chooseChirpSupport(state, enemy);
+  if (chirpAction) return chirpAction;
+  const clareAction = chooseClareSupport(state, enemy);
+  if (clareAction) return clareAction;
+  const tobyAction = chooseTobySupport(state, enemy);
+  if (tobyAction) return tobyAction;
   const alchemyAction = chooseAlchemyCombo(state, enemy);
   if (alchemyAction) return alchemyAction;
   if (enemy.spriteId === "bartholomew") {

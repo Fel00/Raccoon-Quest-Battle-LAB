@@ -21,7 +21,7 @@ const dailyChallenges: BattleEncounter[] = [
     chapter: "Fazenda",
     background: "farm2.png",
     music: "Epic imaginary Ballad.mp3",
-    statusMultipliers: { hp: 1.15, defense: 1.15 },
+    statusMultipliers: { hp: 1.55, defense: 1.15 },
     dailyChallenge: true,
   },
   {
@@ -33,7 +33,7 @@ const dailyChallenges: BattleEncounter[] = [
     chapter: "Floresta",
     background: "hunterscabin1.png",
     music: "O Castor Patriarca.mp3",
-    statusMultipliers: { hp: 1.5, attack: 1.2 },
+    statusMultipliers: { hp: 1.5, attack: 1.8 },
     dailyChallenge: true,
   },
   {
@@ -53,11 +53,11 @@ const dailyChallenges: BattleEncounter[] = [
     title: "Apagão no Submundo",
     difficulty: "Avançado",
     description: "Um Cenário inusitado acaba de ocorrer!",
-    opponentIds: ["oswaldo", "bartholomew", "toby", "oliver", "touro-furioso"],
+    opponentIds: ["chirp", "chirp", "bartholomew", "toby", "oliver", "touro-furioso"],
     chapter: "Cidade",
     background: "sewer2.png",
     music: "Epic imaginary Ballad.mp3",
-    statusMultipliers: { speed: 1.9 },
+    statusMultipliers: { speed: 2 },
     dailyChallenge: true,
   },
   {
