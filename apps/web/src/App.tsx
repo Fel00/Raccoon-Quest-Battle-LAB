@@ -60,6 +60,18 @@ import {
   type PvpLobbyState,
   type PvpParticipantSnapshot,
 } from "./multiplayer/multiplayerClient.js";
+import {
+  cloneTeamMembers,
+  createSavedTeam,
+  createSavedTeamId,
+  exportSavedTeam as serializeSavedTeam,
+  exportSavedTeams as serializeSavedTeams,
+  parseSavedTeamImport,
+  readSavedTeams,
+  writeSavedTeams,
+  type SavedTeam,
+  type SavedTeamsReadResult,
+} from "./savedTeams.js";
 
 type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "combat";
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
@@ -210,6 +222,29 @@ function teamMemberStatRows(character: CharacterRecord, hat?: Equipment, weapon?
     { key: "precision", label: "Precisão", value: `${character.stats.precision ?? 100}%` },
     { key: "critRate", label: "Crítico", value: `${character.stats.critRate ?? 10}%` },
   ];
+}
+
+function downloadJsonFile(filename: string, content: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+function safeFileName(value: string): string {
+  return value.normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    || "equipe";
 }
 
 function describeBattleEvent(event: BattleState["events"][number]): { description: string; combatantIds: string[] } | null {
@@ -1337,6 +1372,11 @@ function App() {
   const [pendingPvpEntry, setPendingPvpEntry] = useState<PvpEntryRequest | null>(null);
   const [team, setTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe de teste"));
   const [pvpTeam, setPvpTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe PvP", "pvp"));
+  const [savedTeamsState, setSavedTeamsState] = useState<SavedTeamsReadResult>(() => readSavedTeams());
+  const [savedTeamPanelOpen, setSavedTeamPanelOpen] = useState(true);
+  const [savedTeamName, setSavedTeamName] = useState("");
+  const [savedTeamNotice, setSavedTeamNotice] = useState("");
+  const savedTeamFileInputRef = useRef<HTMLInputElement>(null);
   const pvpBattleStartedRef = useRef(false);
   const [teamEditorContext, setTeamEditorContext] = useState<"pve" | "pvp">("pve");
   const [pvpTeamError, setPvpTeamError] = useState("");
@@ -1735,6 +1775,94 @@ function App() {
       index,
       { ...current, ...patch },
     ));
+  }
+
+  function persistSavedTeams(teams: SavedTeam[]): boolean {
+    const error = writeSavedTeams(teams);
+    if (error) {
+      setSavedTeamNotice(error);
+      return false;
+    }
+    setSavedTeamsState({ teams, error: null });
+    setSavedTeamNotice("");
+    return true;
+  }
+
+  function saveCurrentTeam() {
+    const name = savedTeamName.trim();
+    if (!name) {
+      setSavedTeamNotice("Informe um nome para salvar a equipe.");
+      return;
+    }
+    if (persistSavedTeams([
+      ...savedTeamsState.teams,
+      createSavedTeam(name, { ...editorTeam, mode: editorMode }),
+    ])) {
+      setSavedTeamName("");
+    }
+  }
+
+  function loadSavedTeam(saved: SavedTeam) {
+    const selection: TeamSelection = {
+      name: saved.name,
+      mode: editorMode,
+      members: cloneTeamMembers(saved.members),
+    };
+    if (teamEditorContext === "pvp") {
+      setPvpTeam(selection);
+      setPvpTeamError("");
+    } else {
+      setTeam(selection);
+    }
+    setSavedTeamName(saved.name);
+    setSavedTeamNotice(`Equipe "${saved.name}" carregada.`);
+  }
+
+  function deleteSavedTeam(saved: SavedTeam) {
+    persistSavedTeams(savedTeamsState.teams.filter((teamToKeep) => teamToKeep.id !== saved.id));
+  }
+
+  function exportTeam(saved: SavedTeam) {
+    try {
+      downloadJsonFile(
+        `raccoon-quest-${safeFileName(saved.name)}.json`,
+        serializeSavedTeam(saved),
+      );
+      setSavedTeamNotice(`Equipe "${saved.name}" exportada.`);
+    } catch (error) {
+      setSavedTeamNotice(`Não foi possível exportar a equipe: ${error instanceof Error ? error.message : "erro desconhecido"}`);
+    }
+  }
+
+  function exportTeamList() {
+    try {
+      downloadJsonFile("raccoon-quest-times.json", serializeSavedTeams(savedTeamsState.teams));
+      setSavedTeamNotice("Lista de equipes exportada.");
+    } catch (error) {
+      setSavedTeamNotice(`Não foi possível exportar a lista: ${error instanceof Error ? error.message : "erro desconhecido"}`);
+    }
+  }
+
+  async function importTeamFile(file: File | undefined, input: HTMLInputElement) {
+    if (!file) return;
+    try {
+      const imported = parseSavedTeamImport(await file.text());
+      if (imported.length === 0) {
+        setSavedTeamNotice("O arquivo não contém equipes.");
+        return;
+      }
+      const teamsWithNewIds = imported.map((saved) => ({
+        ...saved,
+        id: createSavedTeamId(),
+      }));
+      if (persistSavedTeams([...savedTeamsState.teams, ...teamsWithNewIds])) {
+        setSavedTeamNotice(`${teamsWithNewIds.length} equipe(s) importada(s).`);
+      }
+    } catch (error) {
+      setSavedTeamNotice(`Não foi possível importar o arquivo: ${error instanceof Error ? error.message : "erro desconhecido"}`);
+    } finally {
+      input.value = "";
+    }
   }
 
   function playBattleMusic(track: string) {
@@ -2734,71 +2862,174 @@ function App() {
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
 
-          <div className="team-formation-grid">
-            {editorTeam.members.map((member, index) => {
-              const character = teamMemberCharacter(member, index);
-              const selectedHat = hats.find((hat) => hat.id === member.hatId);
-              const selectedWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
-              const statRows = character ? teamMemberStatRows(character, selectedHat, selectedWeapon) : [];
-              return (
-                <button
-                  className="team-character-card"
-                  key={index}
-                  type="button"
-                  aria-label={character ? `Editar ${character.name}` : `Escolher personagem para o espaço ${index + 1}`}
-                  onClick={() => setPicker({ index, kind: index === 0 ? "hat" : "character" })}
-                >
-                  {character ? (
-                    <>
-                      <div className="team-character-summary">
-                        <header className="team-character-heading">
-                          <div>
-                            <h2>{character.name}</h2>
-                            <p>{character.race} · {character.class}</p>
+          <div className={`team-formation-workspace${savedTeamPanelOpen ? "" : " saved-teams-collapsed"}`}>
+            <div className="team-formation-grid">
+              {editorTeam.members.map((member, index) => {
+                const character = teamMemberCharacter(member, index);
+                const selectedHat = hats.find((hat) => hat.id === member.hatId);
+                const selectedWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
+                const statRows = character ? teamMemberStatRows(character, selectedHat, selectedWeapon) : [];
+                return (
+                  <button
+                    className="team-character-card"
+                    key={index}
+                    type="button"
+                    aria-label={character ? `Editar ${character.name}` : `Escolher personagem para o espaço ${index + 1}`}
+                    onClick={() => setPicker({ index, kind: index === 0 ? "hat" : "character" })}
+                  >
+                    {character ? (
+                      <>
+                        <div className="team-character-summary">
+                          <header className="team-character-heading">
+                            <div>
+                              <h2>{character.name}</h2>
+                              <p>{character.race} · {character.class}</p>
+                            </div>
+                            <span aria-hidden="true">↗</span>
+                          </header>
+                          <div className="team-character-portrait">
+                            <Sprite id={character.id} name={character.name} />
                           </div>
-                          <span aria-hidden="true">↗</span>
-                        </header>
-                        <div className="team-character-portrait">
-                          <Sprite id={character.id} name={character.name} />
+                          <div className="team-character-equipment">
+                            <span>
+                              {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
+                              <span><small>Chapéu</small><strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong></span>
+                            </span>
+                            <span>
+                              {selectedWeapon && <Sprite id={selectedWeapon.id} name={selectedWeapon.mundaneName} folder="weapons" />}
+                              <span><small>Arma</small><strong>{selectedWeapon?.mundaneName ?? "Nenhuma"}</strong></span>
+                            </span>
+                          </div>
+                          <div className="team-character-stats" aria-label="Status do personagem">
+                            {statRows.map((row) => (
+                              <span key={row.key}>{row.label}<strong>{row.value}</strong></span>
+                            ))}
+                          </div>
                         </div>
-                        <div className="team-character-equipment">
-                          <span>
-                            {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
-                            <span><small>Chapéu</small><strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong></span>
-                          </span>
-                          <span>
-                            {selectedWeapon && <Sprite id={selectedWeapon.id} name={selectedWeapon.mundaneName} folder="weapons" />}
-                            <span><small>Arma</small><strong>{selectedWeapon?.mundaneName ?? "Nenhuma"}</strong></span>
-                          </span>
-                        </div>
-                        <div className="team-character-stats" aria-label="Status do personagem">
-                          {statRows.map((row) => (
-                            <span key={row.key}>{row.label}<strong>{row.value}</strong></span>
+                        <div className="team-character-abilities">
+                          <h3>Habilidades</h3>
+                          {character.abilities.map((ability) => (
+                            <article className={ability.kind} key={ability.id}>
+                              <strong>{ability.name}</strong>
+                              <p>{ability.description}</p>
+                            </article>
                           ))}
                         </div>
+                      </>
+                    ) : (
+                      <div className="team-character-summary">
+                        <header className="team-character-heading">
+                          <h2>Escolher personagem</h2>
+                          <span aria-hidden="true">↗</span>
+                        </header>
+                        <p className="team-character-empty">Selecione para escolher um personagem.</p>
                       </div>
-                      <div className="team-character-abilities">
-                        <h3>Habilidades</h3>
-                        {character.abilities.map((ability) => (
-                          <article className={ability.kind} key={ability.id}>
-                            <strong>{ability.name}</strong>
-                            <p>{ability.description}</p>
-                          </article>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="team-character-summary">
-                      <header className="team-character-heading">
-                        <h2>Escolher personagem</h2>
-                        <span aria-hidden="true">↗</span>
-                      </header>
-                      <p className="team-character-empty">Selecione para escolher um personagem.</p>
-                    </div>
-                  )}
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <aside className={`saved-teams-panel${savedTeamPanelOpen ? "" : " collapsed"}`}>
+              <header className="saved-teams-heading">
+                {savedTeamPanelOpen && <h2>Equipes Salvas</h2>}
+                <button
+                  type="button"
+                  aria-label={savedTeamPanelOpen ? "Recolher Equipes Salvas" : "Expandir Equipes Salvas"}
+                  aria-expanded={savedTeamPanelOpen}
+                  title={savedTeamPanelOpen ? "Recolher painel" : "Expandir painel"}
+                  onClick={() => setSavedTeamPanelOpen((open) => !open)}
+                >
+                  {savedTeamPanelOpen ? "›" : "‹"}
                 </button>
-              );
-            })}
+              </header>
+              {savedTeamPanelOpen && (
+                <div className="saved-teams-content">
+                  <form
+                    className="saved-team-save-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      saveCurrentTeam();
+                    }}
+                  >
+                    <label htmlFor="saved-team-name">Salvar equipe atual</label>
+                    <div>
+                      <input
+                        id="saved-team-name"
+                        value={savedTeamName}
+                        onChange={(event) => setSavedTeamName(event.target.value)}
+                        placeholder="Nome da equipe"
+                        maxLength={60}
+                      />
+                      <button className="primary" type="submit">Salvar</button>
+                    </div>
+                  </form>
+                  <div className="saved-team-transfer-actions">
+                    <button type="button" onClick={exportTeamList} disabled={savedTeamsState.teams.length === 0}>
+                      Exportar lista
+                    </button>
+                    <button type="button" onClick={() => savedTeamFileInputRef.current?.click()}>
+                      Importar
+                    </button>
+                    <input
+                      ref={savedTeamFileInputRef}
+                      type="file"
+                      accept="application/json,.json"
+                      hidden
+                      onChange={(event) => void importTeamFile(event.currentTarget.files?.[0], event.currentTarget)}
+                    />
+                  </div>
+                  {(savedTeamNotice || savedTeamsState.error) && (
+                    <p className="saved-team-notice" role="status">
+                      {savedTeamNotice || savedTeamsState.error}
+                    </p>
+                  )}
+                  <div className="saved-team-list" aria-label="Equipes salvas">
+                    {savedTeamsState.teams.map((saved) => (
+                      <article className="saved-team-entry" key={saved.id}>
+                        <button
+                          className="saved-team-load"
+                          type="button"
+                          title={`Carregar ${saved.name}`}
+                          aria-label={`Carregar equipe ${saved.name}`}
+                          onClick={() => loadSavedTeam(saved)}
+                        >
+                          {saved.members.map((member, index) => {
+                            const character = teamMemberCharacter(member, index);
+                            const hat = hats.find((entry) => entry.id === member.hatId);
+                            const weapon = weapons.find((entry) => entry.id === member.weaponId);
+                            return (
+                              <span className="saved-team-member" key={`${saved.id}-${index}`}>
+                                {character && <Sprite id={character.id} name={character.name} />}
+                                {hat && <Sprite id={hat.id} name={hat.mundaneName} folder="hats" />}
+                                {weapon && <Sprite id={weapon.id} name={weapon.mundaneName} folder="weapons" />}
+                              </span>
+                            );
+                          })}
+                        </button>
+                        <div className="saved-team-entry-actions">
+                          <button
+                            type="button"
+                            aria-label={`Exportar equipe ${saved.name}`}
+                            title="Exportar equipe"
+                            onClick={() => exportTeam(saved)}
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Deletar equipe ${saved.name}`}
+                            title="Deletar equipe"
+                            onClick={() => deleteSavedTeam(saved)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </aside>
           </div>
           {teamEditorContext === "pvp" && (
             <footer className="team-start-bar">
