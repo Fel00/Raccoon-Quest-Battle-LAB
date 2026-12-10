@@ -678,7 +678,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(9)) {
       bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.7);
       bossCombatant.hp = bossCombatant.maxHp;
-      bossPassives.push("siege-bleed-stun-immunity");
+      bossPassives.push("siege-stun-immunity");
     }
     if (has(5)) bossPassives.push("siege-beaver-pa-on-ko");
     if (has(6)) bossPassives.push("siege-barricade-bleed");
