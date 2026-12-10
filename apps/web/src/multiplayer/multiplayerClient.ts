@@ -135,3 +135,22 @@ export async function joinPrivatePvpRoom(
   const client = new Client(multiplayerServerUrl());
   return client.joinById(code.trim().toUpperCase(), identity);
 }
+
+export async function connectToMatchmakingRoom(): Promise<Room> {
+  const client = new Client(multiplayerServerUrl());
+  return client.joinOrCreate("matchmaking", { region: "global" });
+}
+
+export async function joinMatchedPvpRoom(
+  roomId: string,
+  role: "host" | "guest",
+  identity: AnonymousIdentity,
+  creatorToken?: string,
+): Promise<Room> {
+  const client = new Client(multiplayerServerUrl());
+  return client.joinById(roomId, {
+    ...identity,
+    role,
+    ...(creatorToken ? { creatorToken } : {}),
+  });
+}

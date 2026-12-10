@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Room } from "@colyseus/sdk";
 import {
   applyAction,
   buildPlayerCombatant,
@@ -47,8 +48,10 @@ import {
 } from "@raccoon/game-rules";
 import {
   connectToConnectionRoom,
+  connectToMatchmakingRoom,
   createSessionToken,
   createPrivatePvpRoom,
+  joinMatchedPvpRoom,
   joinPrivatePvpRoom,
   multiplayerServerUrl,
   readSavedIdentity,
@@ -77,8 +80,15 @@ type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "comb
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
 type PvpEntryRequest =
   | { kind: "create" }
-  | { kind: "join"; code: string };
+  | { kind: "join"; code: string }
+  | { kind: "matchmaking" };
 type PvpMenuView = "menu" | "join";
+
+function formatMatchmakingDuration(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
 
 type SpriteFolder = "characters" | "enemies" | "hats" | "items" | "weapons";
 
@@ -1365,6 +1375,9 @@ function App() {
   const [pvpLobby, setPvpLobby] = useState<PvpLobbyState | null>(null);
   const [pvpError, setPvpError] = useState("");
   const [pvpNotice, setPvpNotice] = useState("");
+  const [matchmakingStatus, setMatchmakingStatus] = useState<"idle" | "searching" | "matched">("idle");
+  const [matchmakingStartedAt, setMatchmakingStartedAt] = useState<number | null>(null);
+  const [matchmakingElapsedSeconds, setMatchmakingElapsedSeconds] = useState(0);
   const [anonymousIdentity, setAnonymousIdentity] = useState<AnonymousIdentity | null>(() => readSavedIdentity());
   const [identityName, setIdentityName] = useState(() => readSavedIdentity()?.displayName ?? "");
   const [identityAvatarId, setIdentityAvatarId] = useState(() => readSavedIdentity()?.avatarId ?? "pip-adventure");
@@ -1373,10 +1386,14 @@ function App() {
   const [team, setTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe de teste"));
   const [pvpTeam, setPvpTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe PvP", "pvp"));
   const [savedTeamsState, setSavedTeamsState] = useState<SavedTeamsReadResult>(() => readSavedTeams());
-  const [savedTeamPanelOpen, setSavedTeamPanelOpen] = useState(true);
+  const [savedTeamPanelOpen, setSavedTeamPanelOpen] = useState(false);
   const [savedTeamName, setSavedTeamName] = useState("");
   const [savedTeamNotice, setSavedTeamNotice] = useState("");
   const savedTeamFileInputRef = useRef<HTMLInputElement>(null);
+  const matchmakingRoomRef = useRef<Room | null>(null);
+  const matchmakingSoundContextRef = useRef<AudioContext | null>(null);
+  const matchmakingAttemptRef = useRef(0);
+  const matchmakingPairIdRef = useRef<string | null>(null);
   const pvpBattleStartedRef = useRef(false);
   const [teamEditorContext, setTeamEditorContext] = useState<"pve" | "pvp">("pve");
   const [pvpTeamError, setPvpTeamError] = useState("");
@@ -1431,6 +1448,7 @@ function App() {
   const activePvpCombatant = pvpBattle?.combatants.find((combatant) => combatant.id === pvpBattle.activeId);
   const canActInPvp = (pvpMyRole === "host" || pvpMyRole === "guest")
     && activePvpCombatant?.side === pvpPlayerSide;
+  const canCancelPendingMatchmaking = matchmakingStatus === "matched" && !pvpRoom && !pvpLobby;
   const keepPvpConnection = screen === "pvp"
     || (screen === "team" && teamEditorContext === "pvp")
     || (screen === "combat" && isPvpCombat);
@@ -1466,9 +1484,183 @@ function App() {
     };
   }, [keepPvpConnection]);
 
+  useEffect(() => {
+    if (matchmakingStatus !== "searching" || matchmakingStartedAt === null) return;
+    const timer = window.setInterval(() => {
+      setMatchmakingElapsedSeconds(Math.floor((Date.now() - matchmakingStartedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [matchmakingStartedAt, matchmakingStatus]);
+
   function updateMode(next: BattleMode) {
     setMode(next);
     setTeam((current) => ({ ...current, mode: next }));
+  }
+
+  function prepareMatchmakingSound() {
+    if (typeof window === "undefined" || !window.AudioContext) return;
+    const context = matchmakingSoundContextRef.current
+      ?? new window.AudioContext();
+    matchmakingSoundContextRef.current = context;
+    if (context.state === "suspended") {
+      void context.resume().catch((error: unknown) => {
+        console.warn("Não foi possível ativar o áudio de pareamento.", error);
+      });
+    }
+  }
+
+  function playMatchmakingSuccessSound() {
+    const context = matchmakingSoundContextRef.current;
+    if (!context || context.state === "closed") return;
+    const play = () => {
+      const start = context.currentTime;
+      [659.25, 880, 1174.66].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const noteStart = start + index * 0.12;
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, noteStart);
+        gain.gain.setValueAtTime(0.0001, noteStart);
+        gain.gain.exponentialRampToValueAtTime(0.13, noteStart + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.34);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(noteStart);
+        oscillator.stop(noteStart + 0.35);
+      });
+    };
+
+    if (context.state === "suspended") {
+      void context.resume().then(play).catch((error: unknown) => {
+        console.warn("Não foi possível reproduzir o áudio de pareamento.", error);
+      });
+    } else {
+      play();
+    }
+  }
+
+  function resetMatchmaking(message?: string) {
+    matchmakingAttemptRef.current += 1;
+    const room = matchmakingRoomRef.current;
+    if (room && matchmakingPairIdRef.current) {
+      room.send("matchmaking:join-failed", { pairId: matchmakingPairIdRef.current });
+    }
+    matchmakingRoomRef.current = null;
+    matchmakingPairIdRef.current = null;
+    if (room) void room.leave();
+    setMatchmakingStatus("idle");
+    setMatchmakingStartedAt(null);
+    setMatchmakingElapsedSeconds(0);
+    setPvpNotice("");
+    if (message) setPvpError(message);
+  }
+
+  function handleMatchmakingFound(payload: unknown, attempt: number, identity: AnonymousIdentity) {
+    if (attempt !== matchmakingAttemptRef.current || typeof payload !== "object" || payload === null) return;
+    const assignment = payload as {
+      pairId?: unknown;
+      roomId?: unknown;
+      role?: unknown;
+      creatorToken?: unknown;
+    };
+    if (
+      typeof assignment.pairId !== "string"
+      || typeof assignment.roomId !== "string"
+      || (assignment.role !== "host" && assignment.role !== "guest")
+      || (assignment.role === "host" && typeof assignment.creatorToken !== "string")
+    ) {
+      resetMatchmaking("O servidor enviou dados inválidos para o pareamento.");
+      return;
+    }
+
+    matchmakingPairIdRef.current = assignment.pairId;
+    setMatchmakingStatus("matched");
+    setMatchmakingStartedAt(null);
+    playMatchmakingSuccessSound();
+    void (async () => {
+      try {
+        const role = assignment.role as "host" | "guest";
+        const room = await joinMatchedPvpRoom(
+          assignment.roomId as string,
+          role,
+          identity,
+          role === "host" ? assignment.creatorToken as string : undefined,
+        );
+        if (attempt !== matchmakingAttemptRef.current) {
+          await room.leave();
+          return;
+        }
+        watchPvpState(room);
+        const matchmakingRoom = matchmakingRoomRef.current;
+        if (matchmakingRoom) {
+          matchmakingRoom.send(
+            role === "host" ? "matchmaking:host-ready" : "matchmaking:guest-ready",
+            { pairId: assignment.pairId },
+          );
+          matchmakingRoomRef.current = null;
+          matchmakingPairIdRef.current = null;
+          void matchmakingRoom.leave();
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Não foi possível entrar na sala encontrada.";
+        resetMatchmaking(`Viajante encontrado, mas a conexão à sala falhou: ${message}`);
+      }
+    })();
+  }
+
+  async function beginMatchmaking(identity: AnonymousIdentity) {
+    if (pvpStatus !== "connected") {
+      setPvpError("Conecte-se ao servidor antes de procurar outro viajante.");
+      return;
+    }
+    if (matchmakingStatus === "searching" || matchmakingRoomRef.current) return;
+
+    prepareMatchmakingSound();
+    const attempt = ++matchmakingAttemptRef.current;
+    setPvpError("");
+    setPvpNotice("");
+    setMatchmakingStatus("searching");
+    setMatchmakingStartedAt(Date.now());
+    setMatchmakingElapsedSeconds(0);
+
+    try {
+      const room = await connectToMatchmakingRoom();
+      if (attempt !== matchmakingAttemptRef.current) {
+        await room.leave();
+        return;
+      }
+      matchmakingRoomRef.current = room;
+      room.onMessage("matchmaking:searching", () => {
+        setPvpNotice("Busca iniciada. Aguardando outro viajante...");
+      });
+      room.onMessage("matchmaking:found", (payload: unknown) => {
+        handleMatchmakingFound(payload, attempt, identity);
+      });
+      room.onMessage("matchmaking:error", (payload: { message?: string }) => {
+        if (attempt !== matchmakingAttemptRef.current) return;
+        resetMatchmaking(payload.message ?? "A busca por viajante foi interrompida.");
+      });
+      room.onMessage("matchmaking:cancelled", () => {
+        if (attempt === matchmakingAttemptRef.current) resetMatchmaking();
+      });
+      room.onLeave(() => {
+        if (attempt === matchmakingAttemptRef.current && matchmakingRoomRef.current === room) {
+          resetMatchmaking("A conexão com a busca de viajante foi encerrada.");
+        }
+      });
+      room.send("matchmaking:search", identity);
+    } catch (error) {
+      if (attempt !== matchmakingAttemptRef.current) return;
+      const message = error instanceof Error ? error.message : "Não foi possível iniciar a busca por viajante.";
+      resetMatchmaking(message);
+    }
+  }
+
+  function cancelMatchmaking() {
+    const room = matchmakingRoomRef.current;
+    if (room) room.send("matchmaking:cancel");
+    resetMatchmaking();
+    setPvpNotice("");
   }
 
   function watchPvpState(room: Awaited<ReturnType<typeof createPrivatePvpRoom>>) {
@@ -1547,6 +1739,9 @@ function App() {
         setPvpBattlePresentation(null);
         setPvpLobby(null);
         setPvpMyRole(null);
+        setMatchmakingStatus("idle");
+        setMatchmakingStartedAt(null);
+        setMatchmakingElapsedSeconds(0);
         setPvpMenuView("menu");
         setScreen("pvp");
       }
@@ -1557,6 +1752,10 @@ function App() {
   async function completePvpEntry(request: PvpEntryRequest, identity: AnonymousIdentity) {
     setPvpError("");
     setPvpNotice("");
+    if (request.kind === "matchmaking") {
+      await beginMatchmaking(identity);
+      return;
+    }
     if (pvpStatus !== "connected") {
       setPvpError("Conecte-se ao servidor antes de realizar operações multiplayer.");
       return;
@@ -1573,6 +1772,8 @@ function App() {
 
   function beginPvpEntry(request: PvpEntryRequest) {
     setPvpError("");
+    if (request.kind !== "matchmaking" && canCancelPendingMatchmaking) resetMatchmaking();
+    if (request.kind === "matchmaking") prepareMatchmakingSound();
     if (anonymousIdentity) {
       void completePvpEntry(request, anonymousIdentity);
       return;
@@ -1649,12 +1850,21 @@ function App() {
     setPvpMyRole(null);
     setPvpLobby(null);
     setPvpNotice("");
+    setMatchmakingStatus("idle");
+    setMatchmakingStartedAt(null);
+    setMatchmakingElapsedSeconds(0);
     setPvpMenuView("menu");
   }
 
   async function handleBackFromPvp() {
     if (identityEditorOpen) {
       cancelIdentityEditor();
+      return;
+    }
+    if (matchmakingStatus === "searching" || canCancelPendingMatchmaking) {
+      if (matchmakingStatus === "searching") cancelMatchmaking();
+      else resetMatchmaking();
+      setScreen("menu");
       return;
     }
     if (pvpLobby) {
@@ -2570,7 +2780,7 @@ function App() {
                         <button
                           className="pvp-option-card pvp-portal-action"
                           type="button"
-                          disabled={pvpStatus !== "connected"}
+                          disabled={pvpStatus !== "connected" || matchmakingStatus === "searching"}
                           onClick={() => beginPvpEntry({ kind: "create" })}
                         >
                           <span className="pvp-action-mark" aria-hidden="true">＋</span>
@@ -2580,12 +2790,52 @@ function App() {
                         <button
                           className="pvp-option-card pvp-portal-action"
                           type="button"
-                          disabled={pvpStatus !== "connected"}
-                          onClick={() => { setPvpMenuView("join"); setPvpError(""); }}
+                          disabled={pvpStatus !== "connected" || matchmakingStatus === "searching"}
+                          onClick={() => {
+                            if (canCancelPendingMatchmaking) resetMatchmaking();
+                            setPvpMenuView("join");
+                            setPvpError("");
+                          }}
                         >
                           <span className="pvp-action-mark" aria-hidden="true">⌁</span>
                           <strong>Entrar em sala</strong>
                           <span>Use o código de convite para atravessar até outra sala.</span>
+                        </button>
+                        <button
+                          className="pvp-option-card pvp-portal-action"
+                          type="button"
+                          disabled={
+                            (pvpStatus !== "connected" && matchmakingStatus === "idle")
+                            || (matchmakingStatus === "matched" && !canCancelPendingMatchmaking)
+                          }
+                          onClick={() => {
+                            if (matchmakingStatus === "searching") {
+                              cancelMatchmaking();
+                            } else if (canCancelPendingMatchmaking) {
+                              resetMatchmaking();
+                            } else {
+                              beginPvpEntry({ kind: "matchmaking" });
+                            }
+                          }}
+                        >
+                          <span className="pvp-action-mark" aria-hidden="true">⌕</span>
+                          <strong>
+                            {matchmakingStatus === "searching"
+                              ? "Cancelar busca"
+                              : canCancelPendingMatchmaking ? "Cancelar conexão" : "Procurar Viajante"}
+                          </strong>
+                          <span>
+                            {matchmakingStatus === "searching"
+                              ? "Aguardando outro viajante para abrir uma sala."
+                              : canCancelPendingMatchmaking
+                                ? "O viajante foi encontrado. Cancele a conexão para tentar novamente."
+                                : "Encontre outro jogador e crie uma sala automaticamente."}
+                          </span>
+                          <span className="pvp-matchmaking-timer" role="timer">
+                            {matchmakingStatus === "searching"
+                              ? `Tempo de busca · ${formatMatchmakingDuration(matchmakingElapsedSeconds)}`
+                              : "Pareamento automático"}
+                          </span>
                         </button>
                       </div>
                     ) : (
@@ -2862,7 +3112,7 @@ function App() {
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
 
-          <div className={`team-formation-workspace${savedTeamPanelOpen ? "" : " saved-teams-collapsed"}`}>
+          <div className="team-formation-workspace">
             <div className="team-formation-grid">
               {editorTeam.members.map((member, index) => {
                 const character = teamMemberCharacter(member, index);
@@ -2986,10 +3236,30 @@ function App() {
                   <div className="saved-team-list" aria-label="Equipes salvas">
                     {savedTeamsState.teams.map((saved) => (
                       <article className="saved-team-entry" key={saved.id}>
+                        <header className="saved-team-entry-heading">
+                          <h3 className="saved-team-name" title={saved.name}>{saved.name}</h3>
+                          <div className="saved-team-entry-actions">
+                            <button
+                              type="button"
+                              aria-label={`Exportar equipe ${saved.name}`}
+                              title="Exportar equipe"
+                              onClick={() => exportTeam(saved)}
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Deletar equipe ${saved.name}`}
+                              title="Deletar equipe"
+                              onClick={() => deleteSavedTeam(saved)}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </header>
                         <button
                           className="saved-team-load"
                           type="button"
-                          title={`Carregar ${saved.name}`}
                           aria-label={`Carregar equipe ${saved.name}`}
                           onClick={() => loadSavedTeam(saved)}
                         >
@@ -2998,32 +3268,20 @@ function App() {
                             const hat = hats.find((entry) => entry.id === member.hatId);
                             const weapon = weapons.find((entry) => entry.id === member.weaponId);
                             return (
-                              <span className="saved-team-member" key={`${saved.id}-${index}`}>
-                                {character && <Sprite id={character.id} name={character.name} />}
-                                {hat && <Sprite id={hat.id} name={hat.mundaneName} folder="hats" />}
-                                {weapon && <Sprite id={weapon.id} name={weapon.mundaneName} folder="weapons" />}
-                              </span>
+                              <div className="saved-team-member" key={`${saved.id}-${index}`}>
+                                {character && (
+                                  <div className="saved-team-character">
+                                    <Sprite id={character.id} name={character.name} />
+                                  </div>
+                                )}
+                                <div className="saved-team-equipment">
+                                  {hat && <Sprite id={hat.id} name={hat.mundaneName} folder="hats" />}
+                                  {weapon && <Sprite id={weapon.id} name={weapon.mundaneName} folder="weapons" />}
+                                </div>
+                              </div>
                             );
                           })}
                         </button>
-                        <div className="saved-team-entry-actions">
-                          <button
-                            type="button"
-                            aria-label={`Exportar equipe ${saved.name}`}
-                            title="Exportar equipe"
-                            onClick={() => exportTeam(saved)}
-                          >
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Deletar equipe ${saved.name}`}
-                            title="Deletar equipe"
-                            onClick={() => deleteSavedTeam(saved)}
-                          >
-                            ×
-                          </button>
-                        </div>
                       </article>
                     ))}
                   </div>

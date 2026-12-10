@@ -1,6 +1,7 @@
 import http from "node:http";
 import { Server, WebSocketTransport } from "colyseus";
 import { ConnectionRoom } from "./rooms/ConnectionRoom.js";
+import { MatchmakingRoom } from "./rooms/MatchmakingRoom.js";
 import { PvpRoom } from "./rooms/PvpRoom.js";
 
 const port = Number(process.env.PORT ?? 2567);
@@ -26,6 +27,7 @@ const gameServer = new Server({
 });
 
 gameServer.define("connection", ConnectionRoom).filterBy(["region"]);
+gameServer.define("matchmaking", MatchmakingRoom).filterBy(["region"]);
 gameServer.define("pvp", PvpRoom);
 
 void gameServer.listen(port, "0.0.0.0").then(() => {
