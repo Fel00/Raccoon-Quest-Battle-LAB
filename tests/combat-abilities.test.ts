@@ -1000,10 +1000,14 @@ describe("catalog combat ability mapping", () => {
     });
     expect(ability("cao-guarda", "latido-intimidador")).toMatchObject({
       target: "self",
-      selfEffects: [{ kind: "threat", turns: 2 }],
+      selfEffects: [
+        { kind: "threat", turns: 2 },
+        { kind: "stat", stat: "critRate", amount: 60, turns: 2 },
+      ],
     });
     expect(ability("cao-guarda", "mordida-defesa")).toMatchObject({
       conditionalMultiplier: { actorEffect: "threat", amount: 0.3 },
+      criticalHealFractionOfMaxHp: 0.1,
     });
   });
 
@@ -1720,6 +1724,284 @@ describe("catalog combat ability mapping", () => {
       abilityId: "physical",
       targetId: "pip",
     });
+  });
+
+  it("Rufus uses his support abilities before Sacred Bite", () => {
+    const rufus = companions.find((character) => character.id === "rufus")!;
+    const abilities = rufus.abilities
+      .map((ability) => toCombatAbility(ability))
+      .filter((ability) => ability !== null);
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "rufus",
+          spriteId: "rufus",
+          name: "Rufus",
+          side: "b",
+          maxHp: rufus.stats.hp,
+          attack: rufus.stats.attack,
+          imagination: rufus.stats.imagination,
+          defense: rufus.stats.defense,
+          speed: rufus.stats.speed,
+          abilities,
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 2,
+        },
+      ],
+    });
+    const rufusState = state.combatants.find((combatant) => combatant.id === "rufus")!;
+    rufusState.pa = 100;
+
+    const aura = chooseEnemyAction(state, rufusState);
+    expect(aura.abilityId).toBe("aura-inspiracao");
+    state.activeId = rufusState.id;
+    applyAction(state, aura);
+
+    const guardian = chooseEnemyAction(state, rufusState);
+    expect(guardian.abilityId).toBe("guardian-fiel");
+    state.activeId = rufusState.id;
+    applyAction(state, guardian);
+
+    expect(chooseEnemyAction(state, rufusState).abilityId).toBe("mordida-sagrada");
+  });
+
+  it("Chirp gives PA to the strongest damage dealer and saves his heal for low health", () => {
+    const chirp = companions.find((character) => character.id === "chirp")!;
+    const abilities = chirp.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      return mapped ? [mapped] : [];
+    });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "chirp",
+          spriteId: "chirp",
+          name: chirp.name,
+          side: "b",
+          maxHp: chirp.stats.hp,
+          attack: chirp.stats.attack,
+          imagination: chirp.stats.imagination,
+          defense: chirp.stats.defense,
+          speed: chirp.stats.speed,
+          abilities,
+        },
+        {
+          id: "striker",
+          name: "Striker",
+          side: "b",
+          maxHp: 100,
+          attack: 40,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+          abilities: [{ id: "heavy-hit", name: "Heavy Hit", target: "enemy", power: "physical", multiplier: 3 }],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "b",
+          maxHp: 100,
+          attack: 20,
+          imagination: 10,
+          defense: 0,
+          speed: 2,
+          abilities: [{ id: "light-hit", name: "Light Hit", target: "enemy", power: "physical", multiplier: 1 }],
+        },
+      ],
+    });
+    const chirpState = state.combatants.find((combatant) => combatant.id === "chirp")!;
+    const striker = state.combatants.find((combatant) => combatant.id === "striker")!;
+    chirpState.pa = 100;
+    striker.pa = 0;
+    state.combatants.find((combatant) => combatant.id === "ally")!.pa = 0;
+
+    expect(chooseEnemyAction(state, chirpState)).toMatchObject({
+      abilityId: "melodia-acao",
+      targetId: "striker",
+    });
+
+    striker.pa = 10;
+    state.combatants.find((combatant) => combatant.id === "ally")!.pa = 10;
+    expect(chooseEnemyAction(state, chirpState).abilityId).toBe("bico-rapido");
+
+    striker.hp = 20;
+    expect(chooseEnemyAction(state, chirpState)).toMatchObject({
+      abilityId: "melodia-graca",
+      targetId: "striker",
+    });
+  });
+
+  it("Clare uses overhealing to empower the strongest ally", () => {
+    const clare = companions.find((character) => character.id === "clare")!;
+    const abilities = clare.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      return mapped ? [mapped] : [];
+    });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "clare",
+          spriteId: "clare",
+          name: clare.name,
+          side: "b",
+          maxHp: clare.stats.hp,
+          attack: clare.stats.attack,
+          imagination: clare.stats.imagination,
+          defense: clare.stats.defense,
+          speed: clare.stats.speed,
+          abilities,
+          passives: clare.abilities.filter((ability) => ability.kind === "passive").map((ability) => ability.id),
+        },
+        {
+          id: "striker",
+          name: "Striker",
+          side: "b",
+          maxHp: 100,
+          attack: 40,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+          abilities: [{ id: "heavy-hit", name: "Heavy Hit", target: "enemy", power: "physical", multiplier: 3 }],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "b",
+          maxHp: 100,
+          attack: 20,
+          imagination: 10,
+          defense: 0,
+          speed: 2,
+          abilities: [{ id: "light-hit", name: "Light Hit", target: "enemy", power: "physical", multiplier: 1 }],
+        },
+      ],
+    });
+    const clareState = state.combatants.find((combatant) => combatant.id === "clare")!;
+    clareState.pa = 100;
+
+    const hymn = chooseEnemyAction(state, clareState);
+    expect(hymn.abilityId).toBe("hino-protecao");
+    state.activeId = clareState.id;
+    applyAction(state, hymn);
+    expect(state.combatants.find((combatant) => combatant.id === "striker")!.effects)
+      .toContainEqual(expect.objectContaining({ kind: "stat", stat: "attack", sourceId: "fe-transbordante" }));
+
+    expect(chooseEnemyAction(state, clareState)).toMatchObject({
+      abilityId: "cancao-cura",
+      targetId: "striker",
+    });
+  });
+
+  it("Toby buffs high-damage allies before using his attack", () => {
+    const toby = companions.find((character) => character.id === "toby")!;
+    const abilities = toby.abilities.flatMap((ability) => {
+      const mapped = toCombatAbility(ability);
+      return mapped ? [mapped] : [];
+    });
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "toby",
+          spriteId: "toby",
+          name: toby.name,
+          side: "b",
+          maxHp: toby.stats.hp,
+          attack: toby.stats.attack,
+          imagination: toby.stats.imagination,
+          defense: toby.stats.defense,
+          speed: toby.stats.speed,
+          abilities,
+        },
+        {
+          id: "striker",
+          name: "Striker",
+          side: "b",
+          maxHp: 100,
+          attack: 40,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+          abilities: [{ id: "heavy-hit", name: "Heavy Hit", target: "enemy", power: "physical", multiplier: 3 }],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "b",
+          maxHp: 100,
+          attack: 20,
+          imagination: 10,
+          defense: 0,
+          speed: 2,
+          abilities: [{ id: "light-hit", name: "Light Hit", target: "enemy", power: "physical", multiplier: 1 }],
+        },
+      ],
+    });
+    const tobyState = state.combatants.find((combatant) => combatant.id === "toby")!;
+    tobyState.pa = 100;
+
+    const firstBuff = chooseEnemyAction(state, tobyState);
+    expect(firstBuff).toMatchObject({ abilityId: "latido-motivacional", targetId: "striker" });
+    state.activeId = tobyState.id;
+    applyAction(state, firstBuff);
+
+    const secondBuff = chooseEnemyAction(state, tobyState);
+    expect(secondBuff).toMatchObject({ abilityId: "latido-motivacional", targetId: "ally" });
+    state.activeId = tobyState.id;
+    applyAction(state, secondBuff);
+
+    expect(chooseEnemyAction(state, tobyState).abilityId).toBe("avanco-rapido");
   });
 
   it("Bartholomew marks unmarked targets and Justiceiro saves his finisher for low-health witnesses", () => {

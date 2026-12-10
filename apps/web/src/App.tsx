@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Room } from "@colyseus/sdk";
 import {
   applyAction,
   buildPlayerCombatant,
   chooseEnemyAction,
   corvusHiringSummon,
   createBattle,
+  dreamBeastSummon,
   getProofSources,
   paGain,
   previewNextTurns,
@@ -25,12 +27,14 @@ import {
   enemies,
   hats,
   battleEncounters,
+  getDailyExpedition,
   pipVariations,
   siegeBosses,
   weapons,
   type BattleEncounter,
   type CharacterRecord,
   type EncounterDifficulty,
+  type EncounterStatMultipliers,
   type Equipment,
   type SiegeBoss,
 } from "@raccoon/game-data";
@@ -44,8 +48,10 @@ import {
 } from "@raccoon/game-rules";
 import {
   connectToConnectionRoom,
+  connectToMatchmakingRoom,
   createSessionToken,
   createPrivatePvpRoom,
+  joinMatchedPvpRoom,
   joinPrivatePvpRoom,
   multiplayerServerUrl,
   readSavedIdentity,
@@ -57,13 +63,32 @@ import {
   type PvpLobbyState,
   type PvpParticipantSnapshot,
 } from "./multiplayer/multiplayerClient.js";
+import {
+  cloneTeamMembers,
+  createSavedTeam,
+  createSavedTeamId,
+  exportSavedTeam as serializeSavedTeam,
+  exportSavedTeams as serializeSavedTeams,
+  parseSavedTeamImport,
+  readSavedTeams,
+  writeSavedTeams,
+  type SavedTeam,
+  type SavedTeamsReadResult,
+} from "./savedTeams.js";
 
 type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "combat";
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
 type PvpEntryRequest =
   | { kind: "create" }
-  | { kind: "join"; code: string };
+  | { kind: "join"; code: string }
+  | { kind: "matchmaking" };
 type PvpMenuView = "menu" | "join";
+
+function formatMatchmakingDuration(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
 
 type SpriteFolder = "characters" | "enemies" | "hats" | "items" | "weapons";
 
@@ -209,6 +234,29 @@ function teamMemberStatRows(character: CharacterRecord, hat?: Equipment, weapon?
   ];
 }
 
+function downloadJsonFile(filename: string, content: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+function safeFileName(value: string): string {
+  return value.normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    || "equipe";
+}
+
 function describeBattleEvent(event: BattleState["events"][number]): { description: string; combatantIds: string[] } | null {
   const entry = (description: string, ...combatantIds: unknown[]) => ({
     description,
@@ -276,6 +324,8 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
       return entry("perdeu o turno por Atordoamento.", event.combatantId);
     case "combatant-summoned":
       return entry(`invocou ${String(event.name ?? "um aliado")}.`, event.combatantId);
+    case "combatant-expired":
+      return entry("desapareceu ao fim da duração da manifestação.", event.combatantId);
     default:
       return null;
   }
@@ -483,6 +533,9 @@ function buildCombatantSetup(
     if (!combatAbility) return [];
     if (enableSummons && source.id === "contratacao") {
       combatAbility.summon = corvusHiringSummon(side);
+    } else if (enableSummons
+      && (source.id === "manifestar-sonho" || source.id === "manifestar-sonho-chefe")) {
+      combatAbility.summon = dreamBeastSummon(side);
     } else if (enableSummons && source.id === "chamar-reforcos") {
       const templates = ["castor-serrador", "castor-engenheiro"].map((id) => {
         const record = findCharacterRecord(id);
@@ -579,9 +632,50 @@ function normalizeEncounterSearch(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 }
 
-function buildEncounterCombatants(encounter: BattleEncounter, alliedCharacterIds: Set<string>): CombatantSetup[] {
+function encounterMultiplierLabel(multipliers?: EncounterStatMultipliers): string {
+  if (!multipliers) return "";
+  const labels: Record<keyof EncounterStatMultipliers, string> = {
+    hp: "Vida",
+    attack: "Ataque",
+    imagination: "Imaginação",
+    defense: "Defesa",
+    speed: "Velocidade",
+  };
+  return Object.entries(multipliers)
+    .map(([stat, multiplier]) => {
+      const difference = Math.round((multiplier - 1) * 100);
+      return `${labels[stat as keyof EncounterStatMultipliers]} ${difference >= 0 ? "+" : ""}${difference}%`;
+    })
+    .join(" · ");
+}
+
+function mergeEncounterMultipliers(
+  base: EncounterStatMultipliers | undefined,
+  daily: EncounterStatMultipliers | undefined,
+): EncounterStatMultipliers {
+  const merged = { ...base };
+  for (const [stat, multiplier] of Object.entries(daily ?? {}) as Array<
+    [keyof EncounterStatMultipliers, number]
+  >) {
+    merged[stat] = (merged[stat] ?? 1) * multiplier;
+  }
+  return merged;
+}
+
+function dailyModifiersForEncounter(
+  expedition: ReturnType<typeof getDailyExpedition>,
+  encounterId: string,
+): EncounterStatMultipliers | undefined {
+  return expedition.featuredEncounters.find((featured) => featured.encounterId === encounterId)?.multipliers;
+}
+
+function buildEncounterCombatants(
+  encounter: BattleEncounter,
+  alliedCharacterIds: Set<string>,
+  featuredMultipliers?: EncounterStatMultipliers,
+): CombatantSetup[] {
   const occurrences = new Map<string, number>();
-  return encounterOpponents(encounter).map((character) => {
+  const combatants = encounterOpponents(encounter).map((character) => {
     const occurrence = (occurrences.get(character.id) ?? 0) + 1;
     occurrences.set(character.id, occurrence);
     const instanceId = alliedCharacterIds.has(character.id)
@@ -589,6 +683,18 @@ function buildEncounterCombatants(encounter: BattleEncounter, alliedCharacterIds
       : (occurrence === 1 ? character.id : `${character.id}-${occurrence}`);
     return buildCombatantSetup(character, "b", instanceId);
   });
+  const multipliers = mergeEncounterMultipliers(encounter.statusMultipliers, featuredMultipliers);
+  for (const combatant of combatants) {
+    if (multipliers.hp) {
+      combatant.maxHp = Math.max(1, Math.round(combatant.maxHp * multipliers.hp));
+      if (combatant.hp !== undefined) combatant.hp = Math.max(1, Math.round(combatant.hp * multipliers.hp));
+    }
+    if (multipliers.attack) combatant.attack *= multipliers.attack;
+    if (multipliers.imagination) combatant.imagination *= multipliers.imagination;
+    if (multipliers.defense) combatant.defense *= multipliers.defense;
+    if (multipliers.speed) combatant.speed *= multipliers.speed;
+  }
+  return combatants;
 }
 
 function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacterIds: Set<string>): CombatantSetup[] {
@@ -686,7 +792,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(9)) {
       bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.7);
       bossCombatant.hp = bossCombatant.maxHp;
-      bossPassives.push("siege-bleed-stun-immunity");
+      bossPassives.push("siege-stun-immunity");
     }
     if (has(5)) bossPassives.push("siege-beaver-pa-on-ko");
     if (has(6)) bossPassives.push("siege-barricade-bleed");
@@ -701,20 +807,13 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(12)) bossPassives.push("siege-below-half-pa");
     if (has(13)) bossPassives.push("siege-protect-oswaldo");
     if (has(3)) {
-      bossPassives.push("siege-bat-hp-500");
+      bossPassives.push("siege-bat-hp-500", "siege-beast-dream-summon");
       bossCombatant.maxHp += 500;
       bossCombatant.hp = bossCombatant.maxHp;
       for (const ally of allies.filter((combatant) => combatant.spriteId === "morcego-vampiro")) {
         ally.maxHp += 500;
         ally.hp = ally.maxHp;
       }
-      alterAbility("ronco-chefe", (ability) => ({
-        ...ability,
-        effects: [
-          ...(ability.effects?.map((effect) => ({ ...effect, amount: -30 })) ?? []),
-          { kind: "stat", stat: "imagination", amount: -30, percentage: true, turns: 4 },
-        ],
-      }));
     }
     if (has(5)) bossPassives.push("siege-bat-cap-4");
     if (has(2)) alterAbility("garra-fera-chefe", (ability) => ({
@@ -739,9 +838,17 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       effects: [{ kind: "bleed" }],
     });
     if (has(10)) {
-      alterAbility("ronco-chefe", (ability) => ({
+      alterAbility("manifestar-sonho-chefe", (ability) => ({
         ...ability,
-        effects: ability.effects?.map((effect) => ({ ...effect, turns: 2 })),
+        summon: ability.summon && {
+          ...ability.summon,
+          durationTurns: 6,
+          templates: ability.summon.templates.map((template) => ({
+            ...template,
+            maxHp: 750,
+            hp: 750,
+          })),
+        },
       }));
     }
     if (has(11)) bossPassives.push("siege-beast-team-bleed");
@@ -756,7 +863,6 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     bossPassives.push(
       "siege-beast-team-damage",
       "siege-beast-bleed-heal-reduction",
-      "siege-beast-roar-cap",
     );
   }
 
@@ -1137,9 +1243,12 @@ function CatalogPicker({
               <>
                 <div className="build-character-information">
                   <header className="build-character-identity">
-                    <p className="eyebrow">Espécie · {character.race}</p>
-                    <h3>{character.name}</h3>
-                    <p>{character.class}</p>
+                    <Sprite id={character.id} name={character.name} />
+                    <div className="build-character-identity-copy">
+                      <p className="eyebrow">Espécie · {character.race}</p>
+                      <h3>{character.name}</h3>
+                      <p>{character.class}</p>
+                    </div>
                   </header>
                   <p className="build-character-profile">{character.profile}</p>
                   <section className="build-character-stats">
@@ -1194,9 +1303,35 @@ function CatalogPicker({
                       </div>
                     </section>
                   )}
-                </div>
-                <div className="build-character-hero">
-                  <Sprite id={character.id} name={character.name} />
+                  {character.summon && (
+                    <section className="build-character-transformation" aria-label={`Summon: ${character.summon.name}`}>
+                      <header>
+                        <Sprite id={character.summon.spriteId} name={character.summon.name} />
+                        <div>
+                          <span>Summon</span>
+                          <h4>{character.summon.name}</h4>
+                          <small>{character.summon.race} · {character.summon.class}</small>
+                        </div>
+                      </header>
+                      <p className="build-transformation-trigger">
+                        Invocado por {character.abilities.find((ability) => ability.id === "manifestar-sonho")?.name}.
+                      </p>
+                      <p>{character.summon.profile}</p>
+                      <div className="build-transformation-stats">
+                        {Object.entries(character.summon.stats).map(([stat, value]) => (
+                          <span key={stat}>{transformationStatLabels[stat] ?? stat}<strong>{value}</strong></span>
+                        ))}
+                      </div>
+                      <div className="build-transformation-abilities">
+                        {character.summon.abilities.map((ability) => (
+                          <article key={ability.id}>
+                            <strong>{ability.name}</strong>
+                            <p>{ability.description}</p>
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </div>
               </>
             ) : (
@@ -1240,6 +1375,9 @@ function App() {
   const [pvpLobby, setPvpLobby] = useState<PvpLobbyState | null>(null);
   const [pvpError, setPvpError] = useState("");
   const [pvpNotice, setPvpNotice] = useState("");
+  const [matchmakingStatus, setMatchmakingStatus] = useState<"idle" | "searching" | "matched">("idle");
+  const [matchmakingStartedAt, setMatchmakingStartedAt] = useState<number | null>(null);
+  const [matchmakingElapsedSeconds, setMatchmakingElapsedSeconds] = useState(0);
   const [anonymousIdentity, setAnonymousIdentity] = useState<AnonymousIdentity | null>(() => readSavedIdentity());
   const [identityName, setIdentityName] = useState(() => readSavedIdentity()?.displayName ?? "");
   const [identityAvatarId, setIdentityAvatarId] = useState(() => readSavedIdentity()?.avatarId ?? "pip-adventure");
@@ -1247,6 +1385,15 @@ function App() {
   const [pendingPvpEntry, setPendingPvpEntry] = useState<PvpEntryRequest | null>(null);
   const [team, setTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe de teste"));
   const [pvpTeam, setPvpTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe PvP", "pvp"));
+  const [savedTeamsState, setSavedTeamsState] = useState<SavedTeamsReadResult>(() => readSavedTeams());
+  const [savedTeamPanelOpen, setSavedTeamPanelOpen] = useState(false);
+  const [savedTeamName, setSavedTeamName] = useState("");
+  const [savedTeamNotice, setSavedTeamNotice] = useState("");
+  const savedTeamFileInputRef = useRef<HTMLInputElement>(null);
+  const matchmakingRoomRef = useRef<Room | null>(null);
+  const matchmakingSoundContextRef = useRef<AudioContext | null>(null);
+  const matchmakingAttemptRef = useRef(0);
+  const matchmakingPairIdRef = useRef<string | null>(null);
   const pvpBattleStartedRef = useRef(false);
   const [teamEditorContext, setTeamEditorContext] = useState<"pve" | "pvp">("pve");
   const [pvpTeamError, setPvpTeamError] = useState("");
@@ -1270,9 +1417,11 @@ function App() {
   const ambientTrackRef = useRef<string | null>(null);
 
   const resolved = useMemo(() => resolveTeam({ ...team, mode }), [team, mode]);
-  const encounterDifficultyOptions = Array.from(new Set(battleEncounters.map((encounter) => encounter.difficulty)));
+  const dailyExpedition = getDailyExpedition(new Date());
+  const expeditionEncounters = [...battleEncounters, ...dailyExpedition.challenges];
+  const encounterDifficultyOptions = Array.from(new Set(expeditionEncounters.map((encounter) => encounter.difficulty)));
   const normalizedEncounterSearch = normalizeEncounterSearch(encounterSearch.trim());
-  const visibleEncounters = battleEncounters.filter((encounter) => {
+  const visibleEncounters = expeditionEncounters.filter((encounter) => {
     const matchesDifficulty = encounterDifficultyFilter === "all"
       || encounter.difficulty === encounterDifficultyFilter;
     const searchText = normalizeEncounterSearch(
@@ -1299,6 +1448,7 @@ function App() {
   const activePvpCombatant = pvpBattle?.combatants.find((combatant) => combatant.id === pvpBattle.activeId);
   const canActInPvp = (pvpMyRole === "host" || pvpMyRole === "guest")
     && activePvpCombatant?.side === pvpPlayerSide;
+  const canCancelPendingMatchmaking = matchmakingStatus === "matched" && !pvpRoom && !pvpLobby;
   const keepPvpConnection = screen === "pvp"
     || (screen === "team" && teamEditorContext === "pvp")
     || (screen === "combat" && isPvpCombat);
@@ -1334,9 +1484,183 @@ function App() {
     };
   }, [keepPvpConnection]);
 
+  useEffect(() => {
+    if (matchmakingStatus !== "searching" || matchmakingStartedAt === null) return;
+    const timer = window.setInterval(() => {
+      setMatchmakingElapsedSeconds(Math.floor((Date.now() - matchmakingStartedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [matchmakingStartedAt, matchmakingStatus]);
+
   function updateMode(next: BattleMode) {
     setMode(next);
     setTeam((current) => ({ ...current, mode: next }));
+  }
+
+  function prepareMatchmakingSound() {
+    if (typeof window === "undefined" || !window.AudioContext) return;
+    const context = matchmakingSoundContextRef.current
+      ?? new window.AudioContext();
+    matchmakingSoundContextRef.current = context;
+    if (context.state === "suspended") {
+      void context.resume().catch((error: unknown) => {
+        console.warn("Não foi possível ativar o áudio de pareamento.", error);
+      });
+    }
+  }
+
+  function playMatchmakingSuccessSound() {
+    const context = matchmakingSoundContextRef.current;
+    if (!context || context.state === "closed") return;
+    const play = () => {
+      const start = context.currentTime;
+      [659.25, 880, 1174.66].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const noteStart = start + index * 0.12;
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, noteStart);
+        gain.gain.setValueAtTime(0.0001, noteStart);
+        gain.gain.exponentialRampToValueAtTime(0.13, noteStart + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.34);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(noteStart);
+        oscillator.stop(noteStart + 0.35);
+      });
+    };
+
+    if (context.state === "suspended") {
+      void context.resume().then(play).catch((error: unknown) => {
+        console.warn("Não foi possível reproduzir o áudio de pareamento.", error);
+      });
+    } else {
+      play();
+    }
+  }
+
+  function resetMatchmaking(message?: string) {
+    matchmakingAttemptRef.current += 1;
+    const room = matchmakingRoomRef.current;
+    if (room && matchmakingPairIdRef.current) {
+      room.send("matchmaking:join-failed", { pairId: matchmakingPairIdRef.current });
+    }
+    matchmakingRoomRef.current = null;
+    matchmakingPairIdRef.current = null;
+    if (room) void room.leave();
+    setMatchmakingStatus("idle");
+    setMatchmakingStartedAt(null);
+    setMatchmakingElapsedSeconds(0);
+    setPvpNotice("");
+    if (message) setPvpError(message);
+  }
+
+  function handleMatchmakingFound(payload: unknown, attempt: number, identity: AnonymousIdentity) {
+    if (attempt !== matchmakingAttemptRef.current || typeof payload !== "object" || payload === null) return;
+    const assignment = payload as {
+      pairId?: unknown;
+      roomId?: unknown;
+      role?: unknown;
+      creatorToken?: unknown;
+    };
+    if (
+      typeof assignment.pairId !== "string"
+      || typeof assignment.roomId !== "string"
+      || (assignment.role !== "host" && assignment.role !== "guest")
+      || (assignment.role === "host" && typeof assignment.creatorToken !== "string")
+    ) {
+      resetMatchmaking("O servidor enviou dados inválidos para o pareamento.");
+      return;
+    }
+
+    matchmakingPairIdRef.current = assignment.pairId;
+    setMatchmakingStatus("matched");
+    setMatchmakingStartedAt(null);
+    playMatchmakingSuccessSound();
+    void (async () => {
+      try {
+        const role = assignment.role as "host" | "guest";
+        const room = await joinMatchedPvpRoom(
+          assignment.roomId as string,
+          role,
+          identity,
+          role === "host" ? assignment.creatorToken as string : undefined,
+        );
+        if (attempt !== matchmakingAttemptRef.current) {
+          await room.leave();
+          return;
+        }
+        watchPvpState(room);
+        const matchmakingRoom = matchmakingRoomRef.current;
+        if (matchmakingRoom) {
+          matchmakingRoom.send(
+            role === "host" ? "matchmaking:host-ready" : "matchmaking:guest-ready",
+            { pairId: assignment.pairId },
+          );
+          matchmakingRoomRef.current = null;
+          matchmakingPairIdRef.current = null;
+          void matchmakingRoom.leave();
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Não foi possível entrar na sala encontrada.";
+        resetMatchmaking(`Viajante encontrado, mas a conexão à sala falhou: ${message}`);
+      }
+    })();
+  }
+
+  async function beginMatchmaking(identity: AnonymousIdentity) {
+    if (pvpStatus !== "connected") {
+      setPvpError("Conecte-se ao servidor antes de procurar outro viajante.");
+      return;
+    }
+    if (matchmakingStatus === "searching" || matchmakingRoomRef.current) return;
+
+    prepareMatchmakingSound();
+    const attempt = ++matchmakingAttemptRef.current;
+    setPvpError("");
+    setPvpNotice("");
+    setMatchmakingStatus("searching");
+    setMatchmakingStartedAt(Date.now());
+    setMatchmakingElapsedSeconds(0);
+
+    try {
+      const room = await connectToMatchmakingRoom();
+      if (attempt !== matchmakingAttemptRef.current) {
+        await room.leave();
+        return;
+      }
+      matchmakingRoomRef.current = room;
+      room.onMessage("matchmaking:searching", () => {
+        setPvpNotice("Busca iniciada. Aguardando outro viajante...");
+      });
+      room.onMessage("matchmaking:found", (payload: unknown) => {
+        handleMatchmakingFound(payload, attempt, identity);
+      });
+      room.onMessage("matchmaking:error", (payload: { message?: string }) => {
+        if (attempt !== matchmakingAttemptRef.current) return;
+        resetMatchmaking(payload.message ?? "A busca por viajante foi interrompida.");
+      });
+      room.onMessage("matchmaking:cancelled", () => {
+        if (attempt === matchmakingAttemptRef.current) resetMatchmaking();
+      });
+      room.onLeave(() => {
+        if (attempt === matchmakingAttemptRef.current && matchmakingRoomRef.current === room) {
+          resetMatchmaking("A conexão com a busca de viajante foi encerrada.");
+        }
+      });
+      room.send("matchmaking:search", identity);
+    } catch (error) {
+      if (attempt !== matchmakingAttemptRef.current) return;
+      const message = error instanceof Error ? error.message : "Não foi possível iniciar a busca por viajante.";
+      resetMatchmaking(message);
+    }
+  }
+
+  function cancelMatchmaking() {
+    const room = matchmakingRoomRef.current;
+    if (room) room.send("matchmaking:cancel");
+    resetMatchmaking();
+    setPvpNotice("");
   }
 
   function watchPvpState(room: Awaited<ReturnType<typeof createPrivatePvpRoom>>) {
@@ -1415,6 +1739,9 @@ function App() {
         setPvpBattlePresentation(null);
         setPvpLobby(null);
         setPvpMyRole(null);
+        setMatchmakingStatus("idle");
+        setMatchmakingStartedAt(null);
+        setMatchmakingElapsedSeconds(0);
         setPvpMenuView("menu");
         setScreen("pvp");
       }
@@ -1425,6 +1752,10 @@ function App() {
   async function completePvpEntry(request: PvpEntryRequest, identity: AnonymousIdentity) {
     setPvpError("");
     setPvpNotice("");
+    if (request.kind === "matchmaking") {
+      await beginMatchmaking(identity);
+      return;
+    }
     if (pvpStatus !== "connected") {
       setPvpError("Conecte-se ao servidor antes de realizar operações multiplayer.");
       return;
@@ -1441,6 +1772,8 @@ function App() {
 
   function beginPvpEntry(request: PvpEntryRequest) {
     setPvpError("");
+    if (request.kind !== "matchmaking" && canCancelPendingMatchmaking) resetMatchmaking();
+    if (request.kind === "matchmaking") prepareMatchmakingSound();
     if (anonymousIdentity) {
       void completePvpEntry(request, anonymousIdentity);
       return;
@@ -1517,12 +1850,21 @@ function App() {
     setPvpMyRole(null);
     setPvpLobby(null);
     setPvpNotice("");
+    setMatchmakingStatus("idle");
+    setMatchmakingStartedAt(null);
+    setMatchmakingElapsedSeconds(0);
     setPvpMenuView("menu");
   }
 
   async function handleBackFromPvp() {
     if (identityEditorOpen) {
       cancelIdentityEditor();
+      return;
+    }
+    if (matchmakingStatus === "searching" || canCancelPendingMatchmaking) {
+      if (matchmakingStatus === "searching") cancelMatchmaking();
+      else resetMatchmaking();
+      setScreen("menu");
       return;
     }
     if (pvpLobby) {
@@ -1645,6 +1987,94 @@ function App() {
     ));
   }
 
+  function persistSavedTeams(teams: SavedTeam[]): boolean {
+    const error = writeSavedTeams(teams);
+    if (error) {
+      setSavedTeamNotice(error);
+      return false;
+    }
+    setSavedTeamsState({ teams, error: null });
+    setSavedTeamNotice("");
+    return true;
+  }
+
+  function saveCurrentTeam() {
+    const name = savedTeamName.trim();
+    if (!name) {
+      setSavedTeamNotice("Informe um nome para salvar a equipe.");
+      return;
+    }
+    if (persistSavedTeams([
+      ...savedTeamsState.teams,
+      createSavedTeam(name, { ...editorTeam, mode: editorMode }),
+    ])) {
+      setSavedTeamName("");
+    }
+  }
+
+  function loadSavedTeam(saved: SavedTeam) {
+    const selection: TeamSelection = {
+      name: saved.name,
+      mode: editorMode,
+      members: cloneTeamMembers(saved.members),
+    };
+    if (teamEditorContext === "pvp") {
+      setPvpTeam(selection);
+      setPvpTeamError("");
+    } else {
+      setTeam(selection);
+    }
+    setSavedTeamName(saved.name);
+    setSavedTeamNotice(`Equipe "${saved.name}" carregada.`);
+  }
+
+  function deleteSavedTeam(saved: SavedTeam) {
+    persistSavedTeams(savedTeamsState.teams.filter((teamToKeep) => teamToKeep.id !== saved.id));
+  }
+
+  function exportTeam(saved: SavedTeam) {
+    try {
+      downloadJsonFile(
+        `raccoon-quest-${safeFileName(saved.name)}.json`,
+        serializeSavedTeam(saved),
+      );
+      setSavedTeamNotice(`Equipe "${saved.name}" exportada.`);
+    } catch (error) {
+      setSavedTeamNotice(`Não foi possível exportar a equipe: ${error instanceof Error ? error.message : "erro desconhecido"}`);
+    }
+  }
+
+  function exportTeamList() {
+    try {
+      downloadJsonFile("raccoon-quest-times.json", serializeSavedTeams(savedTeamsState.teams));
+      setSavedTeamNotice("Lista de equipes exportada.");
+    } catch (error) {
+      setSavedTeamNotice(`Não foi possível exportar a lista: ${error instanceof Error ? error.message : "erro desconhecido"}`);
+    }
+  }
+
+  async function importTeamFile(file: File | undefined, input: HTMLInputElement) {
+    if (!file) return;
+    try {
+      const imported = parseSavedTeamImport(await file.text());
+      if (imported.length === 0) {
+        setSavedTeamNotice("O arquivo não contém equipes.");
+        return;
+      }
+      const teamsWithNewIds = imported.map((saved) => ({
+        ...saved,
+        id: createSavedTeamId(),
+      }));
+      if (persistSavedTeams([...savedTeamsState.teams, ...teamsWithNewIds])) {
+        setSavedTeamNotice(`${teamsWithNewIds.length} equipe(s) importada(s).`);
+      }
+    } catch (error) {
+      setSavedTeamNotice(`Não foi possível importar o arquivo: ${error instanceof Error ? error.message : "erro desconhecido"}`);
+    } finally {
+      input.value = "";
+    }
+  }
+
   function playBattleMusic(track: string) {
     if (ambientMusicRef.current) {
       ambientMusicRef.current.pause();
@@ -1727,7 +2157,11 @@ function App() {
     setSiegeRun(null);
     launchBattle(
       encounter.title,
-      buildEncounterCombatants(encounter, new Set(resolved.members.map((member) => member.characterId))),
+      buildEncounterCombatants(
+        encounter,
+        new Set(resolved.members.map((member) => member.characterId)),
+        dailyModifiersForEncounter(dailyExpedition, encounter.id),
+      ),
       encounter.background,
       encounter.music,
     );
@@ -2346,7 +2780,7 @@ function App() {
                         <button
                           className="pvp-option-card pvp-portal-action"
                           type="button"
-                          disabled={pvpStatus !== "connected"}
+                          disabled={pvpStatus !== "connected" || matchmakingStatus === "searching"}
                           onClick={() => beginPvpEntry({ kind: "create" })}
                         >
                           <span className="pvp-action-mark" aria-hidden="true">＋</span>
@@ -2356,12 +2790,52 @@ function App() {
                         <button
                           className="pvp-option-card pvp-portal-action"
                           type="button"
-                          disabled={pvpStatus !== "connected"}
-                          onClick={() => { setPvpMenuView("join"); setPvpError(""); }}
+                          disabled={pvpStatus !== "connected" || matchmakingStatus === "searching"}
+                          onClick={() => {
+                            if (canCancelPendingMatchmaking) resetMatchmaking();
+                            setPvpMenuView("join");
+                            setPvpError("");
+                          }}
                         >
                           <span className="pvp-action-mark" aria-hidden="true">⌁</span>
                           <strong>Entrar em sala</strong>
                           <span>Use o código de convite para atravessar até outra sala.</span>
+                        </button>
+                        <button
+                          className="pvp-option-card pvp-portal-action"
+                          type="button"
+                          disabled={
+                            (pvpStatus !== "connected" && matchmakingStatus === "idle")
+                            || (matchmakingStatus === "matched" && !canCancelPendingMatchmaking)
+                          }
+                          onClick={() => {
+                            if (matchmakingStatus === "searching") {
+                              cancelMatchmaking();
+                            } else if (canCancelPendingMatchmaking) {
+                              resetMatchmaking();
+                            } else {
+                              beginPvpEntry({ kind: "matchmaking" });
+                            }
+                          }}
+                        >
+                          <span className="pvp-action-mark" aria-hidden="true">⌕</span>
+                          <strong>
+                            {matchmakingStatus === "searching"
+                              ? "Cancelar busca"
+                              : canCancelPendingMatchmaking ? "Cancelar conexão" : "Procurar Viajante"}
+                          </strong>
+                          <span>
+                            {matchmakingStatus === "searching"
+                              ? "Aguardando outro viajante para abrir uma sala."
+                              : canCancelPendingMatchmaking
+                                ? "O viajante foi encontrado. Cancele a conexão para tentar novamente."
+                                : "Encontre outro jogador e crie uma sala automaticamente."}
+                          </span>
+                          <span className="pvp-matchmaking-timer" role="timer">
+                            {matchmakingStatus === "searching"
+                              ? `Tempo de busca · ${formatMatchmakingDuration(matchmakingElapsedSeconds)}`
+                              : "Pareamento automático"}
+                          </span>
                         </button>
                       </div>
                     ) : (
@@ -2638,71 +3112,182 @@ function App() {
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
 
-          <div className="team-formation-grid">
-            {editorTeam.members.map((member, index) => {
-              const character = teamMemberCharacter(member, index);
-              const selectedHat = hats.find((hat) => hat.id === member.hatId);
-              const selectedWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
-              const statRows = character ? teamMemberStatRows(character, selectedHat, selectedWeapon) : [];
-              return (
-                <button
-                  className="team-character-card"
-                  key={index}
-                  type="button"
-                  aria-label={character ? `Editar ${character.name}` : `Escolher personagem para o espaço ${index + 1}`}
-                  onClick={() => setPicker({ index, kind: index === 0 ? "hat" : "character" })}
-                >
-                  {character ? (
-                    <>
-                      <div className="team-character-summary">
-                        <header className="team-character-heading">
-                          <div>
-                            <h2>{character.name}</h2>
-                            <p>{character.race} · {character.class}</p>
+          <div className="team-formation-workspace">
+            <div className="team-formation-grid">
+              {editorTeam.members.map((member, index) => {
+                const character = teamMemberCharacter(member, index);
+                const selectedHat = hats.find((hat) => hat.id === member.hatId);
+                const selectedWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
+                const statRows = character ? teamMemberStatRows(character, selectedHat, selectedWeapon) : [];
+                return (
+                  <button
+                    className="team-character-card"
+                    key={index}
+                    type="button"
+                    aria-label={character ? `Editar ${character.name}` : `Escolher personagem para o espaço ${index + 1}`}
+                    onClick={() => setPicker({ index, kind: index === 0 ? "hat" : "character" })}
+                  >
+                    {character ? (
+                      <>
+                        <div className="team-character-summary">
+                          <header className="team-character-heading">
+                            <div>
+                              <h2>{character.name}</h2>
+                              <p>{character.race} · {character.class}</p>
+                            </div>
+                            <span aria-hidden="true">↗</span>
+                          </header>
+                          <div className="team-character-portrait">
+                            <Sprite id={character.id} name={character.name} />
                           </div>
-                          <span aria-hidden="true">↗</span>
-                        </header>
-                        <div className="team-character-portrait">
-                          <Sprite id={character.id} name={character.name} />
+                          <div className="team-character-equipment">
+                            <span>
+                              {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
+                              <span><small>Chapéu</small><strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong></span>
+                            </span>
+                            <span>
+                              {selectedWeapon && <Sprite id={selectedWeapon.id} name={selectedWeapon.mundaneName} folder="weapons" />}
+                              <span><small>Arma</small><strong>{selectedWeapon?.mundaneName ?? "Nenhuma"}</strong></span>
+                            </span>
+                          </div>
+                          <div className="team-character-stats" aria-label="Status do personagem">
+                            {statRows.map((row) => (
+                              <span key={row.key}>{row.label}<strong>{row.value}</strong></span>
+                            ))}
+                          </div>
                         </div>
-                        <div className="team-character-equipment">
-                          <span>
-                            {selectedHat && <Sprite id={selectedHat.id} name={selectedHat.mundaneName} folder="hats" />}
-                            <span><small>Chapéu</small><strong>{selectedHat?.mundaneName ?? "Nenhum"}</strong></span>
-                          </span>
-                          <span>
-                            {selectedWeapon && <Sprite id={selectedWeapon.id} name={selectedWeapon.mundaneName} folder="weapons" />}
-                            <span><small>Arma</small><strong>{selectedWeapon?.mundaneName ?? "Nenhuma"}</strong></span>
-                          </span>
-                        </div>
-                        <div className="team-character-stats" aria-label="Status do personagem">
-                          {statRows.map((row) => (
-                            <span key={row.key}>{row.label}<strong>{row.value}</strong></span>
+                        <div className="team-character-abilities">
+                          <h3>Habilidades</h3>
+                          {character.abilities.map((ability) => (
+                            <article className={ability.kind} key={ability.id}>
+                              <strong>{ability.name}</strong>
+                              <p>{ability.description}</p>
+                            </article>
                           ))}
                         </div>
+                      </>
+                    ) : (
+                      <div className="team-character-summary">
+                        <header className="team-character-heading">
+                          <h2>Escolher personagem</h2>
+                          <span aria-hidden="true">↗</span>
+                        </header>
+                        <p className="team-character-empty">Selecione para escolher um personagem.</p>
                       </div>
-                      <div className="team-character-abilities">
-                        <h3>Habilidades</h3>
-                        {character.abilities.map((ability) => (
-                          <article className={ability.kind} key={ability.id}>
-                            <strong>{ability.name}</strong>
-                            <p>{ability.description}</p>
-                          </article>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="team-character-summary">
-                      <header className="team-character-heading">
-                        <h2>Escolher personagem</h2>
-                        <span aria-hidden="true">↗</span>
-                      </header>
-                      <p className="team-character-empty">Selecione para escolher um personagem.</p>
-                    </div>
-                  )}
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <aside className={`saved-teams-panel${savedTeamPanelOpen ? "" : " collapsed"}`}>
+              <header className="saved-teams-heading">
+                {savedTeamPanelOpen && <h2>Equipes Salvas</h2>}
+                <button
+                  type="button"
+                  aria-label={savedTeamPanelOpen ? "Recolher Equipes Salvas" : "Expandir Equipes Salvas"}
+                  aria-expanded={savedTeamPanelOpen}
+                  title={savedTeamPanelOpen ? "Recolher painel" : "Expandir painel"}
+                  onClick={() => setSavedTeamPanelOpen((open) => !open)}
+                >
+                  {savedTeamPanelOpen ? "›" : "‹"}
                 </button>
-              );
-            })}
+              </header>
+              {savedTeamPanelOpen && (
+                <div className="saved-teams-content">
+                  <form
+                    className="saved-team-save-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      saveCurrentTeam();
+                    }}
+                  >
+                    <label htmlFor="saved-team-name">Salvar equipe atual</label>
+                    <div>
+                      <input
+                        id="saved-team-name"
+                        value={savedTeamName}
+                        onChange={(event) => setSavedTeamName(event.target.value)}
+                        placeholder="Nome da equipe"
+                        maxLength={60}
+                      />
+                      <button className="primary" type="submit">Salvar</button>
+                    </div>
+                  </form>
+                  <div className="saved-team-transfer-actions">
+                    <button type="button" onClick={exportTeamList} disabled={savedTeamsState.teams.length === 0}>
+                      Exportar lista
+                    </button>
+                    <button type="button" onClick={() => savedTeamFileInputRef.current?.click()}>
+                      Importar
+                    </button>
+                    <input
+                      ref={savedTeamFileInputRef}
+                      type="file"
+                      accept="application/json,.json"
+                      hidden
+                      onChange={(event) => void importTeamFile(event.currentTarget.files?.[0], event.currentTarget)}
+                    />
+                  </div>
+                  {(savedTeamNotice || savedTeamsState.error) && (
+                    <p className="saved-team-notice" role="status">
+                      {savedTeamNotice || savedTeamsState.error}
+                    </p>
+                  )}
+                  <div className="saved-team-list" aria-label="Equipes salvas">
+                    {savedTeamsState.teams.map((saved) => (
+                      <article className="saved-team-entry" key={saved.id}>
+                        <header className="saved-team-entry-heading">
+                          <h3 className="saved-team-name" title={saved.name}>{saved.name}</h3>
+                          <div className="saved-team-entry-actions">
+                            <button
+                              type="button"
+                              aria-label={`Exportar equipe ${saved.name}`}
+                              title="Exportar equipe"
+                              onClick={() => exportTeam(saved)}
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Deletar equipe ${saved.name}`}
+                              title="Deletar equipe"
+                              onClick={() => deleteSavedTeam(saved)}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </header>
+                        <button
+                          className="saved-team-load"
+                          type="button"
+                          aria-label={`Carregar equipe ${saved.name}`}
+                          onClick={() => loadSavedTeam(saved)}
+                        >
+                          {saved.members.map((member, index) => {
+                            const character = teamMemberCharacter(member, index);
+                            const hat = hats.find((entry) => entry.id === member.hatId);
+                            const weapon = weapons.find((entry) => entry.id === member.weaponId);
+                            return (
+                              <div className="saved-team-member" key={`${saved.id}-${index}`}>
+                                {character && (
+                                  <div className="saved-team-character">
+                                    <Sprite id={character.id} name={character.name} />
+                                  </div>
+                                )}
+                                <div className="saved-team-equipment">
+                                  {hat && <Sprite id={hat.id} name={hat.mundaneName} folder="hats" />}
+                                  {weapon && <Sprite id={weapon.id} name={weapon.mundaneName} folder="weapons" />}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </aside>
           </div>
           {teamEditorContext === "pvp" && (
             <footer className="team-start-bar">
@@ -2740,7 +3325,12 @@ function App() {
             </div>
             <div className="expedition-title">
               <h1>Quadro de Expedições</h1>
-              <p>Escolha sua próxima aventura.</p>
+              <p>
+                Hoje, {dailyExpedition.dayName}: desafios ativos por dois dias —{" "}
+                {dailyExpedition.challenges.map((challenge) => challenge.title).join(" · ")}
+                {" · "}
+                {dailyExpedition.featuredEncounters.length} cenários recebem bônus variados
+              </p>
             </div>
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
@@ -2791,6 +3381,7 @@ function App() {
                     const opponentGroups = encounterOpponentGroups(encounter);
                     const isSelected = selectedEncounter?.id === encounter.id;
                     const isBoss = isBossEncounter(encounter);
+                    const dailyMultipliers = dailyModifiersForEncounter(dailyExpedition, encounter.id);
                     return (
                       <li key={encounter.id}>
                         <article
@@ -2810,10 +3401,18 @@ function App() {
                         >
                           <span className="expedition-pin" aria-hidden="true" />
                           <div className="expedition-slip-meta">
-                            <span className="expedition-slip-kind">Relatório de campo</span>
+                            <span className="expedition-slip-kind">
+                              {encounter.dailyChallenge ? "Desafio diário" : "Relatório de campo"}
+                            </span>
                             <span className="expedition-difficulty">{encounter.difficulty}</span>
                           </div>
+                          {encounter.chapter && <span className="expedition-chapter">{encounter.chapter}</span>}
                           {isBoss && <span className="expedition-boss-mark">Chefe</span>}
+                          {dailyMultipliers && (
+                            <span className="expedition-daily-bonus">
+                              Destaque de hoje · {encounterMultiplierLabel(dailyMultipliers)}
+                            </span>
+                          )}
                           <h3>{encounter.title}</h3>
                           <p className="expedition-slip-description">{encounter.description}</p>
                           <div
@@ -2860,12 +3459,15 @@ function App() {
                 <>
                   <div className="expedition-inspector-header">
                     <div>
-                      <p className="eyebrow">Relatório de expedição</p>
+                      <p className="eyebrow">
+                        {selectedEncounter.dailyChallenge ? "Desafio diário" : "Relatório de expedição"}
+                      </p>
                       <span className="expedition-inspector-difficulty">{selectedEncounter.difficulty}</span>
                     </div>
                     {isBossEncounter(selectedEncounter) && <span className="expedition-boss-mark">Chefe</span>}
                   </div>
                   <h2>{selectedEncounter.title}</h2>
+                  {selectedEncounter.chapter && <span className="expedition-chapter">{selectedEncounter.chapter}</span>}
                   <div
                     className={`expedition-inspector-scene${selectedEncounter.background ? "" : " no-art"}`}
                     style={encounterSceneStyle(selectedEncounter.background)}
@@ -2877,6 +3479,15 @@ function App() {
                     {!selectedEncounter.background && <span>Sem arte de cenário</span>}
                   </div>
                   <p className="expedition-inspector-description">{selectedEncounter.description}</p>
+                  {(selectedEncounter.statusMultipliers
+                    || dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id)) && (
+                      <p className="expedition-modifier-note">
+                        Modificadores de hoje: {encounterMultiplierLabel(mergeEncounterMultipliers(
+                          selectedEncounter.statusMultipliers,
+                          dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id),
+                        ))}
+                      </p>
+                    )}
                   <div className="expedition-enemy-heading">
                     <h3>Criaturas avistadas</h3>
                     <span>{selectedEncounter.opponentIds.length} no total</span>
@@ -3904,7 +4515,7 @@ function CombatScreen({
                         : battle.endReason === "forfeit" ? "Vitória por desistência" : "Derrota"}
                 </strong>
                 <button className="primary" type="button" onClick={onExit}>
-                  {isPvp ? "Voltar à sala" : "Voltar à equipe"}
+                  {isPvp ? "Voltar à sala" : "Voltar"}
                 </button>
               </>
             )}
@@ -3985,232 +4596,232 @@ function CombatScreen({
                 </div>
                 {active && <span className="command-pa">{active.pa} PA disponíveis</span>}
               </div>
-            {isPvp && pvpError && <p className="pvp-error" role="alert">{pvpError}</p>}
-            {isPvp && !canAct && active && (
-              <p className="pvp-turn-wait" aria-live="polite">
-                {isSpectator ? `Assistindo à ação de ${active.name}…` : `Aguardando a ação de ${active.name}…`}
-              </p>
-            )}
-            {(!isPvp || canAct)
-              && active?.side === playerSide
-              && !automaticCorvusSummon
-              && !active.passives.includes("sono-eterno")
-              && !active.passives.includes("sono-eterno-chefe") ? (
-              <>
-                {pendingAttack ? (
-                  pendingAttackTarget?.alive
-                    && !pendingAttackTarget.effects.some((effect) => effect.kind === "hidden") ? (
-                    <button
-                      className="prepared-attack-button"
-                      type="button"
-                      onClick={() => applyAction(pendingAttack.abilityId, pendingAttack.targetId)}
-                    >
-                      Atacar {pendingAttackTarget.name} (ataque preparado)
-                    </button>
-                  ) : (
-                    <>
-                      <span>O alvo do ataque preparado não pode mais ser atingido.</span>
-                      <button className="target-cancel-button" type="button" onClick={() => applyAction(null)}>
-                        Cancelar ataque preparado
+              {isPvp && pvpError && <p className="pvp-error" role="alert">{pvpError}</p>}
+              {isPvp && !canAct && active && (
+                <p className="pvp-turn-wait" aria-live="polite">
+                  {isSpectator ? `Assistindo à ação de ${active.name}…` : `Aguardando a ação de ${active.name}…`}
+                </p>
+              )}
+              {(!isPvp || canAct)
+                && active?.side === playerSide
+                && !automaticCorvusSummon
+                && !active.passives.includes("sono-eterno")
+                && !active.passives.includes("sono-eterno-chefe") ? (
+                <>
+                  {pendingAttack ? (
+                    pendingAttackTarget?.alive
+                      && !pendingAttackTarget.effects.some((effect) => effect.kind === "hidden") ? (
+                      <button
+                        className="prepared-attack-button"
+                        type="button"
+                        onClick={() => applyAction(pendingAttack.abilityId, pendingAttack.targetId)}
+                      >
+                        Atacar {pendingAttackTarget.name} (ataque preparado)
                       </button>
-                    </>
-                  )
-                ) : !pendingTargetAbility && active.abilities.map((ability) => {
-                  const belowHealthThreshold = ability.useBelowHealthFraction === undefined
-                    || active.hp / active.maxHp < ability.useBelowHealthFraction;
-                  const cooldownUntil = active.abilityReadyRounds[ability.id] ?? 0;
-                  const onCooldown = cooldownUntil > battle.round;
-                  const cost = ability.cost ?? 10;
-                  const lowPa = active.pa < cost;
-                  const flaskCanCoverCost = active.passives.includes("setup-laboratorio") && active.extraFlasks > 0;
-                  const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
-                  const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
-                  const targetLabels = {
-                    enemy: "um inimigo",
-                    ally: "um aliado",
-                    any: "qualquer combatente",
-                    self: "si mesmo",
-                    enemies: "todos os inimigos",
-                    allies: "todos os aliados",
-                    none: "sem alvo",
-                  };
-                  const effectLabels: Record<string, string> = {
-                    bleed: "Sangramento",
-                    stun: "Atordoamento",
-                    hidden: "Escondido",
-                    guard: "Proteção",
-                    "damage-immunity": "Imunidade a dano",
-                    corrosion: "Corrosão",
-                    instability: "Instabilidade",
-                    "serpent-mark": "Marca da Serpente",
-                    cooperation: "Cooperação",
-                    "grand-band": "Uma banda grandiosa",
-                    "rules-of-pip": "Regras de Pip",
-                    camouflage: "Camuflagem",
-                    "imagination-defense": "Defesa usa Imaginação",
-                    "imaginary-barrier": "Barreira Imaginária",
-                    "next-damage-reduction": "Redução de dano",
-                    "stun-immunity": "Imunidade a Atordoamento",
-                    "ability-seal": "Bloqueio de habilidade",
-                    malediction: "Maldição",
-                    "healing-reduction": "Redução de cura",
-                    "hidden-immunity": "Imunidade a Escondido",
-                    evasion: "Evasão",
-                    "physical-reflection": "Reflexão física",
-                    witness: "Testemunha",
-                    "scene-swap-tragedy": "Troca de Cena: Tragédia",
-                    "scene-swap-comedy": "Troca de Cena: Comédia",
-                    stat: "Alteração de atributo",
-                  };
-                  const effectDescriptions = [...(ability.effects ?? []), ...(ability.selfEffects ?? [])]
-                    .map((effect) => {
-                      const effectName = effectLabels[effect.kind] ?? effect.kind;
-                      const amount = effect.amount === undefined
+                    ) : (
+                      <>
+                        <span>O alvo do ataque preparado não pode mais ser atingido.</span>
+                        <button className="target-cancel-button" type="button" onClick={() => applyAction(null)}>
+                          Cancelar ataque preparado
+                        </button>
+                      </>
+                    )
+                  ) : !pendingTargetAbility && active.abilities.map((ability) => {
+                    const belowHealthThreshold = ability.useBelowHealthFraction === undefined
+                      || active.hp / active.maxHp < ability.useBelowHealthFraction;
+                    const cooldownUntil = active.abilityReadyRounds[ability.id] ?? 0;
+                    const onCooldown = cooldownUntil > battle.round;
+                    const cost = ability.cost ?? 10;
+                    const lowPa = active.pa < cost;
+                    const flaskCanCoverCost = active.passives.includes("setup-laboratorio") && active.extraFlasks > 0;
+                    const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
+                    const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
+                    const targetLabels = {
+                      enemy: "um inimigo",
+                      ally: "um aliado",
+                      any: "qualquer combatente",
+                      self: "si mesmo",
+                      enemies: "todos os inimigos",
+                      allies: "todos os aliados",
+                      none: "sem alvo",
+                    };
+                    const effectLabels: Record<string, string> = {
+                      bleed: "Sangramento",
+                      stun: "Atordoamento",
+                      hidden: "Escondido",
+                      guard: "Proteção",
+                      "damage-immunity": "Imunidade a dano",
+                      corrosion: "Corrosão",
+                      instability: "Instabilidade",
+                      "serpent-mark": "Marca da Serpente",
+                      cooperation: "Cooperação",
+                      "grand-band": "Uma banda grandiosa",
+                      "rules-of-pip": "Regras de Pip",
+                      camouflage: "Camuflagem",
+                      "imagination-defense": "Defesa usa Imaginação",
+                      "imaginary-barrier": "Barreira Imaginária",
+                      "next-damage-reduction": "Redução de dano",
+                      "stun-immunity": "Imunidade a Atordoamento",
+                      "ability-seal": "Bloqueio de habilidade",
+                      malediction: "Maldição",
+                      "healing-reduction": "Redução de cura",
+                      "hidden-immunity": "Imunidade a Escondido",
+                      evasion: "Evasão",
+                      "physical-reflection": "Reflexão física",
+                      witness: "Testemunha",
+                      "scene-swap-tragedy": "Troca de Cena: Tragédia",
+                      "scene-swap-comedy": "Troca de Cena: Comédia",
+                      stat: "Alteração de atributo",
+                    };
+                    const effectDescriptions = [...(ability.effects ?? []), ...(ability.selfEffects ?? [])]
+                      .map((effect) => {
+                        const effectName = effectLabels[effect.kind] ?? effect.kind;
+                        const amount = effect.amount === undefined
+                          ? ""
+                          : ` ${effect.amount}${effect.percentage ? "%" : ""}`;
+                        const statName = effect.stat ? ` ${effect.stat}` : "";
+                        const duration = effect.turns !== undefined
+                          ? ` · ${effect.turns} turno(s)`
+                          : effect.rounds !== undefined ? ` · ${effect.rounds} rodada(s)` : "";
+                        return `${effectName}${statName}${amount}${duration}`;
+                      });
+                    const additionalEffects = [
+                      ability.heal
+                        ? `Cura${ability.heal.flat === undefined ? "" : ` ${ability.heal.flat}`}${ability.heal.stat
+                          ? ` + ${ability.heal.multiplier ?? 1}× ${ability.heal.stat}`
+                          : ""}`
+                        : "",
+                      ability.healFractionOfMaxHp === undefined
                         ? ""
-                        : ` ${effect.amount}${effect.percentage ? "%" : ""}`;
-                      const statName = effect.stat ? ` ${effect.stat}` : "";
-                      const duration = effect.turns !== undefined
-                        ? ` · ${effect.turns} turno(s)`
-                        : effect.rounds !== undefined ? ` · ${effect.rounds} rodada(s)` : "";
-                      return `${effectName}${statName}${amount}${duration}`;
-                    });
-                  const additionalEffects = [
-                    ability.heal
-                      ? `Cura${ability.heal.flat === undefined ? "" : ` ${ability.heal.flat}`}${ability.heal.stat
-                        ? ` + ${ability.heal.multiplier ?? 1}× ${ability.heal.stat}`
-                        : ""}`
-                      : "",
-                    ability.healFractionOfMaxHp === undefined
-                      ? ""
-                      : `Cura ${Math.round(ability.healFractionOfMaxHp * 100)}% da Vida máxima`,
-                    ability.gainPA ? `Ganha ${ability.gainPA} PA` : "",
-                    ability.paDrain ? `Remove ${ability.paDrain} PA do alvo` : "",
-                    ability.selfDamageFraction
-                      ? `Causa ${Math.round(ability.selfDamageFraction * 100)}% da própria Vida em dano`
-                      : "",
-                    ability.summon
-                      ? `Invoca ${ability.summon.count ?? ability.summon.templates.length} combatente(s)`
-                      : "",
-                    ability.prepareNextAttackArea ? "Prepara o próximo ataque em área" : "",
-                  ].filter(Boolean);
-                  const tooltip = [
-                    ability.name,
-                    source?.description ?? ability.description,
-                    `Custo: ${cost} PA`,
-                    `Alvo: ${targetLabels[ability.target]}`,
-                    effectDescriptions.length + additionalEffects.length > 0
-                      ? `Efeitos: ${[...effectDescriptions, ...additionalEffects].join("; ")}`
-                      : "",
-                    ability.cooldownRounds
-                      ? `Recarga após uso: ${ability.cooldownRounds} rodada(s)`
-                      : "",
-                    ability.useBelowHealthFraction !== undefined
-                      ? `Condição: Vida abaixo de ${Math.round(ability.useBelowHealthFraction * 100)}%`
-                      : "",
-                    ability.targetMustHaveEffect
-                      ? `Alvo precisa ter: ${effectLabels[ability.targetMustHaveEffect] ?? ability.targetMustHaveEffect}`
-                      : "",
-                    ability.targetMustHaveClass ? `Alvo da classe: ${ability.targetMustHaveClass}` : "",
-                    ability.targetSpeedGreaterThanActor ? "Alvo precisa ser mais rápido que o usuário" : "",
-                    ability.ignoreThreat ? "Ignora o efeito de Ameaça ao escolher alvos" : "",
-                    ability.canTargetHidden ? "Pode atingir personagens Escondidos" : "",
-                    onCooldown ? `Indisponível: recarga de ${cooldownUntil - battle.round} rodada(s)` : "",
-                    !belowHealthThreshold
-                      ? `Indisponível: requer Vida abaixo de ${Math.round((ability.useBelowHealthFraction ?? 0) * 100)}%`
-                      : "",
-                    lowPa
-                      ? flaskCanCoverCost
-                        ? `PA insuficiente; pode consumir 1 frasco extra (${active.extraFlasks} disponível(is))`
-                        : `PA insuficiente: ${active.pa}/${cost}`
-                      : "",
-                  ].filter(Boolean).join("\n");
-                  return (
-                    <button
-                      className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
-                      key={ability.id}
-                      type="button"
-                      disabled={!belowHealthThreshold || onCooldown}
-                      title={tooltip}
-                      onClick={() => {
-                        if (hasTarget) setPendingTargetAbilityId(ability.id);
-                        else applyAction(ability.id, ability.target === "self" ? active.id : undefined);
-                      }}
-                    >
-                      <span className={`skill-icon ${ability.power ?? ability.target}`} aria-hidden="true">
-                        {ability.power === "physical"
-                          ? "⚔"
-                          : ability.power === "imaginary"
-                            ? "✦"
-                            : ability.heal || ability.target === "ally" || ability.target === "allies"
-                              ? "✚"
-                              : ability.summon ? "◈" : "◆"}
-                      </span>
-                      <span className="skill-name">{ability.name}</span>
-                      <small className="skill-cost">
-                        {onCooldown ? `⌛ ${cooldownUntil - battle.round} rodada(s)` : `${cost} PA`}
-                      </small>
-                      {lowPa && <small className="skill-pa-shortage">{flaskCanCoverCost ? "Frasco disponível" : "PA insuficiente"}</small>}
+                        : `Cura ${Math.round(ability.healFractionOfMaxHp * 100)}% da Vida máxima`,
+                      ability.gainPA ? `Ganha ${ability.gainPA} PA` : "",
+                      ability.paDrain ? `Remove ${ability.paDrain} PA do alvo` : "",
+                      ability.selfDamageFraction
+                        ? `Causa ${Math.round(ability.selfDamageFraction * 100)}% da própria Vida em dano`
+                        : "",
+                      ability.summon
+                        ? `Invoca ${ability.summon.count ?? ability.summon.templates.length} combatente(s)`
+                        : "",
+                      ability.prepareNextAttackArea ? "Prepara o próximo ataque em área" : "",
+                    ].filter(Boolean);
+                    const tooltip = [
+                      ability.name,
+                      source?.description ?? ability.description,
+                      `Custo: ${cost} PA`,
+                      `Alvo: ${targetLabels[ability.target]}`,
+                      effectDescriptions.length + additionalEffects.length > 0
+                        ? `Efeitos: ${[...effectDescriptions, ...additionalEffects].join("; ")}`
+                        : "",
+                      ability.cooldownRounds
+                        ? `Recarga após uso: ${ability.cooldownRounds} rodada(s)`
+                        : "",
+                      ability.useBelowHealthFraction !== undefined
+                        ? `Condição: Vida abaixo de ${Math.round(ability.useBelowHealthFraction * 100)}%`
+                        : "",
+                      ability.targetMustHaveEffect
+                        ? `Alvo precisa ter: ${effectLabels[ability.targetMustHaveEffect] ?? ability.targetMustHaveEffect}`
+                        : "",
+                      ability.targetMustHaveClass ? `Alvo da classe: ${ability.targetMustHaveClass}` : "",
+                      ability.targetSpeedGreaterThanActor ? "Alvo precisa ser mais rápido que o usuário" : "",
+                      ability.ignoreThreat ? "Ignora o efeito de Ameaça ao escolher alvos" : "",
+                      ability.canTargetHidden ? "Pode atingir personagens Escondidos" : "",
+                      onCooldown ? `Indisponível: recarga de ${cooldownUntil - battle.round} rodada(s)` : "",
+                      !belowHealthThreshold
+                        ? `Indisponível: requer Vida abaixo de ${Math.round((ability.useBelowHealthFraction ?? 0) * 100)}%`
+                        : "",
+                      lowPa
+                        ? flaskCanCoverCost
+                          ? `PA insuficiente; pode consumir 1 frasco extra (${active.extraFlasks} disponível(is))`
+                          : `PA insuficiente: ${active.pa}/${cost}`
+                        : "",
+                    ].filter(Boolean).join("\n");
+                    return (
+                      <button
+                        className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
+                        key={ability.id}
+                        type="button"
+                        disabled={!belowHealthThreshold || onCooldown}
+                        title={tooltip}
+                        onClick={() => {
+                          if (hasTarget) setPendingTargetAbilityId(ability.id);
+                          else applyAction(ability.id, ability.target === "self" ? active.id : undefined);
+                        }}
+                      >
+                        <span className={`skill-icon ${ability.power ?? ability.target}`} aria-hidden="true">
+                          {ability.power === "physical"
+                            ? "⚔"
+                            : ability.power === "imaginary"
+                              ? "✦"
+                              : ability.heal || ability.target === "ally" || ability.target === "allies"
+                                ? "✚"
+                                : ability.summon ? "◈" : "◆"}
+                        </span>
+                        <span className="skill-name">{ability.name}</span>
+                        <small className="skill-cost">
+                          {onCooldown ? `⌛ ${cooldownUntil - battle.round} rodada(s)` : `${cost} PA`}
+                        </small>
+                        {lowPa && <small className="skill-pa-shortage">{flaskCanCoverCost ? "Frasco disponível" : "PA insuficiente"}</small>}
+                      </button>
+                    );
+                  })}
+                  {pendingTargetAbility && (
+                    <div className="target-picker target-selection-only" role="group" aria-label={`Escolha o alvo para ${pendingTargetAbility.name}`}>
+                      <strong>Escolha um alvo destacado · {pendingTargetAbility.name}</strong>
+                      {pendingTargets.length === 0 && <span>Nenhum alvo válido disponível.</span>}
+                      {pendingTargets.length > 0 && (
+                        <span className="target-candidates">
+                          Alvos válidos: {pendingTargets.map((target) => target.name).join(", ")}
+                        </span>
+                      )}
+                      <button className="target-cancel-button" type="button" onClick={() => setPendingTargetAbilityId(null)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+                  {!pendingTargetAbility && (
+                    <button className="pass-turn-button" type="button" onClick={() => applyAction(null)}>
+                      Passar turno
                     </button>
-                  );
-                })}
-                {pendingTargetAbility && (
-                  <div className="target-picker target-selection-only" role="group" aria-label={`Escolha o alvo para ${pendingTargetAbility.name}`}>
-                    <strong>Escolha um alvo destacado · {pendingTargetAbility.name}</strong>
-                    {pendingTargets.length === 0 && <span>Nenhum alvo válido disponível.</span>}
-                    {pendingTargets.length > 0 && (
-                      <span className="target-candidates">
-                        Alvos válidos: {pendingTargets.map((target) => target.name).join(", ")}
-                      </span>
-                    )}
-                    <button className="target-cancel-button" type="button" onClick={() => setPendingTargetAbilityId(null)}>
-                      Cancelar
-                    </button>
-                  </div>
-                )}
-                {!pendingTargetAbility && (
-                  <button className="pass-turn-button" type="button" onClick={() => applyAction(null)}>
-                    Passar turno
-                  </button>
-                )}
-                {active.passives.includes("setup-laboratorio") && !pendingTargetAbility && (
-                  <p className="flask-guidance" aria-live="polite">
-                    Frascos extras: {active.extraFlasks}. Se a PA não cobrir o custo, uma ação gasta 1 frasco; passar preserva os frascos.
-                  </p>
-                )}
-                {pendingAbilities.length > 0 && !pendingTargetAbility && (
-                  <p className="pending-abilities">
-                    Habilidades ainda sem regra de combate: {pendingAbilities.map((ability) => ability.name).join(", ")}.
-                  </p>
-                )}
-              </>
-            ) : null}
-            {(!isPvp || canAct) && active?.side === playerSide && automaticCorvusSummon && (
-              <p className="pending-abilities" aria-live="polite">
-                {active.name} realizará sua ação automaticamente.
-              </p>
-            )}
-            {(activePassives.length > 0 || copiedPassives.length > 0 || equipmentPassives.length > 0) && !pendingTargetAbility && (
-              <div className="active-passives" aria-label={`Passivas de ${active?.name}`}>
-                <strong>Passivas</strong>
-                <ul>
-                  {equipmentPassives.map((equipment) => (
-                    <li key={equipment.id} title={equipment.passiveOrActive}>
-                      <b>{equipment.mundaneName}</b>
-                    </li>
-                  ))}
-                  {activePassives.map((passive) => (
-                    <li key={passive.id} title={passive.description}>
-                      <b>{passive.name}</b>
-                    </li>
-                  ))}
-                  {copiedPassives.map((passive) => (
-                    <li key={`copied-${passive!.id}`} title={passive!.description}>
-                      <b>Copiada — {passive!.name}</b>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                  )}
+                  {active.passives.includes("setup-laboratorio") && !pendingTargetAbility && (
+                    <p className="flask-guidance" aria-live="polite">
+                      Frascos extras: {active.extraFlasks}. Se a PA não cobrir o custo, uma ação gasta 1 frasco; passar preserva os frascos.
+                    </p>
+                  )}
+                  {pendingAbilities.length > 0 && !pendingTargetAbility && (
+                    <p className="pending-abilities">
+                      Habilidades ainda sem regra de combate: {pendingAbilities.map((ability) => ability.name).join(", ")}.
+                    </p>
+                  )}
+                </>
+              ) : null}
+              {(!isPvp || canAct) && active?.side === playerSide && automaticCorvusSummon && (
+                <p className="pending-abilities" aria-live="polite">
+                  {active.name} realizará sua ação automaticamente.
+                </p>
+              )}
+              {(activePassives.length > 0 || copiedPassives.length > 0 || equipmentPassives.length > 0) && !pendingTargetAbility && (
+                <div className="active-passives" aria-label={`Passivas de ${active?.name}`}>
+                  <strong>Passivas</strong>
+                  <ul>
+                    {equipmentPassives.map((equipment) => (
+                      <li key={equipment.id} title={equipment.passiveOrActive}>
+                        <b>{equipment.mundaneName}</b>
+                      </li>
+                    ))}
+                    {activePassives.map((passive) => (
+                      <li key={passive.id} title={passive.description}>
+                        <b>{passive.name}</b>
+                      </li>
+                    ))}
+                    {copiedPassives.map((passive) => (
+                      <li key={`copied-${passive!.id}`} title={passive!.description}>
+                        <b>Copiada — {passive!.name}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </>
         )}

@@ -35,6 +35,16 @@ export type CharacterTransformation = {
   abilities: CatalogAbility[];
 };
 
+export type CharacterSummon = {
+  name: string;
+  spriteId: string;
+  race: string;
+  class: CharacterClass;
+  profile: string;
+  stats: CharacterStats;
+  abilities: CatalogAbility[];
+};
+
 export type CharacterRecord = {
   id: string;
   name: string;
@@ -46,6 +56,7 @@ export type CharacterRecord = {
   sourcePage: number;
   notes?: string[];
   transformation?: CharacterTransformation;
+  summon?: CharacterSummon;
 };
 
 export type PipVariation = CharacterRecord & {
@@ -71,8 +82,22 @@ export type BattleEncounter = {
   difficulty: EncounterDifficulty;
   description: string;
   opponentIds: string[];
+  chapter?: "Floresta" | "Cidade" | "Fazenda" | "Confronto final";
   background?: string;
   music?: string;
+  statusMultipliers?: EncounterStatMultipliers;
+  dailyChallenge?: boolean;
+};
+
+export type EncounterStatMultipliers = Partial<Record<"hp" | "attack" | "imagination" | "defense" | "speed", number>>;
+
+export type DailyExpedition = {
+  dayName: string;
+  challenges: BattleEncounter[];
+  featuredEncounters: Array<{
+    encounterId: string;
+    multipliers: EncounterStatMultipliers;
+  }>;
 };
 
 export type Equipment = {

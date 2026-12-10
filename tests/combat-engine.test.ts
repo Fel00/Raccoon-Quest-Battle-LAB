@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyAction,
+  chooseEnemyAction,
   createBattle,
   defenseMultiplier,
   getProofSources,
@@ -1905,62 +1906,283 @@ describe("combat engine core", () => {
     expect(patient.hp).toBe(120);
   });
 
-  it("caps Besta's Ronco attack and imagination reductions at sixty percent", () => {
-    const state = createBattle({
+  it("expires the Besta do Sonho after two of its turns", () => {
+    const state = startRound(createBattle({
       seed: 1,
       combatants: [
         {
-          id: "hero",
-          name: "Hero",
+          id: "besta",
+          name: "A Besta",
           side: "a",
           maxHp: 1000,
           attack: 100,
-          imagination: 100,
+          imagination: 0,
+          defense: 30,
+          speed: 6,
+          abilities: [{
+            id: "manifestar-sonho",
+            name: "Manifestar Sonho",
+            target: "self",
+            summon: {
+              templates: [{
+                id: "dream-besta",
+                spriteId: "dream-besta",
+                name: "Besta do Sonho",
+                side: "a",
+                maxHp: 200,
+                attack: 0,
+                imagination: 80,
+                defense: 30,
+                speed: 3,
+              }],
+              maxAlive: 1,
+              teamMaxAlive: 1,
+              durationTurns: 2,
+            },
+          }],
+        },
+        {
+          id: "opponent",
+          name: "Oponente",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    }));
+    const beast = state.combatants.find((combatant) => combatant.id === "besta")!;
+    beast.pa = 10;
+    state.queue = [beast.id];
+    state.queueIndex = 0;
+    state.activeId = beast.id;
+    applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "manifestar-sonho" });
+
+    const dream = state.combatants.find((combatant) => combatant.spriteId === "dream-besta")!;
+    expect(dream.summonTurnsRemaining).toBe(2);
+    for (let turn = 0; turn < 2; turn += 1) {
+      dream.pa = 10;
+      state.queue = [dream.id];
+      state.queueIndex = 0;
+      state.activeId = dream.id;
+      applyAction(state, { combatantId: dream.id, kind: "pass" });
+      expect(dream.alive).toBe(turn === 0);
+    }
+    expect(state.events.some((event) =>
+      event.type === "combatant-expired" && event.combatantId === dream.id,
+    )).toBe(true);
+  });
+
+  it("heals for the combined imagination of the dream summon and its owner", () => {
+    const state = startRound(createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "besta",
+          name: "A Besta",
+          side: "a",
+          maxHp: 1000,
+          attack: 100,
+          imagination: 40,
+          defense: 30,
+          speed: 1,
+        },
+        {
+          id: "dream",
+          spriteId: "dream-besta",
+          name: "Besta do Sonho",
+          side: "a",
+          maxHp: 200,
+          attack: 0,
+          imagination: 80,
+          defense: 30,
+          speed: 6,
+          summonOwnerId: "besta",
+          abilities: [{
+            id: "abraco-onirico",
+            name: "Abraço Onírico",
+            target: "ally",
+            heal: { stat: "imagination", ownerStat: "imagination", multiplier: 1.5 },
+          }],
+        },
+        {
+          id: "ally",
+          name: "Aliado",
+          side: "a",
+          maxHp: 500,
+          hp: 100,
+          attack: 10,
+          imagination: 10,
           defense: 0,
           speed: 1,
         },
         {
-          id: "besta-chefe",
-          name: "A Besta",
+          id: "opponent",
+          name: "Oponente",
           side: "b",
-          maxHp: 1966,
-          attack: 60,
-          imagination: 146,
-          defense: 50,
-          speed: 3,
-          passives: ["siege-beast-roar-cap"],
-          abilities: [{
-            id: "ronco-chefe",
-            name: "Ronco",
-            target: "enemies",
-            effects: [
-              { kind: "stat", stat: "attack", amount: -30, percentage: true, turns: 2 },
-              { kind: "stat", stat: "imagination", amount: -30, percentage: true, turns: 2 },
-            ],
-          }],
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
         },
       ],
-    });
-    const hero = state.combatants[0]!;
-    const beast = state.combatants[1]!;
-    beast.pa = 30;
-    for (let roar = 0; roar < 3; roar += 1) {
+    }));
+    const dream = state.combatants.find((combatant) => combatant.id === "dream")!;
+    const ally = state.combatants.find((combatant) => combatant.id === "ally")!;
+    dream.pa = 10;
+    state.queue = [dream.id];
+    state.queueIndex = 0;
+    state.activeId = dream.id;
+
+    applyAction(state, { combatantId: dream.id, kind: "ability", abilityId: "abraco-onirico", targetId: ally.id });
+
+    expect(ally.hp).toBe(280);
+  });
+
+  it.each(["sono-eterno", "sono-eterno-chefe"])(
+    "does not have %s AI attempt a second dream manifestation",
+    (passiveId) => {
+      const state = startRound(createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "hero",
+            name: "Herói",
+            side: "a",
+            maxHp: 1000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+          {
+            id: "besta",
+            name: "A Besta",
+            side: "b",
+            maxHp: 1000,
+            attack: 100,
+            imagination: 0,
+            defense: 30,
+            speed: 6,
+            passives: [passiveId],
+            abilities: [{
+              id: "manifestar-sonho-chefe",
+              name: "Manifestar Sonho",
+              target: "self",
+              summon: {
+                templates: [{
+                  id: "dream-besta",
+                  spriteId: "dream-besta",
+                  name: "Besta do Sonho",
+                  side: "b",
+                  maxHp: 200,
+                  attack: 0,
+                  imagination: 80,
+                  defense: 30,
+                  speed: 3,
+                }],
+                maxAlive: 1,
+                teamMaxAlive: 1,
+                durationTurns: 2,
+              },
+            }],
+          },
+          {
+            id: "dream-existing",
+            spriteId: "dream-besta",
+            name: "Besta do Sonho",
+            side: "b",
+            maxHp: 200,
+            attack: 0,
+            imagination: 80,
+            defense: 30,
+            speed: 3,
+            summonOwnerId: "besta",
+            summonTemplateId: "dream-besta",
+          },
+        ],
+      }));
+      const beast = state.combatants.find((combatant) => combatant.id === "besta")!;
+
+      expect(chooseEnemyAction(state, beast).kind).toBe("pass");
+    },
+  );
+
+  it("can invoke the dream manifestation from Besta's siege damage passive", () => {
+    const summonOutcomes = new Set<boolean>();
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const state = startRound(createBattle({
+        seed,
+        combatants: [
+          {
+            id: "hero",
+            name: "Herói",
+            side: "a",
+            maxHp: 2000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+          {
+            id: "besta",
+            name: "A Besta",
+            side: "b",
+            maxHp: 2000,
+            attack: 20,
+            imagination: 0,
+            defense: 30,
+            speed: 6,
+            passives: ["siege-beast-dream-summon"],
+            abilities: [
+              {
+                id: "hit",
+                name: "Ataque",
+                target: "enemy",
+                power: "physical",
+                multiplier: 1,
+                cannotMiss: true,
+              },
+              {
+                id: "manifestar-sonho-chefe",
+                name: "Manifestar Sonho",
+                target: "self",
+                summon: {
+                  templates: [{
+                    id: "dream-besta",
+                    spriteId: "dream-besta",
+                    name: "Besta do Sonho",
+                    side: "b",
+                    maxHp: 200,
+                    attack: 0,
+                    imagination: 80,
+                    defense: 30,
+                    speed: 3,
+                  }],
+                  maxAlive: 1,
+                  teamMaxAlive: 1,
+                  durationTurns: 2,
+                },
+              },
+            ],
+          },
+        ],
+      }));
+      const beast = state.combatants.find((combatant) => combatant.id === "besta")!;
+      beast.pa = 10;
       state.queue = [beast.id];
       state.queueIndex = 0;
       state.activeId = beast.id;
-      applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "ronco-chefe" });
+      applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "hit", targetId: "hero" });
+      summonOutcomes.add(state.combatants.some((combatant) =>
+        combatant.spriteId === "dream-besta" && combatant.alive,
+      ));
     }
 
-    expect(stat(hero, "attack")).toBe(40);
-    expect(stat(hero, "imagination")).toBe(40);
-    const roncoEffects = hero.effects.filter((effect) =>
-      effect.kind === "stat" && effect.sourceId === "ronco-chefe",
-    );
-    expect(roncoEffects.filter((effect) => effect.stat === "attack")
-      .reduce((sum, effect) => sum + (effect.amount ?? 0), 0)).toBe(-60);
-    expect(roncoEffects.filter((effect) => effect.stat === "imagination")
-      .reduce((sum, effect) => sum + (effect.amount ?? 0), 0)).toBe(-60);
-    expect(roncoEffects.every((effect) => effect.turnsLeft === 2)).toBe(true);
+    expect(summonOutcomes).toEqual(new Set([false, true]));
   });
 
   it("adds Besta's ascension-ten damage bonus to later summons", () => {

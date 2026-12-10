@@ -20,7 +20,7 @@ Estado atual:
 - Fase 4 concluída: regras de montagem de equipes, status finais e modelo editável em memória.
 - Fase 5 implementada: menu de modos, montagem de equipe e combate PvE jogável local.
 - Orientação e template de sprites em [docs/sprite-guide.md](docs/sprite-guide.md).
-- IA avançada, Siege jogável, banco e PvP: ainda não implementados.
+- IA avançada, Siege jogável e banco: ainda não implementados. PvP online oferece salas por convite e busca automática por oponente.
 - No Windows, dê dois cliques em [Start Raccoon Quest.bat](Start%20Raccoon%20Quest.bat) para iniciar o servidor e abrir o navegador. Mantenha a janela do terminal aberta enquanto joga; pressione Ctrl+C para encerrar.
 - Executar testes: `npm test`.
 - Verificar os pacotes TypeScript: `npm run typecheck`.

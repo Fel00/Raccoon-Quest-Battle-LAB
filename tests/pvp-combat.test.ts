@@ -41,4 +41,27 @@ describe("authoritative PvP battle setup", () => {
       endReason: "forfeit",
     });
   });
+
+  it("adds the Besta do Sonho summon to the player's Manifestar Sonho ability", () => {
+    const team = createDefaultTeam("Equipe PvP", "pvp");
+    team.members[1] = { characterId: "besta" };
+    const beast = buildTeamCombatants(team, "a", "host")
+      .find((combatant) => combatant.spriteId === "besta");
+    const manifest = beast?.abilities?.find((ability) => ability.id === "manifestar-sonho");
+
+    expect(manifest?.summon).toMatchObject({
+      maxAlive: 1,
+      teamMaxAlive: 1,
+      durationTurns: 2,
+      templates: [{
+        spriteId: "dream-besta",
+        name: "Besta do Sonho",
+        combatClass: "Aventureiro",
+        maxHp: 200,
+        imagination: 80,
+        defense: 30,
+        speed: 3,
+      }],
+    });
+  });
 });

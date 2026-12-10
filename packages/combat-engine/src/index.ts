@@ -30,6 +30,27 @@ function addEvent(state: BattleState, type: string, payload: Record<string, unkn
     if (attacker) {
       grantCorvusResource(state, attacker.side, payload.power === "physical" ? "gems" : "coins");
     }
+    if (attacker
+      && alive(attacker)
+      && typeof payload.amount === "number"
+      && payload.amount > 0
+      && hasPassive(attacker, "siege-beast-dream-summon")
+      && !state.combatants.some((combatant) =>
+        combatant.side === attacker.side && combatant.spriteId === "dream-besta" && alive(combatant),
+      )) {
+      const summonAbility = attacker.abilities.find((ability) => ability.id === "manifestar-sonho-chefe");
+      if (summonAbility?.summon) {
+        const chance = roll(state.rng, 0.5);
+        state.rng = chance.state;
+        if (chance.hit) {
+          addSummonedCombatants(state, attacker, summonAbility);
+          addEvent(state, "passive-triggered", {
+            combatantId: attacker.id,
+            passiveId: "siege-beast-dream-summon",
+          });
+        }
+      }
+    }
   } else if (type === "healed") {
     const healer = state.combatants.find((combatant) => combatant.id === payload.healerId);
     if (healer) grantCorvusResource(state, healer.side, "gems");
@@ -364,6 +385,7 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     summonOwnerId: setup.summonOwnerId,
     summonSourceId: setup.summonSourceId,
     summonTemplateId: setup.summonTemplateId,
+    summonTurnsRemaining: setup.summonDurationTurns,
   };
 }
 
@@ -499,6 +521,7 @@ function addSummonedCombatants(state: BattleState, actor: CombatantState, abilit
       summonOwnerId: actor.id,
       summonSourceId: sourceId,
       summonTemplateId: template.spriteId ?? template.id,
+      summonDurationTurns: summon.durationTurns,
     });
     if (state.combatants.some((combatant) =>
       combatant.side === summoned.side && hasPassive(combatant, "siege-beast-team-damage"),
@@ -1731,40 +1754,6 @@ function applyCombatEffect(
       rounds: effect.rounds === undefined ? undefined : effect.rounds + 1,
     }
     : effect;
-  if (sourceId === "ronco-chefe"
-    && sourceCombatant
-    && hasPassive(sourceCombatant, "siege-beast-roar-cap")
-    && adjustedEffect.kind === "stat"
-    && (adjustedEffect.stat === "attack" || adjustedEffect.stat === "imagination")
-    && adjustedEffect.percentage
-    && (adjustedEffect.amount ?? 0) < 0) {
-    const existing = combatant.effects.filter((current) =>
-      current.kind === "stat"
-      && current.stat === adjustedEffect.stat
-      && current.sourceId === sourceId
-      && current.percentage,
-    );
-    const currentReduction = existing.reduce((sum, current) => sum + Math.max(0, -(current.amount ?? 0)), 0);
-    const remainingReduction = Math.max(0, 60 - currentReduction);
-    if (remainingReduction === 0) {
-      for (const current of existing) {
-        current.turnsLeft = adjustedEffect.turns;
-        current.roundsLeft = adjustedEffect.rounds;
-      }
-      return existing[0] ?? null;
-    }
-    return applyEffect(
-      combatant,
-      {
-        ...adjustedEffect,
-        amount: -Math.min(remainingReduction, Math.abs(adjustedEffect.amount ?? 0)),
-        turns: adjustedEffect.turns ?? 2,
-      },
-      round,
-      sourceId,
-      sequence,
-    );
-  }
   if (adjustedEffect.kind === "stun" && hasPassive(combatant, "teimosia")) {
     const resistance = roll(state.rng, 0.5);
     state.rng = resistance.state;
@@ -2047,6 +2036,16 @@ function endOfActorAction(
   actor.effects = actor.effects.filter((effect) =>
     effect.turnsLeft === undefined || effect.turnsLeft > 0,
   );
+  if (actor.summonTurnsRemaining !== undefined) {
+    actor.summonTurnsRemaining -= 1;
+    if (actor.summonTurnsRemaining <= 0 && alive(actor)) {
+      actor.hp = 0;
+      actor.alive = false;
+      actor.pa = 0;
+      addEvent(state, "combatant-expired", { combatantId: actor.id, reason: "summon-duration" });
+      removeKOs(state);
+    }
+  }
   if (actor.neutralizeStatusModsAfterNextAction) {
     actor.effects = actor.effects.filter((effect) =>
       effect.kind !== "stat" || isSerpentVisorEffect(effect),
@@ -2971,6 +2970,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const critical = roll(state.rng, targetCritChance);
           state.rng = critical.state;
           criticalHit ||= critical.hit;
+          if (critical.hit && ability.criticalHealFractionOfMaxHp) {
+            heal(state, actor, actor.maxHp * ability.criticalHealFractionOfMaxHp, actor);
+          }
           if (critical.hit && hasEquipment(actor, "olhos-serpente")) {
             actor.pa += 4;
             addEvent(state, "pa-gained", {
@@ -3566,8 +3568,15 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
       if (ability.heal) {
         const baseStat = ability.heal.stat;
-        const healAmount = (ability.heal.flat ?? 0) +
-          ((baseStat ? fieldStat(state, actor, baseStat) : 0) * (ability.heal.multiplier ?? 0));
+        const owner = actor.summonOwnerId
+          ? state.combatants.find((combatant) => combatant.id === actor.summonOwnerId)
+          : undefined;
+        const multiplier = ability.heal.multiplier ?? 0;
+        const healAmount = (ability.heal.flat ?? 0)
+          + (baseStat ? fieldStat(state, actor, baseStat) * multiplier : 0)
+          + (ability.heal.ownerStat && owner
+            ? fieldStat(state, owner, ability.heal.ownerStat) * multiplier
+            : 0);
         heal(state, target, healAmount, actor);
       }
       if (ability.healFractionOfMaxHp) {

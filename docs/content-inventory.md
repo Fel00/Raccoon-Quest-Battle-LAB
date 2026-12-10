@@ -4,7 +4,7 @@ Fonte: `docs/source/RACCOON QUEST.pdf`. Nada aqui foi inventado para preencher l
 
 DLC: o PDF não tem seção de DLC. Este inventário é o jogo base inteiro que o documento contém.
 
-Encontros prontos (quantos inimigos entram juntos, e com quais consumíveis) não estão no PDF. Ver P-22.
+Encontros prontos (quantos inimigos entram juntos, e com quais consumíveis) não estão no PDF. Ver P-22. Os cenários implementados para o quadro ficam em `packages/game-data/src/encounters.ts`; os desafios diários e seus modificadores rotativos em dois desafios sobrepostos e oito encontros por dia ficam em `packages/game-data/src/dailyChallenges.ts`.
 
 ---
 

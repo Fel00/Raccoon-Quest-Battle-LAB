@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/combatai.ts","./src/combatabilities.ts","./src/main.tsx","./src/vite-env.d.ts","./src/multiplayer/multiplayerclient.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/combatai.ts","./src/combatabilities.ts","./src/main.tsx","./src/savedteams.ts","./src/vite-env.d.ts","./src/multiplayer/multiplayerclient.ts"],"version":"5.9.3"}
