@@ -166,4 +166,29 @@ describe("game data catalog", () => {
     expect(companions[barthIndex - 1]?.id).toBe("oswaldo");
     expect(companions[barthIndex + 1]?.id).toBe("bass");
   });
+
+  it("adds the Besta do Sonho summon to Besta's selectable details", () => {
+    const beast = companions.find((character) => character.id === "besta");
+
+    expect(beast?.abilities[0]).toMatchObject({
+      id: "manifestar-sonho",
+      name: "Manifestar Sonho",
+    });
+    expect(beast?.summon).toMatchObject({
+      name: "Besta do Sonho",
+      spriteId: "dream-besta",
+      class: "Aventureiro",
+      stats: { hp: 200, attack: 0, imagination: 80, defense: 30, speed: 3 },
+    });
+    expect(beast?.summon?.abilities.map((ability) => ability.name)).toEqual([
+      "Lâmina do Pesadelo",
+      "Abraço Onírico",
+    ]);
+
+    const siegeBeast = siegeBosses.find((boss) => boss.id === "besta-siege");
+    expect(siegeBeast?.ascensions.find((ascension) => ascension.level === 3)?.description)
+      .toContain("50% de chance de invocar uma manifestação onírica");
+    expect(siegeBeast?.ascensions.find((ascension) => ascension.level === 10)?.description)
+      .toContain("dura 6 turnos e tem 750 de Vida");
+  });
 });

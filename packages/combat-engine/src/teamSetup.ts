@@ -90,6 +90,35 @@ export function corvusHiringSummon(side: SideId): NonNullable<AbilityDef["summon
   };
 }
 
+export function dreamBeastSummon(side: SideId): NonNullable<AbilityDef["summon"]> {
+  const dreamBeast = findCharacter("besta")?.summon;
+  if (!dreamBeast) throw new Error("Missing summon data in game catalog: Besta do Sonho");
+  const abilities = dreamBeast.abilities.flatMap((ability) => {
+    const combatAbility = toCombatAbility(ability);
+    return combatAbility ? [combatAbility] : [];
+  });
+  return {
+    templates: [{
+      id: dreamBeast.spriteId,
+      spriteId: dreamBeast.spriteId,
+      name: dreamBeast.name,
+      side,
+      combatClass: dreamBeast.class,
+      maxHp: dreamBeast.stats.hp,
+      attack: dreamBeast.stats.attack,
+      imagination: dreamBeast.stats.imagination,
+      defense: dreamBeast.stats.defense,
+      speed: dreamBeast.stats.speed,
+      precision: dreamBeast.stats.precision,
+      critRate: dreamBeast.stats.critRate,
+      abilities,
+    }],
+    maxAlive: 1,
+    teamMaxAlive: 1,
+    durationTurns: 2,
+  };
+}
+
 export function buildPlayerCombatant(
   member: ResolvedTeam["members"][number],
   side: SideId,
@@ -122,6 +151,7 @@ export function buildPlayerCombatant(
     const combatAbility = toCombatAbility(ability);
     if (!combatAbility) return [];
     if (ability.id === "contratacao") combatAbility.summon = corvusHiringSummon(side);
+    if (ability.id === "manifestar-sonho") combatAbility.summon = dreamBeastSummon(side);
     if (isPip && member.hatId === "boina-vovo" && ability.id === "mochila-suprimentos") {
       combatAbility.heal = { stat: "imagination", multiplier: 2 };
     }

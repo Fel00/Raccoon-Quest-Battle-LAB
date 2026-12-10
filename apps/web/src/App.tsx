@@ -5,6 +5,7 @@ import {
   chooseEnemyAction,
   corvusHiringSummon,
   createBattle,
+  dreamBeastSummon,
   getProofSources,
   paGain,
   previewNextTurns,
@@ -276,6 +277,8 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
       return entry("perdeu o turno por Atordoamento.", event.combatantId);
     case "combatant-summoned":
       return entry(`invocou ${String(event.name ?? "um aliado")}.`, event.combatantId);
+    case "combatant-expired":
+      return entry("desapareceu ao fim da duração da manifestação.", event.combatantId);
     default:
       return null;
   }
@@ -483,6 +486,9 @@ function buildCombatantSetup(
     if (!combatAbility) return [];
     if (enableSummons && source.id === "contratacao") {
       combatAbility.summon = corvusHiringSummon(side);
+    } else if (enableSummons
+      && (source.id === "manifestar-sonho" || source.id === "manifestar-sonho-chefe")) {
+      combatAbility.summon = dreamBeastSummon(side);
     } else if (enableSummons && source.id === "chamar-reforcos") {
       const templates = ["castor-serrador", "castor-engenheiro"].map((id) => {
         const record = findCharacterRecord(id);
@@ -701,20 +707,13 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (has(12)) bossPassives.push("siege-below-half-pa");
     if (has(13)) bossPassives.push("siege-protect-oswaldo");
     if (has(3)) {
-      bossPassives.push("siege-bat-hp-500");
+      bossPassives.push("siege-bat-hp-500", "siege-beast-dream-summon");
       bossCombatant.maxHp += 500;
       bossCombatant.hp = bossCombatant.maxHp;
       for (const ally of allies.filter((combatant) => combatant.spriteId === "morcego-vampiro")) {
         ally.maxHp += 500;
         ally.hp = ally.maxHp;
       }
-      alterAbility("ronco-chefe", (ability) => ({
-        ...ability,
-        effects: [
-          ...(ability.effects?.map((effect) => ({ ...effect, amount: -30 })) ?? []),
-          { kind: "stat", stat: "imagination", amount: -30, percentage: true, turns: 4 },
-        ],
-      }));
     }
     if (has(5)) bossPassives.push("siege-bat-cap-4");
     if (has(2)) alterAbility("garra-fera-chefe", (ability) => ({
@@ -739,9 +738,17 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       effects: [{ kind: "bleed" }],
     });
     if (has(10)) {
-      alterAbility("ronco-chefe", (ability) => ({
+      alterAbility("manifestar-sonho-chefe", (ability) => ({
         ...ability,
-        effects: ability.effects?.map((effect) => ({ ...effect, turns: 2 })),
+        summon: ability.summon && {
+          ...ability.summon,
+          durationTurns: 6,
+          templates: ability.summon.templates.map((template) => ({
+            ...template,
+            maxHp: 750,
+            hp: 750,
+          })),
+        },
       }));
     }
     if (has(11)) bossPassives.push("siege-beast-team-bleed");
@@ -756,7 +763,6 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     bossPassives.push(
       "siege-beast-team-damage",
       "siege-beast-bleed-heal-reduction",
-      "siege-beast-roar-cap",
     );
   }
 
@@ -1137,9 +1143,12 @@ function CatalogPicker({
               <>
                 <div className="build-character-information">
                   <header className="build-character-identity">
-                    <p className="eyebrow">Espécie · {character.race}</p>
-                    <h3>{character.name}</h3>
-                    <p>{character.class}</p>
+                    <Sprite id={character.id} name={character.name} />
+                    <div className="build-character-identity-copy">
+                      <p className="eyebrow">Espécie · {character.race}</p>
+                      <h3>{character.name}</h3>
+                      <p>{character.class}</p>
+                    </div>
                   </header>
                   <p className="build-character-profile">{character.profile}</p>
                   <section className="build-character-stats">
@@ -1194,9 +1203,35 @@ function CatalogPicker({
                       </div>
                     </section>
                   )}
-                </div>
-                <div className="build-character-hero">
-                  <Sprite id={character.id} name={character.name} />
+                  {character.summon && (
+                    <section className="build-character-transformation" aria-label={`Summon: ${character.summon.name}`}>
+                      <header>
+                        <Sprite id={character.summon.spriteId} name={character.summon.name} />
+                        <div>
+                          <span>Summon</span>
+                          <h4>{character.summon.name}</h4>
+                          <small>{character.summon.race} · {character.summon.class}</small>
+                        </div>
+                      </header>
+                      <p className="build-transformation-trigger">
+                        Invocado por {character.abilities.find((ability) => ability.id === "manifestar-sonho")?.name}.
+                      </p>
+                      <p>{character.summon.profile}</p>
+                      <div className="build-transformation-stats">
+                        {Object.entries(character.summon.stats).map(([stat, value]) => (
+                          <span key={stat}>{transformationStatLabels[stat] ?? stat}<strong>{value}</strong></span>
+                        ))}
+                      </div>
+                      <div className="build-transformation-abilities">
+                        {character.summon.abilities.map((ability) => (
+                          <article key={ability.id}>
+                            <strong>{ability.name}</strong>
+                            <p>{ability.description}</p>
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </div>
               </>
             ) : (

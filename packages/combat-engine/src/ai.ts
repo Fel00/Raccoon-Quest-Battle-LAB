@@ -61,6 +61,31 @@ function hasTransferableDebuff(combatant: CombatantState): boolean {
   );
 }
 
+function chooseDreamManifestation(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  const alreadySummoned = state.combatants.some((combatant) =>
+    combatant.side === enemy.side
+    && combatant.spriteId === "dream-besta"
+    && combatant.alive
+    && combatant.hp > 0,
+  );
+  if (alreadySummoned) return null;
+
+  const ability = enemy.abilities.find((candidate) =>
+    candidate.summon?.templates.some((template) =>
+      (template.spriteId ?? template.id) === "dream-besta",
+    ),
+  );
+  if (!ability) return null;
+
+  const action: PlayerAction = {
+    combatantId: enemy.id,
+    kind: "ability",
+    abilityId: ability.id,
+    targetId: ability.target === "self" ? enemy.id : undefined,
+  };
+  return isLegalAction(state, action) ? action : null;
+}
+
 type AbilityChoice = {
   ability: CombatantState["abilities"][number];
   target: CombatantState | undefined;
@@ -489,6 +514,8 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       && previousTurns % 2 === 1) {
       return { combatantId: enemy.id, kind: "pass" };
     }
+    const dreamAction = chooseDreamManifestation(state, enemy);
+    if (dreamAction) return dreamAction;
 
     const opponents = state.combatants.filter((combatant) =>
       combatant.side !== enemy.side
@@ -708,8 +735,14 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       : 0;
     if (ability.target === "enemies") score *= Math.max(targets.length, 1);
     if (ability.heal || ability.healFractionOfMaxHp) {
+      const owner = enemy.summonOwnerId
+        ? state.combatants.find((combatant) => combatant.id === enemy.summonOwnerId)
+        : undefined;
       const healAmount = (ability.heal?.flat ?? 0)
         + (ability.heal?.stat ? stat(enemy, ability.heal.stat) * (ability.heal.multiplier ?? 0) : 0)
+        + (ability.heal?.ownerStat && owner
+          ? stat(owner, ability.heal.ownerStat) * (ability.heal.multiplier ?? 0)
+          : 0)
         + enemy.maxHp * (ability.healFractionOfMaxHp ?? 0);
       const missingHp = targets.reduce((sum, target) => sum + Math.max(0, target.maxHp - target.hp), 0);
       score += Math.min(healAmount * Math.max(targets.length, 1), missingHp) * 2;

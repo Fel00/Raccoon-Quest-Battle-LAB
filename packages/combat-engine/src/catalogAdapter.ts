@@ -357,13 +357,21 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     heal: { stat: "imagination", multiplier: 1 },
     selfEffects: [{ kind: "stat", stat: "imagination", amount: -15, turns: 2 }],
   },
-  ronco: {
-    target: "enemies",
-    effects: [{ kind: "stat", stat: "attack", amount: -10, percentage: true, turns: 4 }],
+  "manifestar-sonho": {
+    target: "self",
   },
-  "ronco-chefe": {
-    target: "enemies",
-    effects: [{ kind: "stat", stat: "attack", amount: -10, percentage: true, turns: 4 }],
+  "manifestar-sonho-chefe": {
+    target: "self",
+  },
+  "lamina-pesadelo": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+    effects: [{ kind: "bleed", turns: 2 }],
+  },
+  "abraco-onirico": {
+    target: "ally",
+    heal: { stat: "imagination", ownerStat: "imagination", multiplier: 1.5 },
   },
   "garra-fera": {
     target: "enemy",

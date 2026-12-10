@@ -82,7 +82,12 @@ export interface AbilityDef {
   precisionCannotBeReduced?: boolean;
   /** Fração da defesa, já somada em pontos, que este golpe remove antes do teto. R-L20. */
   defenseReduction?: number;
-  heal?: { flat?: number; stat?: "attack" | "imagination" | "defense" | "speed"; multiplier?: number };
+  heal?: {
+    flat?: number;
+    stat?: "attack" | "imagination" | "defense" | "speed";
+    ownerStat?: "attack" | "imagination" | "defense" | "speed";
+    multiplier?: number;
+  };
   effects?: EffectDef[];
   selfEffects?: EffectDef[];
   conditionalMultiplier?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
@@ -142,6 +147,7 @@ export interface AbilityDef {
     maxAlivePerTemplate?: number;
     summonEachTemplate?: boolean;
     teamMaxAlive?: number;
+    durationTurns?: number;
     initialEffects?: EffectDef[];
   };
 }
@@ -197,6 +203,7 @@ export interface CombatantSetup {
   summonOwnerId?: string;
   summonSourceId?: string;
   summonTemplateId?: string;
+  summonDurationTurns?: number;
   startingEffects?: EffectDef[];
 }
 
@@ -276,6 +283,7 @@ export interface CombatantState {
   summonOwnerId?: string;
   summonSourceId?: string;
   summonTemplateId?: string;
+  summonTurnsRemaining?: number;
 }
 
 export type Phase = "round-start" | "awaiting" | "ended";
