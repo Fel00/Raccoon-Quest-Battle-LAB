@@ -559,7 +559,7 @@ export const enemies: Enemy[] = [
   enemy("morcego-vampiro", "Morcego Vampiro", "Morcego", "Ladino", "Aplica sangramento e Escondido.", 580, 62, 18, 20, 6, "Floresta",
     [ability("sugador-sangue", "Sugador de Sangue", "0.5x físico e sangramento por 2 turnos."),
     ability("eco-localizador", "Eco Localizador", "Fica escondido até o próximo turno.")], 31),
-  enemy("cervo-guardiao", "Cervo Guardião", "Cervo", "Guerreiro", "Protetor da floresta.", 550, 96, 95, 45, 3, "Floresta",
+  enemy("cervo-guardiao", "Cervo Guardião", "Cervo", "Guerreiro", "Protetor da floresta.", 750, 96, 95, 45, 4, "Floresta",
     [ability("galhada-poderosa", "Galhada Poderosa", "1.5x dano físico."),
     ability("postura-defesa", "Postura de Defesa", "Ameaça e +20 Defesa por 2 turnos."),
     ability("carga-cervo", "Carga", "2x dano físico e atordoamento próprio.")], 32),

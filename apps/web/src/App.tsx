@@ -2913,7 +2913,7 @@ function App() {
                           <span className="expedition-pin" aria-hidden="true" />
                           <div className="expedition-slip-meta">
                             <span className="expedition-slip-kind">
-                              {encounter.dailyChallenge ? "Desafio diário · janela de 2 dias" : "Relatório de campo"}
+                              {encounter.dailyChallenge ? "Desafio diário" : "Relatório de campo"}
                             </span>
                             <span className="expedition-difficulty">{encounter.difficulty}</span>
                           </div>
@@ -2971,7 +2971,7 @@ function App() {
                   <div className="expedition-inspector-header">
                     <div>
                       <p className="eyebrow">
-                        {selectedEncounter.dailyChallenge ? "Desafio diário · janela de 2 dias" : "Relatório de expedição"}
+                        {selectedEncounter.dailyChallenge ? "Desafio diário" : "Relatório de expedição"}
                       </p>
                       <span className="expedition-inspector-difficulty">{selectedEncounter.difficulty}</span>
                     </div>
@@ -2992,13 +2992,13 @@ function App() {
                   <p className="expedition-inspector-description">{selectedEncounter.description}</p>
                   {(selectedEncounter.statusMultipliers
                     || dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id)) && (
-                    <p className="expedition-modifier-note">
-                      Modificadores de hoje: {encounterMultiplierLabel(mergeEncounterMultipliers(
-                        selectedEncounter.statusMultipliers,
-                        dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id),
-                      ))}
-                    </p>
-                  )}
+                      <p className="expedition-modifier-note">
+                        Modificadores de hoje: {encounterMultiplierLabel(mergeEncounterMultipliers(
+                          selectedEncounter.statusMultipliers,
+                          dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id),
+                        ))}
+                      </p>
+                    )}
                   <div className="expedition-enemy-heading">
                     <h3>Criaturas avistadas</h3>
                     <span>{selectedEncounter.opponentIds.length} no total</span>
@@ -4026,7 +4026,7 @@ function CombatScreen({
                         : battle.endReason === "forfeit" ? "Vitória por desistência" : "Derrota"}
                 </strong>
                 <button className="primary" type="button" onClick={onExit}>
-                  {isPvp ? "Voltar à sala" : "Voltar à equipe"}
+                  {isPvp ? "Voltar à sala" : "Voltar"}
                 </button>
               </>
             )}
@@ -4107,232 +4107,232 @@ function CombatScreen({
                 </div>
                 {active && <span className="command-pa">{active.pa} PA disponíveis</span>}
               </div>
-            {isPvp && pvpError && <p className="pvp-error" role="alert">{pvpError}</p>}
-            {isPvp && !canAct && active && (
-              <p className="pvp-turn-wait" aria-live="polite">
-                {isSpectator ? `Assistindo à ação de ${active.name}…` : `Aguardando a ação de ${active.name}…`}
-              </p>
-            )}
-            {(!isPvp || canAct)
-              && active?.side === playerSide
-              && !automaticCorvusSummon
-              && !active.passives.includes("sono-eterno")
-              && !active.passives.includes("sono-eterno-chefe") ? (
-              <>
-                {pendingAttack ? (
-                  pendingAttackTarget?.alive
-                    && !pendingAttackTarget.effects.some((effect) => effect.kind === "hidden") ? (
-                    <button
-                      className="prepared-attack-button"
-                      type="button"
-                      onClick={() => applyAction(pendingAttack.abilityId, pendingAttack.targetId)}
-                    >
-                      Atacar {pendingAttackTarget.name} (ataque preparado)
-                    </button>
-                  ) : (
-                    <>
-                      <span>O alvo do ataque preparado não pode mais ser atingido.</span>
-                      <button className="target-cancel-button" type="button" onClick={() => applyAction(null)}>
-                        Cancelar ataque preparado
+              {isPvp && pvpError && <p className="pvp-error" role="alert">{pvpError}</p>}
+              {isPvp && !canAct && active && (
+                <p className="pvp-turn-wait" aria-live="polite">
+                  {isSpectator ? `Assistindo à ação de ${active.name}…` : `Aguardando a ação de ${active.name}…`}
+                </p>
+              )}
+              {(!isPvp || canAct)
+                && active?.side === playerSide
+                && !automaticCorvusSummon
+                && !active.passives.includes("sono-eterno")
+                && !active.passives.includes("sono-eterno-chefe") ? (
+                <>
+                  {pendingAttack ? (
+                    pendingAttackTarget?.alive
+                      && !pendingAttackTarget.effects.some((effect) => effect.kind === "hidden") ? (
+                      <button
+                        className="prepared-attack-button"
+                        type="button"
+                        onClick={() => applyAction(pendingAttack.abilityId, pendingAttack.targetId)}
+                      >
+                        Atacar {pendingAttackTarget.name} (ataque preparado)
                       </button>
-                    </>
-                  )
-                ) : !pendingTargetAbility && active.abilities.map((ability) => {
-                  const belowHealthThreshold = ability.useBelowHealthFraction === undefined
-                    || active.hp / active.maxHp < ability.useBelowHealthFraction;
-                  const cooldownUntil = active.abilityReadyRounds[ability.id] ?? 0;
-                  const onCooldown = cooldownUntil > battle.round;
-                  const cost = ability.cost ?? 10;
-                  const lowPa = active.pa < cost;
-                  const flaskCanCoverCost = active.passives.includes("setup-laboratorio") && active.extraFlasks > 0;
-                  const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
-                  const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
-                  const targetLabels = {
-                    enemy: "um inimigo",
-                    ally: "um aliado",
-                    any: "qualquer combatente",
-                    self: "si mesmo",
-                    enemies: "todos os inimigos",
-                    allies: "todos os aliados",
-                    none: "sem alvo",
-                  };
-                  const effectLabels: Record<string, string> = {
-                    bleed: "Sangramento",
-                    stun: "Atordoamento",
-                    hidden: "Escondido",
-                    guard: "Proteção",
-                    "damage-immunity": "Imunidade a dano",
-                    corrosion: "Corrosão",
-                    instability: "Instabilidade",
-                    "serpent-mark": "Marca da Serpente",
-                    cooperation: "Cooperação",
-                    "grand-band": "Uma banda grandiosa",
-                    "rules-of-pip": "Regras de Pip",
-                    camouflage: "Camuflagem",
-                    "imagination-defense": "Defesa usa Imaginação",
-                    "imaginary-barrier": "Barreira Imaginária",
-                    "next-damage-reduction": "Redução de dano",
-                    "stun-immunity": "Imunidade a Atordoamento",
-                    "ability-seal": "Bloqueio de habilidade",
-                    malediction: "Maldição",
-                    "healing-reduction": "Redução de cura",
-                    "hidden-immunity": "Imunidade a Escondido",
-                    evasion: "Evasão",
-                    "physical-reflection": "Reflexão física",
-                    witness: "Testemunha",
-                    "scene-swap-tragedy": "Troca de Cena: Tragédia",
-                    "scene-swap-comedy": "Troca de Cena: Comédia",
-                    stat: "Alteração de atributo",
-                  };
-                  const effectDescriptions = [...(ability.effects ?? []), ...(ability.selfEffects ?? [])]
-                    .map((effect) => {
-                      const effectName = effectLabels[effect.kind] ?? effect.kind;
-                      const amount = effect.amount === undefined
+                    ) : (
+                      <>
+                        <span>O alvo do ataque preparado não pode mais ser atingido.</span>
+                        <button className="target-cancel-button" type="button" onClick={() => applyAction(null)}>
+                          Cancelar ataque preparado
+                        </button>
+                      </>
+                    )
+                  ) : !pendingTargetAbility && active.abilities.map((ability) => {
+                    const belowHealthThreshold = ability.useBelowHealthFraction === undefined
+                      || active.hp / active.maxHp < ability.useBelowHealthFraction;
+                    const cooldownUntil = active.abilityReadyRounds[ability.id] ?? 0;
+                    const onCooldown = cooldownUntil > battle.round;
+                    const cost = ability.cost ?? 10;
+                    const lowPa = active.pa < cost;
+                    const flaskCanCoverCost = active.passives.includes("setup-laboratorio") && active.extraFlasks > 0;
+                    const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
+                    const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
+                    const targetLabels = {
+                      enemy: "um inimigo",
+                      ally: "um aliado",
+                      any: "qualquer combatente",
+                      self: "si mesmo",
+                      enemies: "todos os inimigos",
+                      allies: "todos os aliados",
+                      none: "sem alvo",
+                    };
+                    const effectLabels: Record<string, string> = {
+                      bleed: "Sangramento",
+                      stun: "Atordoamento",
+                      hidden: "Escondido",
+                      guard: "Proteção",
+                      "damage-immunity": "Imunidade a dano",
+                      corrosion: "Corrosão",
+                      instability: "Instabilidade",
+                      "serpent-mark": "Marca da Serpente",
+                      cooperation: "Cooperação",
+                      "grand-band": "Uma banda grandiosa",
+                      "rules-of-pip": "Regras de Pip",
+                      camouflage: "Camuflagem",
+                      "imagination-defense": "Defesa usa Imaginação",
+                      "imaginary-barrier": "Barreira Imaginária",
+                      "next-damage-reduction": "Redução de dano",
+                      "stun-immunity": "Imunidade a Atordoamento",
+                      "ability-seal": "Bloqueio de habilidade",
+                      malediction: "Maldição",
+                      "healing-reduction": "Redução de cura",
+                      "hidden-immunity": "Imunidade a Escondido",
+                      evasion: "Evasão",
+                      "physical-reflection": "Reflexão física",
+                      witness: "Testemunha",
+                      "scene-swap-tragedy": "Troca de Cena: Tragédia",
+                      "scene-swap-comedy": "Troca de Cena: Comédia",
+                      stat: "Alteração de atributo",
+                    };
+                    const effectDescriptions = [...(ability.effects ?? []), ...(ability.selfEffects ?? [])]
+                      .map((effect) => {
+                        const effectName = effectLabels[effect.kind] ?? effect.kind;
+                        const amount = effect.amount === undefined
+                          ? ""
+                          : ` ${effect.amount}${effect.percentage ? "%" : ""}`;
+                        const statName = effect.stat ? ` ${effect.stat}` : "";
+                        const duration = effect.turns !== undefined
+                          ? ` · ${effect.turns} turno(s)`
+                          : effect.rounds !== undefined ? ` · ${effect.rounds} rodada(s)` : "";
+                        return `${effectName}${statName}${amount}${duration}`;
+                      });
+                    const additionalEffects = [
+                      ability.heal
+                        ? `Cura${ability.heal.flat === undefined ? "" : ` ${ability.heal.flat}`}${ability.heal.stat
+                          ? ` + ${ability.heal.multiplier ?? 1}× ${ability.heal.stat}`
+                          : ""}`
+                        : "",
+                      ability.healFractionOfMaxHp === undefined
                         ? ""
-                        : ` ${effect.amount}${effect.percentage ? "%" : ""}`;
-                      const statName = effect.stat ? ` ${effect.stat}` : "";
-                      const duration = effect.turns !== undefined
-                        ? ` · ${effect.turns} turno(s)`
-                        : effect.rounds !== undefined ? ` · ${effect.rounds} rodada(s)` : "";
-                      return `${effectName}${statName}${amount}${duration}`;
-                    });
-                  const additionalEffects = [
-                    ability.heal
-                      ? `Cura${ability.heal.flat === undefined ? "" : ` ${ability.heal.flat}`}${ability.heal.stat
-                        ? ` + ${ability.heal.multiplier ?? 1}× ${ability.heal.stat}`
-                        : ""}`
-                      : "",
-                    ability.healFractionOfMaxHp === undefined
-                      ? ""
-                      : `Cura ${Math.round(ability.healFractionOfMaxHp * 100)}% da Vida máxima`,
-                    ability.gainPA ? `Ganha ${ability.gainPA} PA` : "",
-                    ability.paDrain ? `Remove ${ability.paDrain} PA do alvo` : "",
-                    ability.selfDamageFraction
-                      ? `Causa ${Math.round(ability.selfDamageFraction * 100)}% da própria Vida em dano`
-                      : "",
-                    ability.summon
-                      ? `Invoca ${ability.summon.count ?? ability.summon.templates.length} combatente(s)`
-                      : "",
-                    ability.prepareNextAttackArea ? "Prepara o próximo ataque em área" : "",
-                  ].filter(Boolean);
-                  const tooltip = [
-                    ability.name,
-                    source?.description ?? ability.description,
-                    `Custo: ${cost} PA`,
-                    `Alvo: ${targetLabels[ability.target]}`,
-                    effectDescriptions.length + additionalEffects.length > 0
-                      ? `Efeitos: ${[...effectDescriptions, ...additionalEffects].join("; ")}`
-                      : "",
-                    ability.cooldownRounds
-                      ? `Recarga após uso: ${ability.cooldownRounds} rodada(s)`
-                      : "",
-                    ability.useBelowHealthFraction !== undefined
-                      ? `Condição: Vida abaixo de ${Math.round(ability.useBelowHealthFraction * 100)}%`
-                      : "",
-                    ability.targetMustHaveEffect
-                      ? `Alvo precisa ter: ${effectLabels[ability.targetMustHaveEffect] ?? ability.targetMustHaveEffect}`
-                      : "",
-                    ability.targetMustHaveClass ? `Alvo da classe: ${ability.targetMustHaveClass}` : "",
-                    ability.targetSpeedGreaterThanActor ? "Alvo precisa ser mais rápido que o usuário" : "",
-                    ability.ignoreThreat ? "Ignora o efeito de Ameaça ao escolher alvos" : "",
-                    ability.canTargetHidden ? "Pode atingir personagens Escondidos" : "",
-                    onCooldown ? `Indisponível: recarga de ${cooldownUntil - battle.round} rodada(s)` : "",
-                    !belowHealthThreshold
-                      ? `Indisponível: requer Vida abaixo de ${Math.round((ability.useBelowHealthFraction ?? 0) * 100)}%`
-                      : "",
-                    lowPa
-                      ? flaskCanCoverCost
-                        ? `PA insuficiente; pode consumir 1 frasco extra (${active.extraFlasks} disponível(is))`
-                        : `PA insuficiente: ${active.pa}/${cost}`
-                      : "",
-                  ].filter(Boolean).join("\n");
-                  return (
-                    <button
-                      className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
-                      key={ability.id}
-                      type="button"
-                      disabled={!belowHealthThreshold || onCooldown}
-                      title={tooltip}
-                      onClick={() => {
-                        if (hasTarget) setPendingTargetAbilityId(ability.id);
-                        else applyAction(ability.id, ability.target === "self" ? active.id : undefined);
-                      }}
-                    >
-                      <span className={`skill-icon ${ability.power ?? ability.target}`} aria-hidden="true">
-                        {ability.power === "physical"
-                          ? "⚔"
-                          : ability.power === "imaginary"
-                            ? "✦"
-                            : ability.heal || ability.target === "ally" || ability.target === "allies"
-                              ? "✚"
-                              : ability.summon ? "◈" : "◆"}
-                      </span>
-                      <span className="skill-name">{ability.name}</span>
-                      <small className="skill-cost">
-                        {onCooldown ? `⌛ ${cooldownUntil - battle.round} rodada(s)` : `${cost} PA`}
-                      </small>
-                      {lowPa && <small className="skill-pa-shortage">{flaskCanCoverCost ? "Frasco disponível" : "PA insuficiente"}</small>}
+                        : `Cura ${Math.round(ability.healFractionOfMaxHp * 100)}% da Vida máxima`,
+                      ability.gainPA ? `Ganha ${ability.gainPA} PA` : "",
+                      ability.paDrain ? `Remove ${ability.paDrain} PA do alvo` : "",
+                      ability.selfDamageFraction
+                        ? `Causa ${Math.round(ability.selfDamageFraction * 100)}% da própria Vida em dano`
+                        : "",
+                      ability.summon
+                        ? `Invoca ${ability.summon.count ?? ability.summon.templates.length} combatente(s)`
+                        : "",
+                      ability.prepareNextAttackArea ? "Prepara o próximo ataque em área" : "",
+                    ].filter(Boolean);
+                    const tooltip = [
+                      ability.name,
+                      source?.description ?? ability.description,
+                      `Custo: ${cost} PA`,
+                      `Alvo: ${targetLabels[ability.target]}`,
+                      effectDescriptions.length + additionalEffects.length > 0
+                        ? `Efeitos: ${[...effectDescriptions, ...additionalEffects].join("; ")}`
+                        : "",
+                      ability.cooldownRounds
+                        ? `Recarga após uso: ${ability.cooldownRounds} rodada(s)`
+                        : "",
+                      ability.useBelowHealthFraction !== undefined
+                        ? `Condição: Vida abaixo de ${Math.round(ability.useBelowHealthFraction * 100)}%`
+                        : "",
+                      ability.targetMustHaveEffect
+                        ? `Alvo precisa ter: ${effectLabels[ability.targetMustHaveEffect] ?? ability.targetMustHaveEffect}`
+                        : "",
+                      ability.targetMustHaveClass ? `Alvo da classe: ${ability.targetMustHaveClass}` : "",
+                      ability.targetSpeedGreaterThanActor ? "Alvo precisa ser mais rápido que o usuário" : "",
+                      ability.ignoreThreat ? "Ignora o efeito de Ameaça ao escolher alvos" : "",
+                      ability.canTargetHidden ? "Pode atingir personagens Escondidos" : "",
+                      onCooldown ? `Indisponível: recarga de ${cooldownUntil - battle.round} rodada(s)` : "",
+                      !belowHealthThreshold
+                        ? `Indisponível: requer Vida abaixo de ${Math.round((ability.useBelowHealthFraction ?? 0) * 100)}%`
+                        : "",
+                      lowPa
+                        ? flaskCanCoverCost
+                          ? `PA insuficiente; pode consumir 1 frasco extra (${active.extraFlasks} disponível(is))`
+                          : `PA insuficiente: ${active.pa}/${cost}`
+                        : "",
+                    ].filter(Boolean).join("\n");
+                    return (
+                      <button
+                        className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
+                        key={ability.id}
+                        type="button"
+                        disabled={!belowHealthThreshold || onCooldown}
+                        title={tooltip}
+                        onClick={() => {
+                          if (hasTarget) setPendingTargetAbilityId(ability.id);
+                          else applyAction(ability.id, ability.target === "self" ? active.id : undefined);
+                        }}
+                      >
+                        <span className={`skill-icon ${ability.power ?? ability.target}`} aria-hidden="true">
+                          {ability.power === "physical"
+                            ? "⚔"
+                            : ability.power === "imaginary"
+                              ? "✦"
+                              : ability.heal || ability.target === "ally" || ability.target === "allies"
+                                ? "✚"
+                                : ability.summon ? "◈" : "◆"}
+                        </span>
+                        <span className="skill-name">{ability.name}</span>
+                        <small className="skill-cost">
+                          {onCooldown ? `⌛ ${cooldownUntil - battle.round} rodada(s)` : `${cost} PA`}
+                        </small>
+                        {lowPa && <small className="skill-pa-shortage">{flaskCanCoverCost ? "Frasco disponível" : "PA insuficiente"}</small>}
+                      </button>
+                    );
+                  })}
+                  {pendingTargetAbility && (
+                    <div className="target-picker target-selection-only" role="group" aria-label={`Escolha o alvo para ${pendingTargetAbility.name}`}>
+                      <strong>Escolha um alvo destacado · {pendingTargetAbility.name}</strong>
+                      {pendingTargets.length === 0 && <span>Nenhum alvo válido disponível.</span>}
+                      {pendingTargets.length > 0 && (
+                        <span className="target-candidates">
+                          Alvos válidos: {pendingTargets.map((target) => target.name).join(", ")}
+                        </span>
+                      )}
+                      <button className="target-cancel-button" type="button" onClick={() => setPendingTargetAbilityId(null)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+                  {!pendingTargetAbility && (
+                    <button className="pass-turn-button" type="button" onClick={() => applyAction(null)}>
+                      Passar turno
                     </button>
-                  );
-                })}
-                {pendingTargetAbility && (
-                  <div className="target-picker target-selection-only" role="group" aria-label={`Escolha o alvo para ${pendingTargetAbility.name}`}>
-                    <strong>Escolha um alvo destacado · {pendingTargetAbility.name}</strong>
-                    {pendingTargets.length === 0 && <span>Nenhum alvo válido disponível.</span>}
-                    {pendingTargets.length > 0 && (
-                      <span className="target-candidates">
-                        Alvos válidos: {pendingTargets.map((target) => target.name).join(", ")}
-                      </span>
-                    )}
-                    <button className="target-cancel-button" type="button" onClick={() => setPendingTargetAbilityId(null)}>
-                      Cancelar
-                    </button>
-                  </div>
-                )}
-                {!pendingTargetAbility && (
-                  <button className="pass-turn-button" type="button" onClick={() => applyAction(null)}>
-                    Passar turno
-                  </button>
-                )}
-                {active.passives.includes("setup-laboratorio") && !pendingTargetAbility && (
-                  <p className="flask-guidance" aria-live="polite">
-                    Frascos extras: {active.extraFlasks}. Se a PA não cobrir o custo, uma ação gasta 1 frasco; passar preserva os frascos.
-                  </p>
-                )}
-                {pendingAbilities.length > 0 && !pendingTargetAbility && (
-                  <p className="pending-abilities">
-                    Habilidades ainda sem regra de combate: {pendingAbilities.map((ability) => ability.name).join(", ")}.
-                  </p>
-                )}
-              </>
-            ) : null}
-            {(!isPvp || canAct) && active?.side === playerSide && automaticCorvusSummon && (
-              <p className="pending-abilities" aria-live="polite">
-                {active.name} realizará sua ação automaticamente.
-              </p>
-            )}
-            {(activePassives.length > 0 || copiedPassives.length > 0 || equipmentPassives.length > 0) && !pendingTargetAbility && (
-              <div className="active-passives" aria-label={`Passivas de ${active?.name}`}>
-                <strong>Passivas</strong>
-                <ul>
-                  {equipmentPassives.map((equipment) => (
-                    <li key={equipment.id} title={equipment.passiveOrActive}>
-                      <b>{equipment.mundaneName}</b>
-                    </li>
-                  ))}
-                  {activePassives.map((passive) => (
-                    <li key={passive.id} title={passive.description}>
-                      <b>{passive.name}</b>
-                    </li>
-                  ))}
-                  {copiedPassives.map((passive) => (
-                    <li key={`copied-${passive!.id}`} title={passive!.description}>
-                      <b>Copiada — {passive!.name}</b>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                  )}
+                  {active.passives.includes("setup-laboratorio") && !pendingTargetAbility && (
+                    <p className="flask-guidance" aria-live="polite">
+                      Frascos extras: {active.extraFlasks}. Se a PA não cobrir o custo, uma ação gasta 1 frasco; passar preserva os frascos.
+                    </p>
+                  )}
+                  {pendingAbilities.length > 0 && !pendingTargetAbility && (
+                    <p className="pending-abilities">
+                      Habilidades ainda sem regra de combate: {pendingAbilities.map((ability) => ability.name).join(", ")}.
+                    </p>
+                  )}
+                </>
+              ) : null}
+              {(!isPvp || canAct) && active?.side === playerSide && automaticCorvusSummon && (
+                <p className="pending-abilities" aria-live="polite">
+                  {active.name} realizará sua ação automaticamente.
+                </p>
+              )}
+              {(activePassives.length > 0 || copiedPassives.length > 0 || equipmentPassives.length > 0) && !pendingTargetAbility && (
+                <div className="active-passives" aria-label={`Passivas de ${active?.name}`}>
+                  <strong>Passivas</strong>
+                  <ul>
+                    {equipmentPassives.map((equipment) => (
+                      <li key={equipment.id} title={equipment.passiveOrActive}>
+                        <b>{equipment.mundaneName}</b>
+                      </li>
+                    ))}
+                    {activePassives.map((passive) => (
+                      <li key={passive.id} title={passive.description}>
+                        <b>{passive.name}</b>
+                      </li>
+                    ))}
+                    {copiedPassives.map((passive) => (
+                      <li key={`copied-${passive!.id}`} title={passive!.description}>
+                        <b>Copiada — {passive!.name}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </>
         )}

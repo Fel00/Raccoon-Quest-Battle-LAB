@@ -293,6 +293,36 @@ function chooseGuardDogCombo(state: BattleState, enemy: CombatantState): PlayerA
   return isLegalAction(state, action) ? action : null;
 }
 
+function chooseRufusSupport(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (enemy.spriteId !== "rufus") return null;
+
+  const aura = enemy.abilities.find((ability) => ability.id === "aura-inspiracao");
+  const guardian = enemy.abilities.find((ability) => ability.id === "guardian-fiel");
+  const allies = state.combatants.filter((combatant) =>
+    combatant.side === enemy.side && combatant.alive && combatant.hp > 0,
+  );
+  const hasInspiration = (ally: CombatantState) => ally.effects.some((effect) =>
+    effect.kind === "stat"
+    && effect.stat === "critRate"
+    && effect.sourceId === aura?.id,
+  );
+
+  if (aura && allies.some((ally) => !hasInspiration(ally))) {
+    const action = actionFor(enemy, aura);
+    if (isLegalAction(state, action)) return action;
+  }
+
+  const guarding = enemy.effects.some((effect) =>
+    effect.kind === "threat" && effect.sourceId === guardian?.id,
+  );
+  if (guardian && !guarding) {
+    const action = actionFor(enemy, guardian);
+    if (isLegalAction(state, action)) return action;
+  }
+
+  return null;
+}
+
 function wouldKnockOutTarget(state: BattleState, action: PlayerAction, targetId: string): boolean {
   const simulation = structuredClone(state);
   simulation.activeId = action.combatantId;
@@ -617,6 +647,8 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
   if (barricadeAction) return barricadeAction;
   const guardDogAction = chooseGuardDogCombo(state, enemy);
   if (guardDogAction) return guardDogAction;
+  const rufusAction = chooseRufusSupport(state, enemy);
+  if (rufusAction) return rufusAction;
   const alchemyAction = chooseAlchemyCombo(state, enemy);
   if (alchemyAction) return alchemyAction;
   if (enemy.spriteId === "bartholomew") {

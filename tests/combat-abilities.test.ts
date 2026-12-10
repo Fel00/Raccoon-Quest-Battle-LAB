@@ -1726,6 +1726,64 @@ describe("catalog combat ability mapping", () => {
     });
   });
 
+  it("Rufus uses his support abilities before Sacred Bite", () => {
+    const rufus = companions.find((character) => character.id === "rufus")!;
+    const abilities = rufus.abilities
+      .map((ability) => toCombatAbility(ability))
+      .filter((ability) => ability !== null);
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Hero",
+          side: "a",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "rufus",
+          spriteId: "rufus",
+          name: "Rufus",
+          side: "b",
+          maxHp: rufus.stats.hp,
+          attack: rufus.stats.attack,
+          imagination: rufus.stats.imagination,
+          defense: rufus.stats.defense,
+          speed: rufus.stats.speed,
+          abilities,
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "b",
+          maxHp: 100,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 2,
+        },
+      ],
+    });
+    const rufusState = state.combatants.find((combatant) => combatant.id === "rufus")!;
+    rufusState.pa = 100;
+
+    const aura = chooseEnemyAction(state, rufusState);
+    expect(aura.abilityId).toBe("aura-inspiracao");
+    state.activeId = rufusState.id;
+    applyAction(state, aura);
+
+    const guardian = chooseEnemyAction(state, rufusState);
+    expect(guardian.abilityId).toBe("guardian-fiel");
+    state.activeId = rufusState.id;
+    applyAction(state, guardian);
+
+    expect(chooseEnemyAction(state, rufusState).abilityId).toBe("mordida-sagrada");
+  });
+
   it("Bartholomew marks unmarked targets and Justiceiro saves his finisher for low-health witnesses", () => {
     const barth = companions.find((character) => character.id === "bartholomew")!;
     const song = toCombatAbility(barth.abilities.find((ability) =>

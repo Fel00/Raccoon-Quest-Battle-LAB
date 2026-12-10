@@ -5390,7 +5390,7 @@ button:disabled {
 }
 
 .siege-boss-option[data-threat="falso-profeta-siege"] {
-  --threat-accent: #d9b65f;
+  --threat-accent: #B543E4;
 }
 
 .siege-boss-option .sprite {
@@ -5471,7 +5471,7 @@ button:disabled {
 }
 
 .siege-main-panel[data-threat="falso-profeta-siege"] {
-  --threat-accent: #d9b65f;
+  --threat-accent: #B543E4;
 }
 
 .siege-threat-hero {
@@ -8548,6 +8548,7 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .turn-forecast-card,
   .fighter,
   .combat-command-controls button,
@@ -8606,7 +8607,7 @@ button:disabled {
   left: auto;
 }
 
-.combat-screen .battlefield > .proof-counter {
+.combat-screen .battlefield>.proof-counter {
   z-index: 12;
   top: 42%;
   right: auto;
@@ -8629,19 +8630,19 @@ button:disabled {
   transform-origin: center;
 }
 
-.combat-screen .battlefield > .proof-counter strong {
+.combat-screen .battlefield>.proof-counter strong {
   color: #B543E4;
   font-size: 32px;
   line-height: 1;
   text-shadow: 0 0 16px rgba(255, 215, 112, .75), 0 2px 6px rgba(0, 0, 0, .9);
 }
 
-.combat-screen .battlefield > .proof-counter:hover {
+.combat-screen .battlefield>.proof-counter:hover {
   transform: translate(-50%, -50%) scale(1.06);
 }
 
-.combat-screen .battlefield > .proof-counter,
-.combat-screen .battlefield > .proof-counter:hover {
+.combat-screen .battlefield>.proof-counter,
+.combat-screen .battlefield>.proof-counter:hover {
   top: 42%;
 }
 
@@ -8845,11 +8846,11 @@ button:disabled {
     justify-content: flex-start;
   }
 
-  .combat-screen .battlefield > .proof-counter {
+  .combat-screen .battlefield>.proof-counter {
     top: 42%;
   }
 
-  .combat-screen .battlefield > .proof-counter strong {
+  .combat-screen .battlefield>.proof-counter strong {
     font-size: 32px;
   }
 
@@ -8994,8 +8995,8 @@ button:disabled {
     padding: clamp(96px, 16.5vh, 104px) 34px 194px;
   }
 
-  .combat-screen .battlefield > .proof-counter,
-  .combat-screen .battlefield > .proof-counter:hover {
+  .combat-screen .battlefield>.proof-counter,
+  .combat-screen .battlefield>.proof-counter:hover {
     top: 42%;
   }
 
@@ -9019,7 +9020,7 @@ button:disabled {
     height: clamp(56px, 8vh, 66px);
   }
 
-  .combat-screen .battlefield > .proof-counter strong {
+  .combat-screen .battlefield>.proof-counter strong {
     font-size: 32px;
   }
 
@@ -9845,6 +9846,7 @@ button:disabled {
 }
 
 @keyframes pvp-portal-breathe {
+
   0%,
   100% {
     filter: brightness(.92);
@@ -10017,6 +10019,7 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .pvp-portal-aperture,
   .pvp-portal-aperture::before,
   .pvp-portal-aperture::after,
