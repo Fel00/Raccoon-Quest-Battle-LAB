@@ -5357,7 +5357,7 @@ button:disabled {
 }
 
 .siege-boss-option[data-threat="falso-profeta-siege"] {
-  --threat-accent: #d9b65f;
+  --threat-accent: #B543E4;
 }
 
 .siege-boss-option .sprite {
@@ -5438,7 +5438,7 @@ button:disabled {
 }
 
 .siege-main-panel[data-threat="falso-profeta-siege"] {
-  --threat-accent: #d9b65f;
+  --threat-accent: #B543E4;
 }
 
 .siege-threat-hero {
@@ -8557,6 +8557,7 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .turn-forecast-card,
   .fighter,
   .combat-command-controls button,
@@ -9368,6 +9369,7 @@ button:disabled {
 }
 
 @keyframes pvp-portal-breathe {
+
   0%,
   100% {
     filter: brightness(.92);
@@ -9540,6 +9542,7 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .pvp-portal-aperture,
   .pvp-portal-aperture::before,
   .pvp-portal-aperture::after,

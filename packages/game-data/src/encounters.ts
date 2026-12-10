@@ -159,7 +159,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "Fim do Mundo",
     difficulty: "Lendário",
     description: "Os três arautos da escuridão se unem",
-    opponentIds: ["serpente-chefe", "besta-chefe", "falso-profeta-fazenda"],
+    opponentIds: ["serpente-chefe", "falso-profeta-fazenda", "besta-chefe"],
     background: "siege.png",
     music: "Raccoon Quest (The False Prophet).mp3",
   },
