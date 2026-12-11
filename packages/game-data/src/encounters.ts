@@ -9,7 +9,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["esquilo-coletor", "passaro-imitador", "rato-madeira", "joaninha-encouracada"],
     chapter: "Floresta",
     background: "forest2.png",
-    music: "Raccoon Quest (Forest).mp3",
+    music: "Raccoon Quest.mp3",
   },
   {
     id: "sombras-no-dossel",
@@ -19,7 +19,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["coruja-sabia", "morcego-vampiro", "morcego-vampiro", "sapo-peculiar", "iniciado-arcana"],
     chapter: "Floresta",
     background: "forest1.png",
-    music: "Raccoon Quest (Forest).mp3",
+    music: "Raccoon Quest.mp3",
   },
   {
     id: "patrulha-da-floresta",
@@ -29,7 +29,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["cervo-guardiao", "ourico-espinhoso", "esquilo-voador", "esquilo-coletor", "esquilo-coletor", "passaro-tempestade", "coruja-sabia"],
     chapter: "Floresta",
     background: "forest3.png",
-    music: "Raccoon Quest (Forest).mp3",
+    music: "Raccoon Quest.mp3",
   },
   {
     id: "matilha-sanguinaria",
@@ -39,7 +39,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["lobo-cinzento", "lobo-cinzento", "lobo-cinzento", "morcego-vampiro", "morcego-vampiro", "cao-raivoso"],
     chapter: "Floresta",
     background: "mauntainp1.png",
-    music: "Raccoon Quest (Forest).mp3",
+    music: "Raccoon Quest.mp3",
   },
   {
     id: "compahia-transportadora",
@@ -60,7 +60,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["passaro-tempestade", "cervo-guardiao", "cervo-guardiao", "sapo-peculiar", "esquilo-voador"],
     chapter: "Floresta",
     background: "forestriver.png",
-    music: "Raccoon Quest (Forest).mp3",
+    music: "Raccoon Quest.mp3",
   },
   {
     id: "abrigo-do-cacador",
@@ -80,7 +80,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["cervo-guardiao", "cervo-guardiao", "cervo-guardiao", "coruja-sabia", "lobo-cinzento", "joaninha-encouracada"],
     chapter: "Floresta",
     background: "forest3.png",
-    music: "Raccoon Quest (Forest).mp3",
+    music: "Raccoon Quest.mp3",
   },
   {
     id: "madeireira-patriarca",
@@ -110,7 +110,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["harold", "iniciado-arcana", "sapo-peculiar", "iniciado-arcana", "sapo-peculiar"],
     chapter: "Floresta",
     background: "cellar1.png",
-    music: "Raccoon Quest (Forest).mp3",
+    music: "Raccoon Quest.mp3",
   },
   {
     id: "disputa-pelo-lixo",
@@ -120,7 +120,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["rato-esfomeado", "rato-esfomeado", "cao-raivoso", "pombo-sujo", "gato-vadio"],
     chapter: "Cidade",
     background: "city1.png",
-    music: "Raccoon Quest (The Serpent).mp3",
+    music: "Epic imaginary Ballad.mp3",
   },
   {
     id: "assalto-de-hazard",
@@ -130,7 +130,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["hazard-chefe", "pombo-sujo", "pombo-sujo", "pombo-sujo", "pombo-sujo"],
     chapter: "Cidade",
     background: "sewer1.png",
-    music: "Raccoon Quest (The Serpent).mp3",
+    music: "Epic imaginary Ballad.mp3",
   },
   {
     id: "revanche-dos-domesticos",
@@ -140,7 +140,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["sophie", "oswaldo", "toby", "ourico-espinhoso", "ourico-espinhoso", "ourico-espinhoso", "oliver", "papagaio-falante", "coelho-domestico"],
     chapter: "Cidade",
     background: "city3.png",
-    music: "Raccoon Quest (The Serpent).mp3",
+    music: "Epic imaginary Ballad.mp3",
   },
   {
     id: "taverna-dos-ratos",
@@ -230,7 +230,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["skunk", "rato-celeiro", "rato-celeiro", "gato-celeiro", "gamba-nebuloso", "coelho-instavel", "gamba-nebuloso", "coelho-instavel", "porco-obeso"],
     chapter: "Fazenda",
     background: "farm2.png",
-    music: "Raccoon Quest (Inside the Pastor's Lair).mp3",
+    music: "Festival of the Brave.mp3",
   },
   {
     id: "rebanho-do-profeta",
@@ -240,7 +240,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["fanatico-colheita", "fanatico-colheita", "devoto-cabra", "devoto-cabra", "acolita-leite", "acolita-leite"],
     chapter: "Fazenda",
     background: "hills2.png",
-    music: "Raccoon Quest (Inside the Pastor's Lair).mp3",
+    music: "Festival of the Brave.mp3",
   },
   {
     id: "fogueira-da-colheita",
@@ -250,7 +250,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["touro-furioso", "fanatico-colheita", "devoto-cabra", "acolita-leite"],
     chapter: "Fazenda",
     background: "vulcan1.png",
-    music: "Raccoon Quest (The False Prophet).mp3",
+    music: "Festival of the Brave.mp3",
   },
   {
     id: "julgamento-do-profeta",
