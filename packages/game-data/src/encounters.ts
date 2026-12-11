@@ -185,7 +185,7 @@ export const battleEncounters: BattleEncounter[] = [
   {
     id: "cerco-da-falesia",
     title: "Cerco da Falésia",
-    difficulty: "Avançado",
+    difficulty: "Moderado",
     description: "Você investiga contrabandistas que transportavam a comida roubada pelo Rei Rato para a Fazenda.",
     opponentIds: ["rato-guarda-costas", "rato-batedor", "rato-guarda-costas", "rato-batedor", "pombo-sujo", "gato-vadio", "rato-esfomeado"],
     chapter: "Cidade",
