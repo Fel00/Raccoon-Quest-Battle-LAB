@@ -19,7 +19,7 @@ describe("browser preferences", () => {
   it("persists and restores the current team and volume", () => {
     const storage = createStorage();
     const team = createDefaultTeam("Minha equipe");
-    team.members[1] = { characterId: "louise" };
+    team.members[1] = { characterId: "sophie" };
 
     writeBrowserPreferences({ musicVolume: 0.72, team }, storage);
     expect(readBrowserPreferences(storage)).toEqual({ musicVolume: 0.72, team });
