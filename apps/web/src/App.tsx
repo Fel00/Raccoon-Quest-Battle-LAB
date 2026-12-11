@@ -75,6 +75,10 @@ import {
   type SavedTeam,
   type SavedTeamsReadResult,
 } from "./savedTeams.js";
+import {
+  readBrowserPreferences,
+  writeBrowserPreferences,
+} from "./browserPreferences.js";
 
 type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "combat";
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
@@ -1362,6 +1366,7 @@ function CatalogPicker({
 }
 
 function App() {
+  const [initialPreferences] = useState(readBrowserPreferences);
   const [screen, setScreen] = useState<Screen>("menu");
   const [mode, setMode] = useState<BattleMode>("pve");
   const [pvpStatus, setPvpStatus] = useState<MultiplayerStatus>("disconnected");
@@ -1383,7 +1388,7 @@ function App() {
   const [identityAvatarId, setIdentityAvatarId] = useState(() => readSavedIdentity()?.avatarId ?? "pip-adventure");
   const [identityEditorOpen, setIdentityEditorOpen] = useState(false);
   const [pendingPvpEntry, setPendingPvpEntry] = useState<PvpEntryRequest | null>(null);
-  const [team, setTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe de teste"));
+  const [team, setTeam] = useState<TeamSelection>(initialPreferences.team);
   const [pvpTeam, setPvpTeam] = useState<TeamSelection>(() => createDefaultTeam("Equipe PvP", "pvp"));
   const [savedTeamsState, setSavedTeamsState] = useState<SavedTeamsReadResult>(() => readSavedTeams());
   const [savedTeamPanelOpen, setSavedTeamPanelOpen] = useState(false);
@@ -1407,7 +1412,7 @@ function App() {
   const [selectedSiegeAscension, setSelectedSiegeAscension] = useState(1);
   const [siegeRun, setSiegeRun] = useState<{ bossId: string; ascension: number } | null>(null);
   const [battleMusic, setBattleMusic] = useState<HTMLAudioElement | null>(null);
-  const [musicVolume, setMusicVolume] = useState(0.35);
+  const [musicVolume, setMusicVolume] = useState(initialPreferences.musicVolume);
   const [picker, setPicker] = useState<{
     index: number;
     kind: "character" | "weapon" | "hat";
@@ -2193,6 +2198,10 @@ function App() {
   useEffect(() => {
     if (battleMusic) battleMusic.volume = musicVolume;
   }, [battleMusic, musicVolume]);
+
+  useEffect(() => {
+    writeBrowserPreferences({ musicVolume, team });
+  }, [musicVolume, team]);
 
   useEffect(() => {
     const activeBattle = isPvpCombat ? pvpBattle : battle;
