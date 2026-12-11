@@ -9407,14 +9407,14 @@ button:disabled {
 }
 
 .combat-side .fighter-statuses.is-compact .fighter-status {
-  width: 24px;
+  width: auto;
   min-width: 24px;
-  height: 24px;
   max-width: none;
+  height: 24px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  padding: 0;
+  padding: 0 5px;
   font-size: 11px;
   line-height: 1;
   white-space: nowrap;

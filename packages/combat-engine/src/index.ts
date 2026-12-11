@@ -910,43 +910,57 @@ export function startRound(state: BattleState): BattleState {
           `siege-proof-defense-${state.proof}`,
         );
       }
-      if (state.proof <= 5 && hasPassive(combatant, "provacao-media")) {
-        const sourceId = `provacao-media-${state.proof}`;
-        for (const [statName, amount] of [["attack", 5], ["defense", 5]] as const) {
-          const applied = applyEffect(
-            combatant,
-            { kind: "stat", stat: statName, amount },
-            state.round,
-            sourceId,
+      if (hasPassive(combatant, "provacao-media")) {
+        const cyclePosition = (state.proof - 1) % 5 + 1;
+        if (cyclePosition === 5) {
+          combatant.effects = combatant.effects.filter((effect) =>
+            !effect.sourceId?.startsWith("provacao-media-"),
           );
-          if (applied) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "stat" });
+          heal(state, combatant, combatant.maxHp, combatant);
+        } else {
+          const sourceId = `provacao-media-${state.proof}`;
+          for (const [statName, amount] of [["attack", 5], ["defense", 5]] as const) {
+            const applied = applyEffect(
+              combatant,
+              { kind: "stat", stat: statName, amount },
+              state.round,
+              sourceId,
+            );
+            if (applied) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "stat" });
+          }
         }
         addEvent(state, "passive-triggered", {
           combatantId: combatant.id,
           passiveId: "provacao-media",
-          stacks: state.proof,
+          cyclePosition,
         });
-        if (state.proof === 5) heal(state, combatant, combatant.maxHp, combatant);
       }
       if (state.proof === 5 && hasPassive(combatant, "provacao-menor")) {
         combatant.proofDamageUnlocked = true;
         addEvent(state, "passive-triggered", { combatantId: combatant.id, passiveId: "provacao-menor" });
       }
-      if (state.proof === 5 && hasPassive(combatant, "protecao-profeta")) {
+      if (hasPassive(combatant, "protecao-profeta")) {
+        const statName = state.proof % 2 === 0 ? "imagination" : "attack";
+        const sourceId = `protecao-profeta-${combatant.id}`;
         for (const opponent of state.combatants.filter((candidate) =>
           candidate.side !== combatant.side && alive(candidate),
         )) {
-          for (const statName of ["attack", "imagination"] as const) {
-            const applied = applyEffect(
-              opponent,
-              { kind: "stat", stat: statName, amount: -13 },
-              state.round,
-              `protecao-profeta-${combatant.id}`,
-            );
-            if (applied) addEvent(state, "effect-applied", { targetId: opponent.id, effect: "stat" });
-          }
+          opponent.effects = opponent.effects.filter((effect) =>
+            effect.sourceId !== sourceId,
+          );
+          const applied = applyEffect(
+            opponent,
+            { kind: "stat", stat: statName, amount: -13 },
+            state.round,
+            sourceId,
+          );
+          if (applied) addEvent(state, "effect-applied", { targetId: opponent.id, effect: "stat" });
         }
-        addEvent(state, "passive-triggered", { combatantId: combatant.id, passiveId: "protecao-profeta" });
+        addEvent(state, "passive-triggered", {
+          combatantId: combatant.id,
+          passiveId: "protecao-profeta",
+          stat: statName,
+        });
       }
     }
   }
