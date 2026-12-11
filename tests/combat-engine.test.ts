@@ -61,6 +61,10 @@ describe("combat engine core", () => {
   it("gains speed plus four PA and requires ten to act", () => {
     expect(paGain(3)).toBe(7);
     expect(paGain(6)).toBe(10);
+    expect(paGain(6.9)).toBe(10);
+
+    const state = createBattle(setup({ speed: 6.9 }));
+    expect(stat(state.combatants[0]!, "speed")).toBe(6);
   });
 
   it("gives a fast character repeated turns until its PA is below ten", () => {

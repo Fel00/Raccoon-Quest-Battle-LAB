@@ -2,7 +2,7 @@ import type { CombatantState, StatName } from "./types.js";
 
 /** R-L17. Sem teto e sem piso. */
 export function paGain(speed: number): number {
-  return speed + 4;
+  return Math.floor(speed) + 4;
 }
 
 export function stat(combatant: CombatantState, name: StatName): number {
@@ -29,7 +29,8 @@ export function stat(combatant: CombatantState, name: StatName): number {
       || combatant.borrowedPassives.includes("equipment-cartola-magico"))
     ? stat(combatant, "speed") * 2
     : 0;
-  return base + flat + base * percent / 100 + beaverCrownBonus + speedScaling;
+  const result = base + flat + base * percent / 100 + beaverCrownBonus + speedScaling;
+  return name === "speed" ? Math.floor(result) : result;
 }
 
 /**

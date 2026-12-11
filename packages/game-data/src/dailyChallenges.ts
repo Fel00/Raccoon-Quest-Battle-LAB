@@ -81,7 +81,7 @@ const dailyChallenges: BattleEncounter[] = [
     chapter: "Fazenda",
     background: "vulcan1.png",
     music: "Raccoon Quest (The False Prophet).mp3",
-    statusMultipliers: { hp: 1.9, attack: 1.4 },
+    statusMultipliers: { hp: 1.3, attack: 1.3 },
     dailyChallenge: true,
   },
   {

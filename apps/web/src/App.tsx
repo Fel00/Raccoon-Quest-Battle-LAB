@@ -143,8 +143,8 @@ function displayHp(value: number): number {
   return Math.ceil(value);
 }
 
-function displayCombatStat(base: number, modifier: number, percent = false): string {
-  const format = (value: number) => String(Math.round(value));
+function displayCombatStat(base: number, modifier: number, percent = false, roundDown = false): string {
+  const format = (value: number) => String(roundDown ? Math.floor(value) : Math.round(value));
   const roundedModifier = Math.round(modifier);
   const adjustment = roundedModifier === 0 ? "" : `${roundedModifier > 0 ? "+" : ""}${format(modifier)}`;
   return `${format(base)}${adjustment}${percent ? "%" : ""}`;
@@ -3763,6 +3763,7 @@ function CombatScreen({
   const continueSiegeRef = useRef(onContinueSiege);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectedCombatantId, setInspectedCombatantId] = useState<string | null>(battle.activeId);
+  const [showLiveStatusChanges, setShowLiveStatusChanges] = useState(false);
   const combatantsOnField = battle.combatants.filter((combatant) =>
     combatant.summonOwnerId === undefined || combatant.alive,
   );
@@ -4044,7 +4045,10 @@ function CombatScreen({
     );
   }
 
-  function renderStatuses(combatant: CombatantState) {
+  function renderStatuses(
+    combatant: CombatantState,
+    options: { compact?: boolean; includeStatChanges?: boolean } = {},
+  ) {
     const labels: Record<string, { icon: string; label: string }> = {
       bleed: { icon: "🩸", label: "Sangrando" },
       stun: { icon: "⚡", label: "Atordoado" },
@@ -4079,6 +4083,7 @@ function CombatScreen({
       title?: string;
       kind?: string;
       category?: "benefit" | "danger" | "special";
+      compactText?: string;
     }> = [];
     const harmfulKinds = new Set(["bleed", "stun", "corrosion", "healing-reduction", "ability-seal", "malediction"]);
     const beneficialKinds = new Set([
@@ -4105,6 +4110,31 @@ function CombatScreen({
         text: `${passive.icon} ${passive.label} · ${level}`,
         title: findAbilityRecord(passive.id)?.description,
         category: "benefit",
+        compactText: `${passive.icon}${level}`,
+      });
+    }
+    if (options.compact && combatant.spriteId === "corvus") {
+      statuses.push({
+        key: "corvus-gems",
+        text: `💎 Gemas Preciosas ${combatant.marketGems}/100`,
+        title: `Gemas Preciosas: ${combatant.marketGems} de 100`,
+        category: "benefit",
+        compactText: `💎${combatant.marketGems}`,
+      }, {
+        key: "corvus-coins",
+        text: `🪙 Moedas Valiosas ${combatant.marketCoins}/100`,
+        title: `Moedas Valiosas: ${combatant.marketCoins} de 100`,
+        category: "benefit",
+        compactText: `🪙${combatant.marketCoins}`,
+      });
+    }
+    if (options.compact && combatant.passives.includes("setup-laboratorio")) {
+      statuses.push({
+        key: "setup-laboratorio",
+        text: `🧪 Frascos Extras ${combatant.extraFlasks}/3`,
+        title: findAbilityRecord("setup-laboratorio")?.description,
+        category: "benefit",
+        compactText: `🧪${combatant.extraFlasks}`,
       });
     }
     if (combatant.marketCrown) {
@@ -4113,6 +4143,7 @@ function CombatScreen({
         text: "👑 Coroa do Mercado",
         title: "Status permanente: Vida, Ataque, Imaginação, Defesa e Velocidade aumentados.",
         category: "benefit",
+        compactText: "👑",
       });
     }
     if (combatant.effects.some((effect) => effect.kind === "stat" && effect.sourceId === "corvus-promotion")) {
@@ -4121,6 +4152,7 @@ function CombatScreen({
         text: "⬆️ Promoção",
         title: "Status permanente: +6 de Velocidade.",
         category: "benefit",
+        compactText: "⬆️",
       });
     }
     const statEffects = new Map<string, {
@@ -4184,6 +4216,11 @@ function CombatScreen({
           category: harmfulKinds.has(effect.kind)
             ? "danger"
             : beneficialKinds.has(effect.kind) ? "benefit" : "special",
+          compactText: effect.kind === "hidden"
+            ? "◌"
+            : effect.kind === "bleed"
+              ? (effect.amount ?? 0) >= 5 ? "🩸3" : (effect.amount ?? 0) >= 3 ? "🩸2" : "🩸"
+              : marker.icon,
         });
         continue;
       }
@@ -4216,9 +4253,11 @@ function CombatScreen({
         text: "💤 IA · Imune a Atordoamento",
         title: findAbilityRecord("sono-eterno")?.description,
         category: "benefit",
+        compactText: "💤",
       });
     }
     for (const [key, effect] of statEffects) {
+      if (options.compact && !options.includeStatChanges) continue;
       const statName = combatStats.find((statEntry) => statEntry.key === effect.stat)?.label ?? effect.stat;
       const details = [
         ...[...effect.sources].map((sourceId) => {
@@ -4233,11 +4272,15 @@ function CombatScreen({
         title: details.join("\n"),
         kind: "stat",
         category: effect.amount >= 0 ? "benefit" : "danger",
+        compactText: `${effect.amount > 0 ? "+" : ""}${Math.round(effect.amount)} ${statName}`,
       });
     }
     if (statuses.length === 0) return null;
     return (
-      <div className="fighter-statuses" aria-label={`Efeitos de ${combatant.name}`}>
+      <div
+        className={`fighter-statuses${options.compact ? " is-compact" : ""}`}
+        aria-label={`Efeitos de ${combatant.name}`}
+      >
         {statuses.map((status) => (
           <span
             className="fighter-status"
@@ -4248,7 +4291,7 @@ function CombatScreen({
             aria-label={status.text}
             tabIndex={0}
           >
-            {status.text}
+            {options.compact ? status.compactText ?? status.text : status.text}
           </span>
         ))}
       </div>
@@ -4435,8 +4478,7 @@ function CombatScreen({
                     {enemy.hp}/{enemy.maxHp} HP · {enemy.pa} PA · {stat(enemy, "attack")} Atk · {stat(enemy, "defense")} Defesa
                   </small>
                 )}
-                {renderStatuses(enemy)}
-                {renderCorvusResources(enemy)}
+                {renderStatuses(enemy, { compact: true, includeStatChanges: false })}
               </div>
             </div>
           ))}
@@ -4473,11 +4515,10 @@ function CombatScreen({
                 <strong>{ally.name}</strong>
                 <div className="hp-bar ally"><span style={{ width: `${Math.max(0, ally.hp / ally.maxHp * 100)}%` }} /></div>
                 <small>{displayHp(ally.hp)}/{displayHp(ally.maxHp)} HP</small>
-                {renderStatuses(ally)}
-                {renderCorvusResources(ally)}
-                {ally.passives.includes("setup-laboratorio") && (
-                  <div className="fighter-resource">🧪 Frascos Extras {ally.extraFlasks}/3</div>
-                )}
+                {renderStatuses(ally, {
+                  compact: true,
+                  includeStatChanges: showLiveStatusChanges,
+                })}
               </div>
             </div>
           ))}
@@ -4571,7 +4612,9 @@ function CombatScreen({
                 </div>
                 <div className="character-panel-stats" aria-label={`Atributos de ${inspectedCombatant.name}`}>
                   {combatStats.map(({ key, label, percent }) => {
-                    const base = inspectedCombatant.base[key];
+                    const base = key === "speed"
+                      ? Math.floor(inspectedCombatant.base[key])
+                      : inspectedCombatant.base[key];
                     const fieldBonus = key === "imagination"
                       && battle.fieldEffects.some((effect) => effect.kind === "sala-brincadeira")
                       ? 10
@@ -4580,11 +4623,25 @@ function CombatScreen({
                     return (
                       <span key={key} title={label}>
                         <small>{label}</small>
-                        <b>{displayCombatStat(base, modifier, percent)}</b>
+                        <b>{displayCombatStat(base, modifier, percent, key === "speed")}</b>
                       </span>
                     );
                   })}
                 </div>
+                {inspectedCombatant.side === playerSide && (
+                  <label className="status-change-toggle">
+                    <span>
+                      <strong>Alterações de Status nos cartões</strong>
+                      <small>Exibir bônus e reduções durante o combate</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={showLiveStatusChanges}
+                      onChange={(event) => setShowLiveStatusChanges(event.target.checked)}
+                    />
+                    <span className="status-change-toggle-track" aria-hidden="true" />
+                  </label>
+                )}
                 {renderStatuses(inspectedCombatant)}
               </aside>
             )}

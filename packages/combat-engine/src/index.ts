@@ -2973,8 +2973,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           if (critical.hit && ability.criticalHealFractionOfMaxHp) {
             heal(state, actor, actor.maxHp * ability.criticalHealFractionOfMaxHp, actor);
           }
-          if (critical.hit && hasEquipment(actor, "olhos-serpente")) {
+          if (critical.hit
+            && hasEquipment(actor, "olhos-serpente")
+            && actor.lastSerpentVisorPaGainAction !== state.actions.length) {
             actor.pa += 4;
+            actor.lastSerpentVisorPaGainAction = state.actions.length;
             addEvent(state, "pa-gained", {
               targetId: actor.id,
               amount: 4,

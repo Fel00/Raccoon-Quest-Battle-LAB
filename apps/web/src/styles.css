@@ -7717,7 +7717,8 @@ button:disabled {
   grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
-  gap: clamp(10px, 2vw, 24px);
+  column-gap: clamp(72px, 10vw, 160px);
+  row-gap: clamp(10px, 2vw, 24px);
   padding: 132px 64px 300px;
 }
 
@@ -8152,6 +8153,77 @@ button:disabled {
 .active-character-panel>.fighter-statuses {
   justify-content: flex-start;
   max-height: 44px;
+}
+
+.status-change-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(201, 168, 117, .28);
+  border-radius: 8px;
+  padding: 7px 8px;
+  background: rgba(13, 21, 16, .44);
+  cursor: pointer;
+}
+
+.status-change-toggle>span:first-child {
+  display: grid;
+  gap: 1px;
+}
+
+.status-change-toggle strong {
+  color: #e8dcc1;
+  font-size: 10px;
+}
+
+.status-change-toggle small {
+  color: #aeb9a8;
+  font-size: 8px;
+}
+
+.status-change-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.status-change-toggle-track {
+  position: relative;
+  width: 38px;
+  height: 20px;
+  border: 1px solid rgba(201, 168, 117, .46);
+  border-radius: 999px;
+  background: rgba(15, 21, 17, .9);
+  transition: background-color .16s ease, border-color .16s ease;
+}
+
+.status-change-toggle-track::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #bdb29a;
+  content: "";
+  transition: transform .16s ease, background-color .16s ease;
+}
+
+.status-change-toggle input:checked+.status-change-toggle-track {
+  border-color: #70b784;
+  background: rgba(63, 117, 75, .72);
+}
+
+.status-change-toggle input:checked+.status-change-toggle-track::after {
+  background: #dff2d8;
+  transform: translateX(18px);
+}
+
+.status-change-toggle input:focus-visible+.status-change-toggle-track {
+  outline: 2px solid #e8c66d;
+  outline-offset: 2px;
 }
 
 .combat-command-controls {
@@ -9315,6 +9387,53 @@ button:disabled {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.combat-side .fighter-statuses.is-compact {
+  position: absolute;
+  z-index: 4;
+  top: 6px;
+  left: -12px;
+  width: auto;
+  max-height: none;
+  display: grid;
+  grid-template-rows: repeat(4, 24px);
+  grid-auto-columns: max-content;
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: 3px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.combat-side .fighter-statuses.is-compact .fighter-status {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  max-width: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.combat-side .fighter-statuses.is-compact .fighter-status[data-effect-kind="stat"] {
+  width: auto;
+  min-width: 38px;
+  padding: 0 6px;
+  font-size: 8px;
+}
+
+.combat-side .fighter-statuses.is-compact .fighter-status[data-effect-kind="hidden"] {
+  width: auto;
+  min-width: 0;
+  border-radius: 6px;
+  padding: 2px 5px;
+  font-size: 9px;
 }
 
 .pvp-station-screen {

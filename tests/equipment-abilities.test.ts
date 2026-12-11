@@ -537,6 +537,43 @@ describe("equipment combat abilities", () => {
     expect(stat(wearer, "imagination")).toBe(50);
   });
 
+  it("grants the corruption visor PA bonus only once per action", () => {
+    const state = startRound(createBattle({
+      seed: 914,
+      combatants: [
+        combatant("wearer", "a", {
+          passives: ["equipment-olhos-serpente"],
+          critRate: 100,
+          abilities: [{
+            id: "area-hit",
+            name: "Area Hit",
+            target: "enemies",
+            power: "physical",
+            multiplier: 1,
+          }],
+        }),
+        combatant("enemy-one", "b", { hp: 100 }),
+        combatant("enemy-two", "b", { hp: 100 }),
+      ],
+    }));
+    const wearer = state.combatants[0]!;
+    wearer.pa = 10;
+    state.activeId = wearer.id;
+    state.queue = [wearer.id];
+    state.queueIndex = 0;
+
+    applyAction(state, {
+      combatantId: wearer.id,
+      kind: "ability",
+      abilityId: "area-hit",
+    });
+
+    expect(wearer.pa).toBe(4);
+    expect(state.events.filter((event) =>
+      event.type === "pa-gained" && event.sourceId === "equipment-olhos-serpente",
+    )).toHaveLength(1);
+  });
+
   it("clears the corruption visor mark when its wearer receives healing", () => {
     const state = startRound(createBattle({
       seed: 817,

@@ -271,6 +271,7 @@ export interface CombatantState {
   lastStunnedRound?: number;
   lastHiddenGainRound?: number;
   lastHiddenExitRound?: number;
+  lastSerpentVisorPaGainAction?: number;
   nextAttackCritBonus: number;
   /** Ability id to round index when the ability is available again. */
   abilityReadyRounds: Record<string, number>;
