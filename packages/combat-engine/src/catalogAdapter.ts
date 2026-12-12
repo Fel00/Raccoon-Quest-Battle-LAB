@@ -173,9 +173,9 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "imaginary",
     multiplier: 0.5,
-    effects: [{ kind: "corrosion", turns: 2 }],
+    effects: [{ kind: "corrosion", turns: 5 }],
   },
-  "catalisador-instavel": { target: "enemy", effects: [{ kind: "instability", turns: 3 }] },
+  "catalisador-instavel": { target: "enemy", effects: [{ kind: "instability", turns: 5 }] },
   "reacao-explosiva": {
     target: "enemy",
     power: "imaginary",
