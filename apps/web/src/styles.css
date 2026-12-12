@@ -5308,6 +5308,19 @@ button:disabled {
   font-size: 13px;
 }
 
+.siege-room-footer {
+  display: flex;
+  justify-content: flex-start;
+  min-height: 36px;
+  margin-top: auto;
+}
+
+.siege-reset-progress {
+  min-height: 34px;
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
 .siege-layout.siege-containment-layout {
   display: grid;
   grid-template-columns: minmax(230px, 285px) minmax(0, 1fr);
@@ -5445,9 +5458,39 @@ button:disabled {
   border-color: var(--threat-accent);
 }
 
+.siege-progress-notice,
+.siege-team-lock-notice {
+  margin: 0;
+  border: 1px solid rgba(217, 142, 73, .42);
+  border-radius: 7px;
+  padding: 9px 11px;
+  color: #e8d8b8;
+  background: rgba(57, 48, 32, .9);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.siege-team-lock-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-color: rgba(214, 109, 93, .48);
+  background: rgba(61, 38, 32, .92);
+}
+
+.siege-team-lock-notice p {
+  margin: 0;
+}
+
+.siege-team-lock-notice .back {
+  flex: 0 0 auto;
+}
+
 .siege-main-panel {
   --threat-accent: #d98e49;
   display: grid;
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 12px;
   min-width: 0;
@@ -5739,6 +5782,33 @@ button:disabled {
   transform: translateY(-3px);
 }
 
+.siege-ascension-step.is-locked,
+.siege-ascension-step.is-locked:hover {
+  border-color: rgba(145, 143, 124, .24);
+  color: #8d907f;
+  background: rgba(36, 41, 34, .82);
+  cursor: not-allowed;
+  opacity: .7;
+  transform: none;
+}
+
+.siege-ascension-step.is-completed::after {
+  content: "✓";
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1d281d;
+  background: #b7c98a;
+  font-family: sans-serif;
+  font-size: 11px;
+  font-weight: 900;
+}
+
 .siege-modifier-panels {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(245px, .8fr);
@@ -5815,6 +5885,123 @@ button:disabled {
   background:
     radial-gradient(ellipse at 100% 0, rgba(217, 142, 73, .12), transparent 65%),
     rgba(31, 39, 30, .96);
+}
+
+.siege-current-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  border: 1px solid rgba(193, 169, 125, .32);
+  border-radius: 9px;
+  padding: 13px;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(217, 142, 73, .1), transparent 65%),
+    rgba(31, 39, 30, .96);
+}
+
+.siege-current-panel>.eyebrow {
+  margin: 0;
+  color: #d0a76e;
+  font-size: 9px;
+}
+
+.siege-current-panel>h2 {
+  margin: -5px 0 0;
+  color: #f2d4a0;
+  font-family: "Nunito", Inter, "Segoe UI", sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.siege-current-description {
+  margin: 0;
+  color: #d0d1bf;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.siege-completion-team,
+.siege-current-reward {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid rgba(201, 168, 117, .2);
+  padding-top: 8px;
+  color: #aeb39f;
+  font-size: 11px;
+}
+
+.siege-completion-team>strong,
+.siege-current-reward>strong {
+  color: #e6ca94;
+  font-size: 12px;
+}
+
+.siege-team-preview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.siege-team-member {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid rgba(193, 169, 125, .2);
+  border-radius: 5px;
+  padding: 3px;
+  background: rgba(16, 25, 18, .5);
+}
+
+.siege-team-member>.sprite {
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+}
+
+.siege-team-equipment {
+  display: grid;
+  gap: 2px;
+}
+
+.siege-team-equipment .sprite {
+  width: 17px;
+  height: 17px;
+  border-radius: 3px;
+}
+
+.siege-reward-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.siege-reward-preview>.sprite {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 5px;
+}
+
+.siege-reward-preview>div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.siege-reward-preview b {
+  color: #e8dfc7;
+  font-size: 11px;
+}
+
+.siege-reward-preview span {
+  color: #aeb39f;
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .siege-next-panel>.eyebrow {
@@ -6623,6 +6810,29 @@ button:disabled {
   outline: none;
 }
 
+.team-character-card.has-locked-reward {
+  border-color: rgba(214, 109, 93, .68);
+}
+
+.team-character-locked-note,
+.team-reward-lock {
+  border: 1px solid rgba(214, 109, 93, .42);
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: #f0c2b5;
+  background: rgba(72, 39, 34, .7);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.team-character-locked-note {
+  display: block;
+}
+
+.team-reward-lock {
+  margin: 0;
+}
+
 .team-character-portrait {
   display: grid;
   justify-items: start;
@@ -6876,6 +7086,19 @@ button:disabled {
   border-color: #ddc475;
   background: rgba(91, 91, 54, .58);
   box-shadow: 0 0 0 1px rgba(221, 196, 117, .2);
+}
+
+.build-character-option.is-locked {
+  border-color: rgba(214, 109, 93, .45);
+  cursor: not-allowed;
+  opacity: .72;
+}
+
+.build-character-option.is-locked .build-character-option-meta {
+  color: #e8b3a5;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .build-character-option .sprite {
@@ -7383,6 +7606,7 @@ button:disabled {
 }
 
 .build-equipment-option {
+  position: relative;
   width: 86px;
   height: 86px;
   display: grid;
@@ -7392,6 +7616,25 @@ button:disabled {
   padding: 3px;
   color: #f0e7ce;
   background: rgba(91, 80, 46, .42);
+}
+
+.build-equipment-option.is-locked {
+  cursor: not-allowed;
+  opacity: .68;
+}
+
+.build-reward-lock-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  left: 2px;
+  border-radius: 3px;
+  padding: 2px;
+  color: #f0c2b5;
+  background: rgba(50, 29, 26, .92);
+  font-size: 9px;
+  font-weight: 800;
+  text-align: center;
 }
 
 .build-equipment-panel.weapon .build-equipment-option {

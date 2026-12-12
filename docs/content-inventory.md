@@ -56,7 +56,7 @@ Dezenove. Os quatro últimos entram por desbloqueio de cerco, mas a ficha jogáv
 | Skunk | Gambá | Mago | 450 | 20 | 40 | 20 | 4 | Frasco de Solvente; Catalisador Instável; Reação Explosiva | Alquimia Avançada; Setup de Laboratório |
 | A Besta | Urso | Demônio | 1200 | 80 | 0 | 30 | 2 | Ronco; Garra da fera; Abocanhar | O sono eterno; Sangue para o Deus do sangue; Competição por domínio. Desbloqueio: ascensão 4 da Besta. O jogador não controla as ações. |
 | O Falso Profeta | Bode | Demônio | 1000 | 10 | 10 | 50 | 2 | Barreira do Destino; Sopro do Vazio; Oração Sombria | Profecia Inevitável; Competição por domínio. Desbloqueio: ascensão 4. |
-| A Serpente | Cobra | Demônio | 500 | 20 | 50 | 20 | 4 | Fruto da Tentação; O Beijo de Judas; Condenação | Enganadora; Competição por domínio. Desbloqueio: ascensão 5. |
+| A Serpente | Cobra | Demônio | 500 | 20 | 50 | 20 | 4 | Fruto da Tentação; O Beijo de Judas; Condenação | Enganadora; Competição por domínio. Desbloqueio: ascensão 4 da Serpente. |
 
 O Rei Rato jogável tem duas ativas, não três (R-005).
 
@@ -111,11 +111,11 @@ Vinte e cinco. A coluna Pip é a variação habilitada. Tier 4 é banido do PvP.
 | 18 | A Cartola de Mágico de Feltro | +140 Vida / +15 Defesa / +2 Velocidade | Bringer of Melodies | Taxa crítica +2% por ponto de velocidade |
 | 19 | A Coroa de Fast-Food Amassada | +200 Vida / +10 Defesa / +1 Velocidade | Adventure | Uma vez por combate, dano letal deixa o portador com 1 de vida e Escondido por 1 rodada |
 | 20 | O Gorro de Lã com Pompom | +300 Vida / +25 Defesa | Trash Knight | No fim da rodada, se passou o turno ou não fez ação ofensiva, purifica um debuff e recupera 8% da vida máxima |
-| 21 | Elmo do Rei Castor | +220 Vida / +18 Defesa / +1 Velocidade | Adventure | Domínio Florestal. Banido do PvP. Recompensa: ascensão 6 do Castor Patriarca |
-| 22 | Pele da Fera Imortal | +300 Vida / +20 Defesa / −1 Velocidade | Trash Knight | Sangue Primordial. Na Besta, ela deixa de pular turnos. Banido do PvP. Recompensa: ascensão 7 da Besta |
-| 23 | Capa do Submundo | +180 Vida / +12 Defesa / +2 Velocidade | The Fool | Comando da Ralé. Banido do PvP. Recompensa: ascensão 6 do Rei Rato |
-| 24 | Olhos da Serpente | +140 Vida / +15 Defesa / +2 Velocidade | Old Sage | Marca da Perdição. Banido do PvP. Recompensa: ascensão 8 da Serpente |
-| 25 | Manto do Arauto | +200 Vida / +25 Defesa | Adventure | Destino Inexorável. Banido do PvP. Recompensa: ascensão 8 do Falso Profeta |
+| 21 | Elmo do Rei Castor | +220 Vida / +18 Defesa / +1 Velocidade | Adventure | Domínio Florestal. Banido do PvP. Recompensa: ascensão 4 do Castor Patriarca |
+| 22 | Pele da Fera Imortal | +300 Vida / +20 Defesa / −1 Velocidade | Trash Knight | Sangue Primordial. Na Besta, ela deixa de pular turnos. Banido do PvP. Recompensa: ascensão 9 da Besta |
+| 23 | Capa do Submundo | +180 Vida / +12 Defesa / +2 Velocidade | The Fool | Comando da Ralé. Banido do PvP. Recompensa: ascensão 7 do Rei Rato |
+| 24 | Olhos da Serpente | +140 Vida / +15 Defesa / +2 Velocidade | Old Sage | Marca da Perdição. Banido do PvP. Recompensa: ascensão 9 da Serpente |
+| 25 | Manto do Arauto | +200 Vida / +25 Defesa | Adventure | Destino Inexorável. Banido do PvP. Recompensa: ascensão 9 do Falso Profeta |
 
 A passiva do item 17 altera o crítico: o GDD diz que crítico não tem multiplicador de dano (R-015) e, neste chapéu, o dano do crítico aumenta 20%. As duas frases convivem: a regra geral não multiplica; este item é a exceção escrita.
 
@@ -236,7 +236,7 @@ Velocidade 6 do Morcego está fora da escala citada (P-06). A barricada não tem
 ## 10. Cerco
 
 Cinco chefes. As ascensões acumulam (R-041). O jogador pode repetir uma dificuldade já alcançada. Visuais da ascensão 13 não entram como mecânica; ficam registrados como recompensa cosmética, fora do escopo de combate do laboratório.
-No simulador, todas as ascensões podem ser iniciadas sem desbloqueios; recompensas e salvamento de progresso não são implementados.
+O progresso é salvo no navegador: cada chefe começa com apenas a Ascensão 1 desbloqueada, e uma vitória libera a ascensão seguinte daquele chefe. O registro inclui a equipe vencedora. Personagens e equipamentos de recompensa ficam bloqueados até a vitória na ascensão correspondente; o progresso pode ser excluído pelo botão no canto inferior esquerdo do Cerco, após duas confirmações.
 
 ### O Castor Patriarca
 
@@ -245,12 +245,12 @@ No simulador, todas as ascensões podem ser iniciadas sem desbloqueios; recompen
 | 1 | Começa com quatro castores aleatórios |
 | 2 | Vida do Patriarca +70% |
 | 3 | Barricadas com 40 de defesa |
-| 4 | Aliados do Patriarca com +70% de ataque |
+| 4 | Aliados do Patriarca com +70% de ataque. Recompensa: Elmo do Rei Castor |
 | 5 | Quando um castor cai, o Patriarca ganha 6 PA |
-| 6 | Ataque físico à barricada: 50% de sangramento no atacante por dois turnos. Recompensa: Elmo do Rei Castor |
+| 6 | Ataque físico à barricada: 50% de sangramento no atacante por dois turnos |
 | 7 | Barricadas com 80 de defesa |
 | 8 | Velocidade do Patriarca +2 |
-| 9 | Imune a sangramento e atordoamento |
+| 9 | Vida do Patriarca +70% e imune a atordoamento. Recompensa: Machado do Desmatador |
 | 10 | Barricada destruída: +5 de ataque permanente, até +50 |
 | 11 | +10 de ataque por castor em campo |
 | 12 | Vida dos castores aliados +100% |
@@ -266,9 +266,9 @@ No simulador, todas as ascensões podem ser iniciadas sem desbloqueios; recompen
 | 4 | A Besta não pula mais um turno a cada dois. Recompensa: A Besta jogável |
 | 5 | Até 4 morcegos |
 | 6 | +2 Velocidade |
-| 7 | Abocanhar passa a 4x. Recompensa: Pele da Fera Imortal |
+| 7 | Abocanhar passa a 4x |
 | 8 | Imune a redução de status |
-| 9 | Rugido Primordial aplica sangramento até o fim da batalha. A habilidade não está na ficha (P-14) |
+| 9 | Rugido Primordial aplica sangramento até o fim da batalha. A habilidade não está na ficha (P-14). Recompensa: Pele da Fera Imortal |
 | 10 | Dano base +20 |
 | 11 | Oswaldo entra na equipe da Besta |
 | 12 | +1 PA sempre que um herói termina o turno abaixo de 50% de vida |
@@ -283,8 +283,8 @@ No simulador, todas as ascensões podem ser iniciadas sem desbloqueios; recompen
 | 3 | Habilidades copiadas ignoram 20% da defesa |
 | 4 | Pode invocar até 4 Ratos Esfomeados |
 | 5 | Liderança Sombria passa a +4 Velocidade e +40% crítico |
-| 6 | Bass entra na equipe do Rei Rato. Recompensa: Capa do Submundo |
-| 7 | Vida dos ratos invocados +50% |
+| 6 | Bass entra na equipe do Rei Rato |
+| 7 | Vida dos ratos invocados +50%. Recompensa: Capa do Submundo |
 | 8 | +10 Ataque por rato aliado vivo |
 | 9 | Imune a atordoamento |
 | 10 | Ao morrer, revive com 75% da vida |
@@ -301,12 +301,12 @@ A ficha base já revive uma vez com 50% e dois Guarda-Costas (Morte do Submundo)
 | 1 | Começa com um Porco Obeso com +50% de vida, já Marcado pela Serpente |
 | 2 | O Beijo de Judas recupera 20 PA em vez de 10 |
 | 3 | Condenação causa 1x por efeito removido em um alvo único, até 3x de dano |
-| 4 | Vida da Serpente e do Porco dobrada |
-| 5 | +20 Imaginação base. Recompensa: A Serpente jogável |
+| 4 | Vida da Serpente e do Porco dobrada. Recompensa: A Serpente jogável |
+| 5 | +20 Imaginação base |
 | 6 | Fruto da Tentação também reduz velocidade em 1 |
 | 7 | Até 4 marcas ao mesmo tempo. +10 Imaginação por alvo marcado |
-| 8 | +1 Velocidade e imune a sangramento. Recompensa: Olhos da Serpente |
-| 9 | Recupera 5% do dano causado como Vida e começa com mais um Cão Marcado aliado |
+| 8 | +1 Velocidade e imune a sangramento |
+| 9 | Recupera 5% do dano causado como Vida e começa com mais um Cão Marcado aliado. Recompensa: Olhos da Serpente |
 | 10 | O Beijo de Judas “aumenta para 3,5x”, valor que a ficha base já tem (P-14) |
 | 11 | Críticos da Serpente causam +30 de dano |
 | 12 | Ataques contra ela têm 10% de errar. Quem errar é marcado |
@@ -323,8 +323,8 @@ A ficha base já revive uma vez com 50% e dois Guarda-Costas (Morte do Submundo)
 | 5 | Oração Sombria cura 2,5× a defesa |
 | 6 | Vida +20% |
 | 7 | Imune a redução de status |
-| 8 | Derrota automática em 10 acúmulos, não 13. Recompensa: Manto do Arauto |
-| 9 | Sopro do Vazio causa dano verdadeiro e ignora defesa |
+| 8 | Derrota automática em 10 acúmulos, não 13 |
+| 9 | Sopro do Vazio causa dano verdadeiro e ignora defesa. Recompensa: Manto do Arauto |
 | 10 | +5 Defesa por acúmulo de Prova |
 | 11 | Oração Sombria aplica escudo de 100 |
 | 12 | Vida +20% de novo |

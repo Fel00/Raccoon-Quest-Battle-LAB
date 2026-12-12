@@ -11,7 +11,7 @@ export const siegeBosses: SiegeBoss[] = [
     ascensions: [
       { level: 1, description: "Começa com quatro castores aleatórios." },
       { level: 2, description: "Vida do Patriarca +70%." },
-      { level: 3, description: "Invocar uma barricada cura o Patriarca em 20% da Vida máxima; barricadas com 40 de Defesa." },
+      { level: 3, description: "Barricadas com 40 de Defesa." },
       { level: 4, description: "Aliados do Patriarca com +70% de Ataque." },
       { level: 5, description: "Quando um castor cai, o Patriarca ganha 6 PA." },
       { level: 6, description: "Ataque +20%; ataques físicos à barricada têm 50% de chance de causar Sangramento no atacante por dois turnos." },

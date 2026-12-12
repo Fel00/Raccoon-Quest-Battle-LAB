@@ -79,6 +79,19 @@ import {
   readBrowserPreferences,
   writeBrowserPreferences,
 } from "./browserPreferences.js";
+import {
+  clearSiegeProgress,
+  createDefaultSiegeProgress,
+  getSiegeBossProgress,
+  getSiegeRewardLock,
+  getSiegeVictory,
+  getTeamSiegeRewardLocks,
+  readSiegeProgress,
+  recordSiegeVictory,
+  siegeRewards,
+  writeSiegeProgress,
+  type SiegeProgress,
+} from "./siegeProgress.js";
 
 type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "combat";
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
@@ -87,6 +100,11 @@ type PvpEntryRequest =
   | { kind: "join"; code: string }
   | { kind: "matchmaking" };
 type PvpMenuView = "menu" | "join";
+type SiegeRun = {
+  bossId: string;
+  ascension: number;
+  team: TeamSelection["members"];
+};
 
 function formatMatchmakingDuration(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
@@ -486,6 +504,31 @@ function PvpTeamPreview({ team }: { team: PvpParticipantSnapshot["team"] }) {
   );
 }
 
+function SiegeTeamPreview({ members }: { members: TeamSelection["members"] }) {
+  return (
+    <div className="siege-team-preview" aria-label="Personagens e equipamentos da equipe vencedora">
+      {members.map((member, index) => {
+        const character = teamMemberCharacter(member, index);
+        const hat = hats.find((item) => item.id === member.hatId);
+        const weapon = weapons.find((item) => item.id === member.weaponId);
+        return (
+          <div
+            className="siege-team-member"
+            key={`${member.characterId}-${index}`}
+            title={character?.name ?? member.characterId}
+          >
+            {character && <Sprite id={character.id} name={character.name} />}
+            <div className="siege-team-equipment">
+              {hat && <Sprite id={hat.id} name={hat.mundaneName} folder="hats" />}
+              {weapon && <Sprite id={weapon.id} name={weapon.mundaneName} folder="weapons" />}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function pvpTeamSelectionFromSnapshot(
   members: PvpParticipantSnapshot["team"],
 ): TeamSelection["members"] | null {
@@ -748,7 +791,6 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
 
   if (boss.id === "castor-patriarca-siege") {
     if (has(2)) bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.7);
-    if (has(3)) bossPassives.push("siege-beaver-barricade-heal");
     if (has(6)) bossCombatant.attack = Math.round(bossCombatant.attack * 1.2);
     if (has(8)) bossCombatant.speed += 2;
     if (has(11)) bossCombatant.attack += allies.filter((ally) => spriteId(ally).startsWith("castor-")).length * 10;
@@ -1034,15 +1076,18 @@ function EquipmentPickerPanel({
   options,
   selectedId,
   pipSlot,
+  siegeProgress,
   onSelect,
 }: {
   kind: "hat" | "weapon";
   options: Equipment[];
   selectedId?: string;
   pipSlot: boolean;
+  siegeProgress: SiegeProgress;
   onSelect: (id: string | undefined) => void;
 }) {
   const selected = options.find((item) => item.id === selectedId);
+  const selectedLock = selected ? getSiegeRewardLock(kind, selected.id, siegeProgress) : undefined;
   const selectedStats = selected ? equipmentStatRows(selected) : [];
   const variation = kind === "hat" && selected?.enablesPipVariation
     ? pipVariations.find((pip) => pip.id === selected.enablesPipVariation)
@@ -1079,6 +1124,7 @@ function EquipmentPickerPanel({
                 )}
               </div>
               <p className="build-equipment-effect">{selected.passiveOrActive}</p>
+              {selectedLock && <p className="team-reward-lock">{selectedLock.message}</p>}
               {pipSlot && variation && (
                 <div className="build-pip-variation">
                   <Sprite id={variation.id} name={variation.name} />
@@ -1108,19 +1154,24 @@ function EquipmentPickerPanel({
           >
             <span aria-hidden="true">×</span>
           </button>
-          {options.map((item) => (
-            <button
-              className={`build-equipment-option${selected?.id === item.id ? " selected" : ""}`}
-              key={item.id}
-              type="button"
-              title={item.mundaneName}
-              aria-label={item.mundaneName}
-              aria-pressed={selected?.id === item.id}
-              onClick={() => onSelect(item.id)}
-            >
-              <Sprite id={item.id} name={item.mundaneName} folder={folder} />
-            </button>
-          ))}
+          {options.map((item) => {
+            const lock = getSiegeRewardLock(kind, item.id, siegeProgress);
+            return (
+              <button
+                className={`build-equipment-option${selected?.id === item.id ? " selected" : ""}${lock ? " is-locked" : ""}`}
+                key={item.id}
+                type="button"
+                title={lock?.message ?? item.mundaneName}
+                aria-label={lock ? `${item.mundaneName}. ${lock.message}` : item.mundaneName}
+                aria-pressed={selected?.id === item.id}
+                disabled={Boolean(lock)}
+                onClick={() => onSelect(item.id)}
+              >
+                <Sprite id={item.id} name={item.mundaneName} folder={folder} />
+                {lock && <span className="build-reward-lock-badge">Bloqueado</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -1131,12 +1182,14 @@ function CatalogPicker({
   picker,
   team,
   mode,
+  siegeProgress,
   onClose,
   onSelect,
 }: {
   picker: { index: number; kind: "character" | "weapon" | "hat" };
   team: TeamSelection;
   mode: BattleMode;
+  siegeProgress: SiegeProgress;
   onClose: () => void;
   onSelect: (member: TeamSelection["members"][number]) => void;
 }) {
@@ -1158,6 +1211,12 @@ function CatalogPicker({
   });
   const [draftMember, setDraftMember] = useState(() => normalizeMember(initialMember));
   const character = teamMemberCharacter(draftMember, picker.index);
+  const characterLock = character
+    ? getSiegeRewardLock("character", character.id, siegeProgress)
+    : undefined;
+  const draftTeam = setTeamMember({ ...team, mode }, picker.index, draftMember);
+  const draftMemberLock = getTeamSiegeRewardLocks(draftTeam, siegeProgress)
+    .find((lock) => lock.memberIndex === picker.index);
   const availableCharacters = companions.filter((companion) => {
     if (team.members.some((selected, index) => index !== picker.index && selected.characterId === companion.id)) {
       return false;
@@ -1215,7 +1274,7 @@ function CatalogPicker({
           <button
             className="primary"
             type="button"
-            disabled={!character}
+            disabled={!character || Boolean(draftMemberLock)}
             onClick={() => onSelect(draftMember)}
           >
             Confirmar formação
@@ -1225,20 +1284,29 @@ function CatalogPicker({
         <div className={`team-build-layout${pipSlot ? " pip-slot" : ""}`}>
           {!pipSlot && (
             <aside className="build-character-rail" aria-label="Personagens compatíveis">
-              {availableCharacters.map((companion) => (
-                <button
-                  className={`build-character-option${draftMember.characterId === companion.id ? " selected" : ""}`}
-                  key={companion.id}
-                  type="button"
-                  aria-label={`${companion.name}, ${companion.race}, ${companion.class}`}
-                  aria-pressed={draftMember.characterId === companion.id}
-                  onClick={() => updateDraft({ characterId: companion.id })}
-                >
-                  <Sprite id={companion.id} name={companion.name} />
-                  <strong className="build-character-option-name">{companion.name}</strong>
-                  <span className="build-character-option-meta">{companion.race} · {companion.class}</span>
-                </button>
-              ))}
+              {availableCharacters.map((companion) => {
+                const lock = getSiegeRewardLock("character", companion.id, siegeProgress);
+                return (
+                  <button
+                    className={`build-character-option${draftMember.characterId === companion.id ? " selected" : ""}${lock ? " is-locked" : ""}`}
+                    key={companion.id}
+                    type="button"
+                    title={lock?.message ?? `${companion.name}, ${companion.race}, ${companion.class}`}
+                    aria-label={lock ? `${companion.name}. ${lock.message}` : `${companion.name}, ${companion.race}, ${companion.class}`}
+                    aria-pressed={draftMember.characterId === companion.id}
+                    disabled={Boolean(lock)}
+                    onClick={() => updateDraft({ characterId: companion.id })}
+                  >
+                    <Sprite id={companion.id} name={companion.name} />
+                    <strong className="build-character-option-name">{companion.name}</strong>
+                    <span className="build-character-option-meta">
+                      {lock
+                        ? `Bloqueado · Vença A${lock.reward.ascension} de ${siegeBosses.find((boss) => boss.id === lock.reward.bossId)?.name ?? "um chefe"}`
+                        : `${companion.race} · ${companion.class}`}
+                    </span>
+                  </button>
+                );
+              })}
             </aside>
           )}
 
@@ -1255,6 +1323,10 @@ function CatalogPicker({
                     </div>
                   </header>
                   <p className="build-character-profile">{character.profile}</p>
+                  {characterLock && <p className="team-reward-lock">{characterLock.message}</p>}
+                  {draftMemberLock && !characterLock && (
+                    <p className="team-reward-lock">{draftMemberLock.message}</p>
+                  )}
                   <section className="build-character-stats">
                     <h4>Status</h4>
                     <div>
@@ -1349,6 +1421,7 @@ function CatalogPicker({
               options={availableHats}
               selectedId={draftMember.hatId}
               pipSlot={pipSlot}
+              siegeProgress={siegeProgress}
               onSelect={(hatId) => updateDraft({ hatId })}
             />
             <EquipmentPickerPanel
@@ -1356,6 +1429,7 @@ function CatalogPicker({
               options={availableWeapons}
               selectedId={draftMember.weaponId}
               pipSlot={false}
+              siegeProgress={siegeProgress}
               onSelect={(weaponId) => updateDraft({ weaponId })}
             />
           </aside>
@@ -1367,6 +1441,7 @@ function CatalogPicker({
 
 function App() {
   const [initialPreferences] = useState(readBrowserPreferences);
+  const [initialSiegeProgress] = useState(readSiegeProgress);
   const [screen, setScreen] = useState<Screen>("menu");
   const [mode, setMode] = useState<BattleMode>("pve");
   const [pvpStatus, setPvpStatus] = useState<MultiplayerStatus>("disconnected");
@@ -1394,7 +1469,11 @@ function App() {
   const [savedTeamPanelOpen, setSavedTeamPanelOpen] = useState(false);
   const [savedTeamName, setSavedTeamName] = useState("");
   const [savedTeamNotice, setSavedTeamNotice] = useState("");
+  const [siegeProgress, setSiegeProgress] = useState(initialSiegeProgress.progress);
+  const [siegeProgressNotice, setSiegeProgressNotice] = useState(initialSiegeProgress.error ?? "");
+  const [teamBuilderNotice, setTeamBuilderNotice] = useState("");
   const savedTeamFileInputRef = useRef<HTMLInputElement>(null);
+  const recordedSiegeRunRef = useRef<SiegeRun | null>(null);
   const matchmakingRoomRef = useRef<Room | null>(null);
   const matchmakingSoundContextRef = useRef<AudioContext | null>(null);
   const matchmakingAttemptRef = useRef(0);
@@ -1409,8 +1488,10 @@ function App() {
   const [encounterDifficultyFilter, setEncounterDifficultyFilter] = useState<EncounterDifficulty | "all">("all");
   const [encounterSearch, setEncounterSearch] = useState("");
   const [selectedSiegeBossId, setSelectedSiegeBossId] = useState(siegeBosses[0]?.id ?? "");
-  const [selectedSiegeAscension, setSelectedSiegeAscension] = useState(1);
-  const [siegeRun, setSiegeRun] = useState<{ bossId: string; ascension: number } | null>(null);
+  const [selectedSiegeAscension, setSelectedSiegeAscension] = useState(
+    () => getSiegeBossProgress(initialSiegeProgress.progress, siegeBosses[0]?.id ?? "").unlockedAscension,
+  );
+  const [siegeRun, setSiegeRun] = useState<SiegeRun | null>(null);
   const [battleMusic, setBattleMusic] = useState<HTMLAudioElement | null>(null);
   const [musicVolume, setMusicVolume] = useState(initialPreferences.musicVolume);
   const [picker, setPicker] = useState<{
@@ -1461,10 +1542,25 @@ function App() {
   const selectedSiegeCharacter = selectedSiegeBoss
     ? findCharacterRecord(selectedSiegeBoss.combatantId)
     : undefined;
+  const selectedSiegeBossProgress = selectedSiegeBoss
+    ? getSiegeBossProgress(siegeProgress, selectedSiegeBoss.id)
+    : undefined;
+  const selectedSiegeAscensionData = selectedSiegeBoss?.ascensions
+    .find((ascension) => ascension.level === selectedSiegeAscension);
+  const selectedSiegeVictory = selectedSiegeBoss
+    ? getSiegeVictory(siegeProgress, selectedSiegeBoss.id, selectedSiegeAscension)
+    : undefined;
+  const selectedSiegeReward = selectedSiegeBoss
+    ? siegeRewards.find((reward) =>
+      reward.bossId === selectedSiegeBoss.id && reward.ascension === selectedSiegeAscension,
+    )
+    : undefined;
+  const selectedSiegeRewardLock = selectedSiegeReward
+    ? getSiegeRewardLock(selectedSiegeReward.kind, selectedSiegeReward.id, siegeProgress)
+    : undefined;
   const selectedSiegeModifiers = selectedSiegeBoss?.ascensions
     .filter((ascension) => ascension.level <= selectedSiegeAscension) ?? [];
-  const nextSiegeAscension = selectedSiegeBoss?.ascensions
-    .find((ascension) => ascension.level === selectedSiegeAscension + 1);
+  const editorTeamRewardLocks = getTeamSiegeRewardLocks(editorTeam, siegeProgress);
   const combatScreenBattle = isPvpCombat ? pvpBattle : battle;
 
   useEffect(() => {
@@ -1904,12 +2000,25 @@ function App() {
 
   function handlePvpReady() {
     if (pvpStatus !== "connected" || !pvpRoom || !pvpLobby || !pvpMyRole || pvpMyRole === "spectator") return;
+    const rewardLock = getTeamSiegeRewardLocks({ ...pvpTeam, mode: "pvp" }, siegeProgress)[0];
+    if (rewardLock) {
+      setPvpTeamError(rewardLock.message);
+      return;
+    }
     pvpRoom.send("pvp:ready", { ready: !myPvpParticipant?.ready });
     setPvpError("");
   }
 
   function handleStartPvp() {
     if (pvpStatus !== "connected" || !pvpRoom || !isPvpHost) return;
+    const rewardLock = getTeamSiegeRewardLocks({ ...pvpTeam, mode: "pvp" }, siegeProgress)[0];
+    if (rewardLock) {
+      setPvpError(rewardLock.message);
+      setTeamEditorContext("pvp");
+      setTeamBuilderNotice(rewardLock.message);
+      setScreen("team");
+      return;
+    }
     pvpRoom.send("pvp:start");
     setPvpError("");
   }
@@ -1945,6 +2054,7 @@ function App() {
       setPvpTeam((previous) => ({ ...previous, mode: "pvp", members: savedMembers }));
     }
     setTeamEditorContext("pvp");
+    setTeamBuilderNotice("");
     setPvpTeamError("");
     setPvpError("");
     setScreen("team");
@@ -1963,6 +2073,12 @@ function App() {
       return;
     }
     const pvpSelection: TeamSelection = { ...pvpTeam, mode: "pvp" };
+    const rewardLock = getTeamSiegeRewardLocks(pvpSelection, siegeProgress)[0];
+    if (rewardLock) {
+      setPvpTeamError(rewardLock.message);
+      setTeamBuilderNotice(rewardLock.message);
+      return;
+    }
     const teamIssues = validateTeam(pvpSelection);
     if (teamIssues.length > 0) {
       setPvpTeamError(teamIssues.map((issue) => issue.message).join(" "));
@@ -1977,19 +2093,45 @@ function App() {
   function updateMember(index: number, patch: Partial<TeamSelection["members"][number]>) {
     const current = editorTeam.members[index];
     if (teamEditorContext === "pvp") {
-      setPvpTeam((previous) => setTeamMember(
-        { ...previous, mode: "pvp" },
+      const nextTeam = setTeamMember(
+        { ...pvpTeam, mode: "pvp" },
         index,
         { ...current, ...patch },
-      ));
+      );
+      const rewardLock = getTeamSiegeRewardLocks(nextTeam, siegeProgress)
+        .find((lock) => lock.memberIndex === index);
+      if (rewardLock) {
+        setTeamBuilderNotice(rewardLock.message);
+        return;
+      }
+      setPvpTeam(nextTeam);
       setPvpTeamError("");
+      setTeamBuilderNotice("");
       return;
     }
-    setTeam((previous) => setTeamMember(
-      { ...previous, mode },
+    const nextTeam = setTeamMember(
+      { ...team, mode },
       index,
       { ...current, ...patch },
-    ));
+    );
+    const rewardLock = getTeamSiegeRewardLocks(nextTeam, siegeProgress)
+      .find((lock) => lock.memberIndex === index);
+    if (rewardLock) {
+      setTeamBuilderNotice(rewardLock.message);
+      return;
+    }
+    setTeam(nextTeam);
+    setTeamBuilderNotice("");
+  }
+
+  function exitTeamBuilder() {
+    const rewardLock = getTeamSiegeRewardLocks(editorTeam, siegeProgress)[0];
+    if (rewardLock) {
+      setTeamBuilderNotice(rewardLock.message);
+      return;
+    }
+    setTeamBuilderNotice("");
+    setScreen(teamEditorContext === "pvp" ? "pvp" : "menu");
   }
 
   function persistSavedTeams(teams: SavedTeam[]): boolean {
@@ -2004,6 +2146,11 @@ function App() {
   }
 
   function saveCurrentTeam() {
+    const rewardLock = getTeamSiegeRewardLocks(editorTeam, siegeProgress)[0];
+    if (rewardLock) {
+      setSavedTeamNotice(rewardLock.message);
+      return;
+    }
     const name = savedTeamName.trim();
     if (!name) {
       setSavedTeamNotice("Informe um nome para salvar a equipe.");
@@ -2029,6 +2176,8 @@ function App() {
     } else {
       setTeam(selection);
     }
+    const rewardLock = getTeamSiegeRewardLocks(selection, siegeProgress)[0];
+    setTeamBuilderNotice(rewardLock?.message ?? "");
     setSavedTeamName(saved.name);
     setSavedTeamNotice(`Equipe "${saved.name}" carregada.`);
   }
@@ -2157,8 +2306,18 @@ function App() {
     setScreen("combat");
   }
 
+  function requireUnlockedTeamRewards(currentTeam: TeamSelection): boolean {
+    const rewardLock = getTeamSiegeRewardLocks(currentTeam, siegeProgress)[0];
+    if (!rewardLock) return true;
+    setTeamEditorContext("pve");
+    setTeamBuilderNotice(rewardLock.message);
+    setScreen("team");
+    return false;
+  }
+
   function startBattle(encounter: BattleEncounter) {
     if (!resolved) return;
+    if (!requireUnlockedTeamRewards({ ...team, mode: "pve" })) return;
     setSiegeRun(null);
     launchBattle(
       encounter.title,
@@ -2176,7 +2335,14 @@ function App() {
     if (!resolved) return;
     const boss = siegeBosses.find((candidate) => candidate.id === bossId);
     if (!boss) throw new Error(`Unknown siege boss: ${bossId}`);
-    setSiegeRun({ bossId, ascension });
+    const bossProgress = getSiegeBossProgress(siegeProgress, bossId);
+    if (ascension > bossProgress.unlockedAscension) {
+      setSiegeProgressNotice(`Ascensão ${ascension} bloqueada. Vença a Ascensão ${ascension - 1} de ${boss.name} para desbloqueá-la.`);
+      return;
+    }
+    if (!requireUnlockedTeamRewards({ ...team, mode: "pve" })) return;
+    setSiegeProgressNotice("");
+    setSiegeRun({ bossId, ascension, team: cloneTeamMembers(team.members) });
     const proofProphet = boss.id === "falso-profeta-siege";
     launchBattle(
       `${boss.name} · Ascensão ${ascension}`,
@@ -2202,6 +2368,95 @@ function App() {
   useEffect(() => {
     writeBrowserPreferences({ musicVolume, team });
   }, [musicVolume, team]);
+
+  useEffect(() => {
+    if (!battle
+      || battle.phase !== "ended"
+      || battle.winner !== "a"
+      || !siegeRun
+      || recordedSiegeRunRef.current === siegeRun) return;
+    recordedSiegeRunRef.current = siegeRun;
+    const nextProgress = recordSiegeVictory(
+      siegeProgress,
+      siegeRun.bossId,
+      siegeRun.ascension,
+      siegeRun.team,
+    );
+    setSiegeProgress(nextProgress);
+    const error = writeSiegeProgress(nextProgress);
+    setSiegeProgressNotice(error
+      ?? `${siegeBosses.find((boss) => boss.id === siegeRun.bossId)?.name ?? "Chefe"} derrotado na Ascensão ${siegeRun.ascension}.`);
+    const boss = siegeBosses.find((candidate) => candidate.id === siegeRun.bossId);
+    if (boss) {
+      setSelectedSiegeBossId(boss.id);
+      setSelectedSiegeAscension(Math.min(boss.ascensions.at(-1)?.level ?? 1, siegeRun.ascension + 1));
+    }
+  }, [battle, siegeProgress, siegeRun]);
+
+  useEffect(() => {
+    if (screen !== "siege" || musicVolume < 1) return;
+
+    const pressedKeys = new Set<string>();
+    let completionTimer: number | null = null;
+    let completed = false;
+    const clearCompletionTimer = () => {
+      if (completionTimer === null) return;
+      window.clearTimeout(completionTimer);
+      completionTimer = null;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if ((key !== "n" && key !== "h") || event.repeat) return;
+      pressedKeys.add(key);
+      if (!pressedKeys.has("n") || !pressedKeys.has("h") || completionTimer !== null || completed) return;
+
+      completionTimer = window.setTimeout(() => {
+        completionTimer = null;
+        completed = true;
+        const debugTeam = cloneTeamMembers(team.members);
+        let nextProgress = siegeProgress;
+        for (const boss of siegeBosses) {
+          for (const ascension of boss.ascensions) {
+            if (getSiegeVictory(nextProgress, boss.id, ascension.level)) continue;
+            nextProgress = recordSiegeVictory(nextProgress, boss.id, ascension.level, debugTeam);
+          }
+        }
+        setSiegeProgress(nextProgress);
+        const error = writeSiegeProgress(nextProgress);
+        setSiegeProgressNotice(error
+          ?? "Depuração: todas as ascensões e recompensas do Cerco foram desbloqueadas.");
+      }, 4000);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (key !== "n" && key !== "h") return;
+      pressedKeys.delete(key);
+      clearCompletionTimer();
+      completed = false;
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      clearCompletionTimer();
+      pressedKeys.clear();
+    };
+  }, [musicVolume, screen, siegeProgress, team.members]);
+
+  function resetSiegeProgressWithConfirmation() {
+    if (!window.confirm("Excluir todo o progresso do Cerco? Isso bloqueará novamente as ascensões e recompensas.")) return;
+    if (!window.confirm("Confirma a exclusão permanente do progresso e das equipes registradas no Cerco?")) return;
+    const error = clearSiegeProgress();
+    if (error) {
+      setSiegeProgressNotice(error);
+      return;
+    }
+    setSiegeProgress(createDefaultSiegeProgress());
+    setSelectedSiegeAscension(1);
+    setSiegeProgressNotice("Progresso do Cerco excluído. Apenas a Ascensão 1 está desbloqueada.");
+  }
 
   useEffect(() => {
     const activeBattle = isPvpCombat ? pvpBattle : battle;
@@ -2613,6 +2868,7 @@ function App() {
               onClick={() => {
                 setTeamEditorContext("pve");
                 updateMode("pve");
+                setTeamBuilderNotice("");
                 setScreen("team");
               }}
             >
@@ -2657,6 +2913,7 @@ function App() {
                 onClick={() => {
                   setTeamEditorContext("pve");
                   updateMode("pve");
+                  setTeamBuilderNotice("");
                   setScreen("team");
                 }}
               >
@@ -3110,7 +3367,7 @@ function App() {
             <button
               className="back"
               type="button"
-              onClick={() => setScreen(teamEditorContext === "pvp" ? "pvp" : "menu")}
+              onClick={exitTeamBuilder}
             >
               {teamEditorContext === "pvp" ? "← Voltar ao lobby" : "← Voltar"}
             </button>
@@ -3121,16 +3378,24 @@ function App() {
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
 
+          {(teamBuilderNotice || editorTeamRewardLocks.length > 0) && (
+            <p className="team-reward-lock team-builder-reward-alert" role="alert">
+              {teamBuilderNotice || editorTeamRewardLocks.map((lock) => lock.message).join(" ")}
+            </p>
+          )}
+
           <div className="team-formation-workspace">
             <div className="team-formation-grid">
               {editorTeam.members.map((member, index) => {
                 const character = teamMemberCharacter(member, index);
                 const selectedHat = hats.find((hat) => hat.id === member.hatId);
                 const selectedWeapon = weapons.find((weapon) => weapon.id === member.weaponId);
+                const memberRewardLock = getTeamSiegeRewardLocks(editorTeam, siegeProgress)
+                  .find((lock) => lock.memberIndex === index);
                 const statRows = character ? teamMemberStatRows(character, selectedHat, selectedWeapon) : [];
                 return (
                   <button
-                    className="team-character-card"
+                    className={`team-character-card${memberRewardLock ? " has-locked-reward" : ""}`}
                     key={index}
                     type="button"
                     aria-label={character ? `Editar ${character.name}` : `Escolher personagem para o espaço ${index + 1}`}
@@ -3146,6 +3411,9 @@ function App() {
                             </div>
                             <span aria-hidden="true">↗</span>
                           </header>
+                          {memberRewardLock && (
+                            <span className="team-character-locked-note">{memberRewardLock.message}</span>
+                          )}
                           <div className="team-character-portrait">
                             <Sprite id={character.id} name={character.name} />
                           </div>
@@ -3316,6 +3584,7 @@ function App() {
               picker={picker}
               team={editorTeam}
               mode={editorMode}
+              siegeProgress={siegeProgress}
               onClose={() => setPicker(null)}
               onSelect={(memberSelection) => {
                 updateMember(picker.index, memberSelection);
@@ -3564,14 +3833,17 @@ function App() {
                   aria-pressed={selectedSiegeBoss.id === boss.id}
                   onClick={() => {
                     setSelectedSiegeBossId(boss.id);
-                    setSelectedSiegeAscension(1);
+                    setSelectedSiegeAscension(getSiegeBossProgress(siegeProgress, boss.id).unlockedAscension);
                   }}
                   data-threat={boss.id}
                 >
                   <Sprite id={boss.combatantId} name={boss.name} folder="enemies" />
                   <span className="siege-boss-option-copy">
                     <strong>{boss.name}</strong>
-                    <small>{boss.ascensions.length} ascensões disponíveis</small>
+                    <small>
+                      {getSiegeBossProgress(siegeProgress, boss.id).unlockedAscension}/{boss.ascensions.length} ascensões desbloqueadas
+                      · {Object.keys(getSiegeBossProgress(siegeProgress, boss.id).victories).length} vitórias
+                    </small>
                     {selectedSiegeBoss.id === boss.id && (
                       <small className="siege-boss-current">Selecionada · Ascensão {selectedSiegeAscension}</small>
                     )}
@@ -3581,6 +3853,25 @@ function App() {
             </nav>
 
             <main className="siege-main-panel" data-threat={selectedSiegeBoss.id}>
+              {siegeProgressNotice && (
+                <p className="siege-progress-notice" role="status">{siegeProgressNotice}</p>
+              )}
+              {getTeamSiegeRewardLocks({ ...team, mode: "pve" }, siegeProgress)[0] && (
+                <div className="siege-team-lock-notice" role="alert">
+                  <p>{getTeamSiegeRewardLocks({ ...team, mode: "pve" }, siegeProgress)[0]!.message}</p>
+                  <button
+                    className="back"
+                    type="button"
+                    onClick={() => {
+                      setTeamEditorContext("pve");
+                      setTeamBuilderNotice("");
+                      setScreen("team");
+                    }}
+                  >
+                    Corrigir equipe
+                  </button>
+                </div>
+              )}
               <section className="siege-threat-hero">
                 <div
                   className="siege-threat-art"
@@ -3613,28 +3904,35 @@ function App() {
                     <p className="eyebrow">Escalada de ameaça</p>
                     <h2>Trilha de ascensão</h2>
                   </div>
-                  <span>Todas as etapas podem ser selecionadas</span>
+                  <span>
+                    {selectedSiegeBossProgress?.unlockedAscension ?? 1}/{selectedSiegeBoss.ascensions.length} desbloqueadas
+                  </span>
                 </header>
                 <ol className="siege-ascension-track">
                   {selectedSiegeBoss.ascensions.map((ascension) => {
                     const isSelected = selectedSiegeAscension === ascension.level;
                     const isBeforeSelection = ascension.level < selectedSiegeAscension;
+                    const isUnlocked = ascension.level <= (selectedSiegeBossProgress?.unlockedAscension ?? 1);
+                    const isCompleted = Boolean(getSiegeVictory(siegeProgress, selectedSiegeBoss.id, ascension.level));
                     return (
                       <li
                         key={ascension.level}
-                        className={isBeforeSelection ? "before-selection" : ""}
+                        className={`${isBeforeSelection ? "before-selection" : ""}${!isUnlocked ? " is-locked" : ""}${isCompleted ? " is-completed" : ""}`}
                         data-level={ascension.level}
                       >
                         <button
                           type="button"
-                          className={`siege-ascension-step${isSelected ? " selected" : ""}${isBeforeSelection ? " before-selection" : ""}`}
-                          aria-label={`Selecionar Ascensão ${ascension.level}${isSelected ? ", selecionada" : ""}`}
+                          className={`siege-ascension-step${isSelected ? " selected" : ""}${isBeforeSelection ? " before-selection" : ""}${!isUnlocked ? " is-locked" : ""}${isCompleted ? " is-completed" : ""}`}
+                          aria-label={`Ascensão ${ascension.level}${isCompleted ? ", concluída" : ""}${!isUnlocked ? ", bloqueada" : ""}${isSelected ? ", selecionada" : ""}`}
                           aria-pressed={isSelected}
                           aria-current={isSelected ? "step" : undefined}
-                          title={ascension.description}
+                          title={isUnlocked
+                            ? `${ascension.description}${isCompleted ? " · Concluída" : ""}`
+                            : `Bloqueada. Vença a Ascensão ${ascension.level - 1} para desbloquear.`}
+                          disabled={!isUnlocked}
                           onClick={() => setSelectedSiegeAscension(ascension.level)}
                         >
-                          <span>{String(ascension.level).padStart(2, "0")}</span>
+                          <span>{isUnlocked ? String(ascension.level).padStart(2, "0") : "🔒"}</span>
                         </button>
                       </li>
                     );
@@ -3661,18 +3959,35 @@ function App() {
                   </ol>
                 </section>
 
-                <aside className="siege-next-panel">
-                  <p className="eyebrow">O que vem a seguir</p>
-                  {nextSiegeAscension ? (
-                    <>
-                      <h2>Ascensão {nextSiegeAscension.level}</h2>
-                      <p className="siege-next-description">{nextSiegeAscension.description}</p>
-                    </>
-                  ) : (
-                    <>
-                      <h2>Última ascensão</h2>
-                      <p className="siege-next-description">A etapa máxima disponível já está selecionada.</p>
-                    </>
+                <aside className="siege-current-panel">
+                  <p className="eyebrow">Ascensão atual</p>
+                  <h2>Ascensão {selectedSiegeAscension}</h2>
+                  <p className="siege-current-description">
+                    {selectedSiegeAscensionData?.description ?? "Modificador indisponível."}
+                  </p>
+                  <section className="siege-completion-team">
+                    <strong>Equipe que venceu este nível</strong>
+                    {selectedSiegeVictory
+                      ? <SiegeTeamPreview members={selectedSiegeVictory.team} />
+                      : <span>Ainda não foi vencida.</span>}
+                  </section>
+                  {selectedSiegeReward && (
+                    <section className="siege-current-reward">
+                      <strong>Recompensa desta ascensão</strong>
+                      <div className="siege-reward-preview">
+                        <Sprite
+                          id={selectedSiegeReward.id}
+                          name={selectedSiegeReward.name}
+                          folder={selectedSiegeReward.kind === "character"
+                            ? "characters"
+                            : selectedSiegeReward.kind === "hat" ? "hats" : "weapons"}
+                        />
+                        <div>
+                          <b>{selectedSiegeReward.name}</b>
+                          <span>{selectedSiegeRewardLock?.message ?? "Desbloqueada após a vitória registrada."}</span>
+                        </div>
+                      </div>
+                    </section>
                   )}
                 </aside>
               </div>
@@ -3680,13 +3995,20 @@ function App() {
               <button
                 className="primary encounter-start siege-start"
                 type="button"
-                disabled={!resolved}
+                disabled={!resolved
+                  || selectedSiegeAscension > (selectedSiegeBossProgress?.unlockedAscension ?? 1)
+                  || getTeamSiegeRewardLocks({ ...team, mode: "pve" }, siegeProgress).length > 0}
                 onClick={() => startSiegeBattle(selectedSiegeBoss.id, selectedSiegeAscension)}
               >
                 Iniciar Cerco · Ascensão {selectedSiegeAscension}
               </button>
             </main>
           </div>
+          <footer className="siege-room-footer">
+            <button className="back siege-reset-progress" type="button" onClick={resetSiegeProgressWithConfirmation}>
+              Excluir progresso do Cerco
+            </button>
+          </footer>
         </section>
       )}
 
