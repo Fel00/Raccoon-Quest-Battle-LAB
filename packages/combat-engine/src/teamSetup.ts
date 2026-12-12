@@ -155,9 +155,7 @@ export function buildPlayerCombatant(
     if (isPip && member.hatId === "boina-vovo" && ability.id === "mochila-suprimentos") {
       combatAbility.heal = { stat: "imagination", multiplier: 2 };
       combatAbility.effects = [
-        ...(combatAbility.effects?.map((effect) =>
-          effect.kind === "stat" ? { ...effect, amount: 30 } : effect,
-        ) ?? []),
+        ...(combatAbility.effects ?? []),
         { kind: "stat", stat: "critRate", amount: 20, turns: 2 },
       ];
     }

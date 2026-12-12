@@ -36,7 +36,7 @@ function combatant(
 }
 
 describe("equipment combat abilities", () => {
-  it("raises Pip's Supply Backpack buffs to +30 with the General's Beret while retaining its heal", () => {
+  it("keeps Pip's Supply Backpack buffs at +10 with the General's Beret, adding critical chance and healing", () => {
     const team = createDefaultTeam("Pip com Boina");
     team.members[0] = { characterId: "pip-adventure", hatId: "boina-vovo" };
     const pipSetup = buildTeamCombatants(team, "a", "team")
@@ -74,9 +74,9 @@ describe("equipment combat abilities", () => {
     });
 
     expect(target.hp).toBe(100 + expectedHealing);
-    expect(stat(target, "attack")).toBe(baseStats.attack + 30);
-    expect(stat(target, "defense")).toBe(baseStats.defense + 30);
-    expect(stat(target, "imagination")).toBe(baseStats.imagination + 30);
+    expect(stat(target, "attack")).toBe(baseStats.attack + 10);
+    expect(stat(target, "defense")).toBe(baseStats.defense + 10);
+    expect(stat(target, "imagination")).toBe(baseStats.imagination + 10);
     expect(stat(target, "critRate")).toBe(30);
     expect(target.effects).toContainEqual(expect.objectContaining({
       kind: "stat",
@@ -499,11 +499,8 @@ describe("equipment combat abilities", () => {
       && effect.amount === 2
       && effect.turnsLeft === 2,
     ))).toBe(true);
-    expect(allies.every((ally) => ally.effects.some((effect) =>
-      effect.kind === "stat"
-      && effect.stat === "critRate"
-      && effect.amount === 20
-      && effect.turnsLeft === 2,
+    expect(allies.every((ally) => !ally.effects.some((effect) =>
+      effect.kind === "stat" && effect.stat === "critRate" && effect.amount === 20,
     ))).toBe(true);
 
     useAbility("absurdo-alto");
