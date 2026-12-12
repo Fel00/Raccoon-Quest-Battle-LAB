@@ -1982,7 +1982,7 @@ function heal(state: BattleState, combatant: CombatantState, amount: number, hea
   if (overflow > 0 && hasPassive(healer, "fe-transbordante")) {
     const attackBonus = applyEffect(
       combatant,
-      { kind: "stat", stat: "attack", amount: overflow * 0.2, rounds: 1 },
+      { kind: "stat", stat: "attack", amount: overflow * 0.5, rounds: 1 },
       state.round,
       "fe-transbordante",
     );
