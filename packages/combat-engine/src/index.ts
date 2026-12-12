@@ -2538,7 +2538,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         ...ability,
         effects: [
           ...(ability.effects ?? []),
-          { kind: "stat", stat: "speed", amount: 1, turns: 2 },
+          { kind: "stat", stat: "speed", amount: 2, turns: 2 },
           { kind: "stat", stat: "critRate", amount: 20, turns: 2 },
         ],
       };

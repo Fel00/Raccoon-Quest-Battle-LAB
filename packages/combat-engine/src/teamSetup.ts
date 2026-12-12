@@ -154,9 +154,12 @@ export function buildPlayerCombatant(
     if (ability.id === "manifestar-sonho") combatAbility.summon = dreamBeastSummon(side);
     if (isPip && member.hatId === "boina-vovo" && ability.id === "mochila-suprimentos") {
       combatAbility.heal = { stat: "imagination", multiplier: 2 };
-      combatAbility.effects = combatAbility.effects?.map((effect) =>
-        effect.kind === "stat" ? { ...effect, amount: 30 } : effect,
-      );
+      combatAbility.effects = [
+        ...(combatAbility.effects?.map((effect) =>
+          effect.kind === "stat" ? { ...effect, amount: 30 } : effect,
+        ) ?? []),
+        { kind: "stat", stat: "critRate", amount: 20, turns: 2 },
+      ];
     }
     return [combatAbility];
   }) ?? [];

@@ -47,6 +47,7 @@ describe("equipment combat abilities", () => {
       attack: 20,
       defense: 20,
       imagination: 25,
+      critRate: 10,
     });
     const state = startRound(createBattle({
       seed: 817,
@@ -76,6 +77,13 @@ describe("equipment combat abilities", () => {
     expect(stat(target, "attack")).toBe(baseStats.attack + 30);
     expect(stat(target, "defense")).toBe(baseStats.defense + 30);
     expect(stat(target, "imagination")).toBe(baseStats.imagination + 30);
+    expect(stat(target, "critRate")).toBe(30);
+    expect(target.effects).toContainEqual(expect.objectContaining({
+      kind: "stat",
+      stat: "critRate",
+      amount: 20,
+      turnsLeft: 2,
+    }));
   });
 
   it("keeps Pip's Supply Backpack buffs at +10 without the General's Beret", () => {
@@ -484,14 +492,19 @@ describe("equipment combat abilities", () => {
     };
 
     useAbility("melodia-criativa");
-    expect(allies.map((ally) => stat(ally, "speed"))).toEqual([5, 3]);
+    expect(allies.map((ally) => stat(ally, "speed"))).toEqual([6, 4]);
     expect(allies.every((ally) => ally.effects.some((effect) =>
       effect.kind === "stat"
       && effect.stat === "speed"
-      && effect.amount === 1
+      && effect.amount === 2
       && effect.turnsLeft === 2,
     ))).toBe(true);
-    expect(allies.every((ally) => stat(ally, "critRate") === 30)).toBe(true);
+    expect(allies.every((ally) => ally.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "critRate"
+      && effect.amount === 20
+      && effect.turnsLeft === 2,
+    ))).toBe(true);
 
     useAbility("absurdo-alto");
     for (const enemy of enemies) {
@@ -501,7 +514,7 @@ describe("equipment combat abilities", () => {
         && event.targetId === enemy.id
         && event.abilityId === "absurdo-alto",
       );
-      expect(hits.map((hit) => hit.amount).sort((left, right) => left - right)).toEqual([25, 45]);
+      expect(hits.map((hit) => hit.amount).sort((left, right) => left - right)).toEqual([30, 45]);
     }
   });
 
