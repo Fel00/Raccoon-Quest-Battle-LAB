@@ -2608,7 +2608,7 @@ describe("combat engine core", () => {
   });
 
   it("upgrades cooperative bleed damage while refreshing only its duration", () => {
-    for (const [adventurerCount, bonus] of [[2, 3], [3, 5]] as const) {
+    for (const [adventurerCount, bonus] of [[2, 10], [3, 15]] as const) {
       const allies = Array.from({ length: adventurerCount - 1 }, (_, index) => ({
         id: `adventurer-${index}`,
         name: `Adventurer ${index}`,
@@ -6006,7 +6006,7 @@ describe("combat engine core", () => {
 
     applyAction(state, { combatantId: "sophie", kind: "ability", abilityId: "bleed", targetId: "enemy" });
 
-    expect(enemy.effects.find((effect) => effect.kind === "bleed")?.amount).toBe(3);
+    expect(enemy.effects.find((effect) => effect.kind === "bleed")?.amount).toBe(10);
     expect(sophie.effects.some((effect) => effect.kind === "cooperation")).toBe(false);
     expect(state.events).toContainEqual(expect.objectContaining({
       type: "passive-triggered",

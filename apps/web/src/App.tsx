@@ -4051,9 +4051,7 @@ function App() {
             reward: combatSiegeReward,
             nextAscension: nextCombatSiegeAscension?.level,
             nextAscensionModifiers: nextCombatSiegeAscension
-              ? combatSiegeBoss?.ascensions.filter((ascension) =>
-                ascension.level <= nextCombatSiegeAscension.level,
-              ) ?? []
+              ? [nextCombatSiegeAscension]
               : [],
           } : undefined}
           onContinueSiege={siegeRun && nextCombatSiegeAscension
@@ -4915,10 +4913,10 @@ function CombatScreen({
                         )}
                       </ul>
                     </section>
-                    <section aria-label="Modificadores da próxima Ascensão">
+                    <section aria-label="Modificador adicionado na próxima Ascensão">
                       <h2>
                         {siegeRun.nextAscension
-                          ? `Modificadores da próxima Ascensão · ${siegeRun.nextAscension}`
+                          ? `Modificador adicionado na Ascensão ${siegeRun.nextAscension}`
                           : "Próxima Ascensão"}
                       </h2>
                       {siegeRun.nextAscension ? (

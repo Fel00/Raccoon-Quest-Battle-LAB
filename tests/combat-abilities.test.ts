@@ -187,6 +187,18 @@ describe("catalog combat ability mapping", () => {
       });
     }
     expect(stat(actor, "imagination")).toBe(97);
+
+    actor.pa = 10;
+    state.queue = [actor.id];
+    state.queueIndex = 0;
+    state.activeId = actor.id;
+    applyAction(state, {
+      combatantId: actor.id,
+      kind: "ability",
+      abilityId: "compartilhar-pocoes",
+      targetId: "ally",
+    });
+    expect(actor.pa).toBe(8);
   });
 
   it("makes the Falso Profeta immune to critical hits for Barreira do Destino's duration", () => {
@@ -2940,5 +2952,84 @@ describe("catalog combat ability mapping", () => {
       abilityId: "ir-com-tudo",
       targetId: target.id,
     });
+  });
+
+  it("adds 10% or 15% bleed damage with two or three Adventurers", () => {
+    for (const [adventurerCount, expectedBonus] of [[2, 10], [3, 15]] as const) {
+      const adventurers = Array.from({ length: adventurerCount - 1 }, (_, index) => ({
+        id: `adventurer-${index}`,
+        name: `Adventurer ${index}`,
+        side: "a" as const,
+        combatClass: "Aventureiro",
+        maxHp: 100,
+        attack: 10,
+        imagination: 10,
+        defense: 0,
+        speed: 2,
+        abilities: [],
+      }));
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "sophie",
+            name: "Sophie",
+            side: "a",
+            combatClass: "Aventureiro",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 6,
+            passives: ["cooperacao-aditiva"],
+            abilities: [{
+              id: "bleed",
+              name: "Bleed",
+              target: "enemy",
+              power: "physical",
+              multiplier: 0.1,
+              effects: [{ kind: "bleed", turns: 2 }],
+            }],
+          },
+          ...adventurers,
+          {
+            id: "enemy",
+            name: "Enemy",
+            side: "b",
+            maxHp: 500,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 2,
+            abilities: [],
+          },
+        ],
+      });
+      const sophie = state.combatants[0]!;
+      const enemy = state.combatants.at(-1)!;
+      sophie.pa = 10;
+      enemy.effects.push({ id: "existing-bleed", kind: "bleed", turnsLeft: 2 });
+      state.queue = [sophie.id];
+      state.activeId = sophie.id;
+
+      applyAction(state, {
+        combatantId: sophie.id,
+        kind: "ability",
+        abilityId: "bleed",
+        targetId: enemy.id,
+      });
+
+      expect(enemy.effects.find((effect) => effect.kind === "bleed")?.amount).toBe(expectedBonus);
+      enemy.pa = 10;
+      state.queue = [enemy.id];
+      state.queueIndex = 0;
+      state.activeId = enemy.id;
+      applyAction(state, { combatantId: enemy.id, kind: "pass" });
+
+      const bleedDamage = state.events.find((event) =>
+        event.type === "bleed-damage" && event.combatantId === enemy.id,
+      );
+      expect(Number(bleedDamage?.amount)).toBeCloseTo(500 * (0.05 + expectedBonus / 100));
+    }
   });
 });

@@ -1821,7 +1821,7 @@ function applyCombatEffect(
   const adventureCount = sourceTeam.filter((ally) => ally.combatClass === "Aventureiro").length;
   const hasCooperation = sourceTeam.some((ally) => hasPassive(ally, "cooperacao-aditiva"));
   const upgradedAmount = hasCooperation
-    ? adventureCount >= 3 ? 5 : adventureCount >= 2 ? 3 : existingBleed.amount ?? 0
+    ? adventureCount >= 3 ? 15 : adventureCount >= 2 ? 10 : existingBleed.amount ?? 0
     : existingBleed.amount ?? 0;
   const applied = applyAndTrigger({ ...adjustedEffect, amount: upgradedAmount });
   if (applied && hasCooperation && adventureCount >= 2) {
@@ -3927,7 +3927,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       || actionAbility.target === "allies"
       || (actionAbility.target === "any" && actionAbility.allyTargetEffect !== undefined));
   if (supportAction && hasPassive(actor, "acao-suporte")) {
-    const pa = Math.floor(fieldStat(state, actor, "imagination") * 0.1);
+    const pa = Math.min(8, Math.floor(fieldStat(state, actor, "imagination") * 0.1));
     if (pa > 0) {
       actor.pa += pa;
       addEvent(state, "pa-gained", { targetId: actor.id, amount: pa, sourceId: "acao-suporte" });
