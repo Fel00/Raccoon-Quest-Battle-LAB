@@ -104,7 +104,7 @@ Vinte e cinco. A coluna Pip é a variação habilitada. Tier 4 é banido do PvP.
 | 11 | Os Óculos de Natação Riscados | +1 Velocidade / +8 Defesa | Old Sage | Mostra HP, PA e Defesa numéricos dos inimigos. Conflito com PvP: P-20 |
 | 12 | O Chapéu de Palha Junino | +70 Vida / +1 Velocidade | The Fool | +10 de dano contra oponente sangrando |
 | 13 | O Escorredor de Macarrão de Inox | +14 Defesa | Trash Knight | Com Ameaça, 10% de anular um golpe direto de alvo único |
-| 14 | A Boina de Feltro do Vovô | +180 Vida / +15 Defesa / +1 Velocidade | Adventure | Em Pip, Mochila de Suprimentos também cura 2× imaginação. Nos demais, cura feita +15% |
+| 14 | A Boina de Feltro do Vovô | +180 Vida / +15 Defesa / +1 Velocidade | Adventure | Em Pip, Mochila de Suprimentos concede +30 Ataque, Defesa e Imaginação por 2 turnos e cura 2× imaginação. Nos demais, cura feita +15% |
 | 15 | O Capacete de Moto Antigo | +250 Vida / +22 Defesa | Trash Knight | Em Pip, Ameaça impede redução de status e sangramento, e remove sangramento ao ganhá-la. Nos demais, dano resistido gera 1 PA a cada 20 de defesa, e Ameaça reduz em 40% a chance de sofrer crítico |
 | 16 | A Máscara de Gás de Pintor | +120 Vida / +12 Defesa / +2 Velocidade | The Fool | Em Pip, Roubo de táticas aplica −30% de precisão no próximo oponente da fila. Nos demais, Escondido dá +20 de ataque por um turno |
 | 17 | A Armação de Abajur de Metal | +150 Vida / +3 Velocidade | Old Sage | Crítico aumenta o dano em 20%, além do crítico comum |

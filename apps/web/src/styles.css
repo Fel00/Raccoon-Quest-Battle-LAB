@@ -7984,7 +7984,7 @@ button:disabled {
 .character-panel-identity {
   min-width: 0;
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: 54px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
 }
@@ -8155,6 +8155,25 @@ button:disabled {
   max-height: 44px;
 }
 
+.active-character-panel .active-passives {
+  max-height: 60px;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  overflow-y: auto;
+  border-top: 1px solid rgba(201, 168, 117, .2);
+  padding-top: 6px;
+  scrollbar-width: thin;
+}
+
+.active-character-panel .active-passives>strong {
+  text-align: left;
+}
+
+.active-character-panel .active-passives ul {
+  justify-content: flex-start;
+}
+
 .status-change-toggle {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 38px;
@@ -8165,6 +8184,24 @@ button:disabled {
   padding: 7px 8px;
   background: rgba(13, 21, 16, .44);
   cursor: pointer;
+}
+
+.character-panel-identity>.status-change-toggle {
+  grid-column: 3;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+.character-panel-identity>.status-change-toggle>span:first-child {
+  white-space: nowrap;
+}
+
+.character-panel-identity>.status-change-toggle strong {
+  font-size: 9px;
+}
+
+.character-panel-identity>.status-change-toggle small {
+  display: none;
 }
 
 .status-change-toggle>span:first-child {
@@ -8738,12 +8775,14 @@ button:disabled {
   }
 
   .active-character-panel {
-    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "identity vitals"
-      "resources resources"
-      "stats stats"
-      "effects effects";
+      "identity"
+      "vitals"
+      "resources"
+      "stats"
+      "effects"
+      "passives";
     gap: 6px 8px;
     border-right: 0;
     border-bottom: 1px solid rgba(201, 168, 117, .3);
@@ -8752,7 +8791,7 @@ button:disabled {
 
   .character-panel-identity {
     grid-area: identity;
-    grid-template-columns: 42px minmax(0, 1fr);
+    grid-template-columns: 42px minmax(0, 1fr) auto;
     gap: 6px;
   }
 
@@ -8799,6 +8838,11 @@ button:disabled {
   .active-character-panel>.fighter-statuses {
     grid-area: effects;
     max-height: 34px;
+  }
+
+  .active-character-panel .active-passives {
+    grid-area: passives;
+    max-height: 40px;
   }
 
   .combat-command-controls {

@@ -3870,13 +3870,13 @@ function CombatScreen({
   const forecastActionsByCombatant = new Map<string, number>();
   const activeCharacter = active ? findCharacterRecord(active.spriteId) : undefined;
   const inspectedCharacter = inspectedCombatant ? findCharacterRecord(inspectedCombatant.spriteId) : undefined;
-  const activePassives = activeCharacter?.abilities.filter((ability) => ability.kind === "passive") ?? [];
-  const copiedPassives = active?.borrowedPassives
+  const inspectedPassives = inspectedCharacter?.abilities.filter((ability) => ability.kind === "passive") ?? [];
+  const inspectedCopiedPassives = inspectedCombatant?.borrowedPassives
     .map(findAbilityRecord)
     .filter((ability) => ability?.kind === "passive") ?? [];
-  const equipmentPassives = [...new Set([
-    ...(active?.passives ?? []),
-    ...(active?.borrowedPassives ?? []),
+  const inspectedEquipmentPassives = [...new Set([
+    ...(inspectedCombatant?.passives ?? []),
+    ...(inspectedCombatant?.borrowedPassives ?? []),
   ])]
     .map(equipmentForPassive)
     .filter((equipment): equipment is NonNullable<typeof equipment> => equipment !== undefined);
@@ -4487,7 +4487,10 @@ function CombatScreen({
                     {enemy.hp}/{enemy.maxHp} HP · {enemy.pa} PA · {stat(enemy, "attack")} Atk · {stat(enemy, "defense")} Defesa
                   </small>
                 )}
-                {renderStatuses(enemy, { compact: true, includeStatChanges: false })}
+                {renderStatuses(enemy, {
+                  compact: true,
+                  includeStatChanges: tacticalAnalysisAvailable && showLiveStatusChanges,
+                })}
               </div>
             </div>
           ))}
@@ -4591,6 +4594,24 @@ function CombatScreen({
                     <h2>{inspectedCombatant.name}</h2>
                     <p>{inspectedCombatant.combatClass ?? "Combatente"}</p>
                   </div>
+                  {(inspectedCombatant.side === playerSide || tacticalAnalysisAvailable) && (
+                    <label
+                      className="status-change-toggle"
+                      aria-label="Exibir alterações de status nos cartões durante o combate"
+                      title="Exibir bônus e reduções nos cartões durante o combate"
+                    >
+                      <span>
+                        <strong>Alterações de status</strong>
+                        <small>Exibir bônus e reduções durante o combate</small>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={showLiveStatusChanges}
+                        onChange={(event) => setShowLiveStatusChanges(event.target.checked)}
+                      />
+                      <span className="status-change-toggle-track" aria-hidden="true" />
+                    </label>
+                  )}
                 </div>
                 <div className="character-panel-vitals">
                   <div className="character-panel-health">
@@ -4637,21 +4658,31 @@ function CombatScreen({
                     );
                   })}
                 </div>
-                {inspectedCombatant.side === playerSide && (
-                  <label className="status-change-toggle">
-                    <span>
-                      <strong>Alterações de Status nos cartões</strong>
-                      <small>Exibir bônus e reduções durante o combate</small>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={showLiveStatusChanges}
-                      onChange={(event) => setShowLiveStatusChanges(event.target.checked)}
-                    />
-                    <span className="status-change-toggle-track" aria-hidden="true" />
-                  </label>
-                )}
                 {renderStatuses(inspectedCombatant)}
+                {(inspectedPassives.length > 0
+                  || inspectedCopiedPassives.length > 0
+                  || inspectedEquipmentPassives.length > 0) && (
+                  <div className="active-passives" aria-label={`Passivas de ${inspectedCombatant.name}`}>
+                    <strong>Passivas</strong>
+                    <ul>
+                      {inspectedEquipmentPassives.map((equipment) => (
+                        <li key={equipment.id} title={equipment.passiveOrActive}>
+                          <b>{equipment.mundaneName}</b>
+                        </li>
+                      ))}
+                      {inspectedPassives.map((passive) => (
+                        <li key={passive.id} title={passive.description}>
+                          <b>{passive.name}</b>
+                        </li>
+                      ))}
+                      {inspectedCopiedPassives.map((passive) => (
+                        <li key={`copied-${passive!.id}`} title={passive!.description}>
+                          <b>Copiada — {passive!.name}</b>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </aside>
             )}
             <div className="combat-command-controls">
@@ -4865,28 +4896,6 @@ function CombatScreen({
                 <p className="pending-abilities" aria-live="polite">
                   {active.name} realizará sua ação automaticamente.
                 </p>
-              )}
-              {(activePassives.length > 0 || copiedPassives.length > 0 || equipmentPassives.length > 0) && !pendingTargetAbility && (
-                <div className="active-passives" aria-label={`Passivas de ${active?.name}`}>
-                  <strong>Passivas</strong>
-                  <ul>
-                    {equipmentPassives.map((equipment) => (
-                      <li key={equipment.id} title={equipment.passiveOrActive}>
-                        <b>{equipment.mundaneName}</b>
-                      </li>
-                    ))}
-                    {activePassives.map((passive) => (
-                      <li key={passive.id} title={passive.description}>
-                        <b>{passive.name}</b>
-                      </li>
-                    ))}
-                    {copiedPassives.map((passive) => (
-                      <li key={`copied-${passive!.id}`} title={passive!.description}>
-                        <b>Copiada — {passive!.name}</b>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               )}
             </div>
           </>

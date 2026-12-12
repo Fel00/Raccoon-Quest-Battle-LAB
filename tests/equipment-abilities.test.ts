@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyAction,
+  buildTeamCombatants,
   createBattle,
   getProofSources,
   startRound,
@@ -9,6 +10,7 @@ import {
 } from "../packages/combat-engine/src/index.js";
 import { toEquipmentCombatAbility } from "../packages/combat-engine/src/catalogAdapter.js";
 import { weapons } from "../packages/game-data/src/catalog.js";
+import { createDefaultTeam } from "@raccoon/game-rules";
 
 function battleWith(player: CombatantSetup, opponent: CombatantSetup) {
   return startRound(createBattle({ seed: 817, combatants: [player, opponent] }));
@@ -34,6 +36,59 @@ function combatant(
 }
 
 describe("equipment combat abilities", () => {
+  it("raises Pip's Supply Backpack buffs to +30 with the General's Beret while retaining its heal", () => {
+    const team = createDefaultTeam("Pip com Boina");
+    team.members[0] = { characterId: "pip-adventure", hatId: "boina-vovo" };
+    const pipSetup = buildTeamCombatants(team, "a", "team")
+      .find((member) => member.spriteId === "pip-adventure")!;
+    const targetSetup = combatant("target", "a", {
+      maxHp: 500,
+      hp: 100,
+      attack: 20,
+      defense: 20,
+      imagination: 25,
+    });
+    const state = startRound(createBattle({
+      seed: 817,
+      combatants: [pipSetup, targetSetup, combatant("opponent", "b")],
+    }));
+    const pip = state.combatants.find((member) => member.id === pipSetup.id)!;
+    const target = state.combatants.find((member) => member.id === "target")!;
+    const baseStats = {
+      attack: stat(target, "attack"),
+      defense: stat(target, "defense"),
+      imagination: stat(target, "imagination"),
+    };
+    const expectedHealing = stat(pip, "imagination") * 2;
+    pip.pa = 10;
+    state.queue = [pip.id];
+    state.queueIndex = 0;
+    state.activeId = pip.id;
+
+    applyAction(state, {
+      combatantId: pip.id,
+      kind: "ability",
+      abilityId: "mochila-suprimentos",
+      targetId: target.id,
+    });
+
+    expect(target.hp).toBe(100 + expectedHealing);
+    expect(stat(target, "attack")).toBe(baseStats.attack + 30);
+    expect(stat(target, "defense")).toBe(baseStats.defense + 30);
+    expect(stat(target, "imagination")).toBe(baseStats.imagination + 30);
+  });
+
+  it("keeps Pip's Supply Backpack buffs at +10 without the General's Beret", () => {
+    const team = createDefaultTeam("Pip sem Boina");
+    team.members[0] = { characterId: "pip-adventure" };
+    const pip = buildTeamCombatants(team, "a", "team")
+      .find((member) => member.spriteId === "pip-adventure")!;
+    const backpack = pip.abilities.find((ability) => ability.id === "mochila-suprimentos");
+
+    expect(backpack?.effects?.filter((effect) => effect.kind === "stat").map((effect) => effect.amount))
+      .toEqual([10, 10, 10]);
+  });
+
   it("makes the Elmo do Recruta de Ferro wearer immune until the end of their first turn", () => {
     const state = battleWith(
       combatant("wearer", "a", {
