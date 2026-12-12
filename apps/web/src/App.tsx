@@ -4914,11 +4914,6 @@ function CombatScreen({
                       </ul>
                     </section>
                     <section aria-label="Modificador adicionado na próxima Ascensão">
-                      <h2>
-                        {siegeRun.nextAscension
-                          ? `Modificador adicionado na Ascensão ${siegeRun.nextAscension}`
-                          : "Próxima Ascensão"}
-                      </h2>
                       {siegeRun.nextAscension ? (
                         <ol>
                           {siegeRun.nextAscensionModifiers.map((modifier) => (

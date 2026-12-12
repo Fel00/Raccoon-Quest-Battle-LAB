@@ -977,7 +977,7 @@ export function toCombatAbility(source: CatalogAbility): AbilityDef | null {
 
   const description = source.description;
   const damage = description.match(/(\d+(?:[.,]\d+)?)x(?:\s+de)?\s*(?:dano\s*)?(físico|imaginário)/i);
-  const healMultiplier = description.match(/(?:cura|curad[oa])[^.]*?(\d+(?:[.,]\d+)?)\s*(?:vezes|x)\s*(?:a|sua)?\s*(imaginação|defesa|ataque|velocidade)/i);
+  const healMultiplier = description.match(/(?:cura|curad[oa])[^.]*?(\d+(?:[.,]\d+)?)\s*(?:vez(?:es)?|x)\s*(?:a|sua)?\s*(imaginação|defesa|ataque|velocidade)/i);
   const healFlat = description.match(/(?:cura|curad[oa])[^.]*?(\d+)\s+(?:de\s+)?vida/i);
   const statAdjustment = description.match(/([+-]\d+)\s*(%)?\s*(?:de\s+)?(ataque|imaginação|defesa|velocidade|precisão|taxa crítica)/i);
   const duration = description.match(/(\d+)\s+(turnos?|rodadas?)/i);

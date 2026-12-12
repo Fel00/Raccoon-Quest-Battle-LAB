@@ -142,6 +142,7 @@ describe("catalog combat ability mapping", () => {
           name: "Ally",
           side: "a",
           maxHp: 200,
+          hp: 100,
           attack: 10,
           imagination: 10,
           defense: 10,
@@ -173,6 +174,7 @@ describe("catalog combat ability mapping", () => {
       targetId: "ally",
     });
     expect(actor.pa).toBe(4);
+    expect(state.combatants[1]!.hp).toBe(147);
 
     for (let use = 0; use < 6; use += 1) {
       actor.pa = 10;
