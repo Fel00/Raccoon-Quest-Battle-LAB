@@ -36,6 +36,7 @@ import {
   type EncounterDifficulty,
   type EncounterStatMultipliers,
   type Equipment,
+  type SiegeAscension,
   type SiegeBoss,
 } from "@raccoon/game-data";
 import {
@@ -91,6 +92,7 @@ import {
   siegeRewards,
   writeSiegeProgress,
   type SiegeProgress,
+  type SiegeReward,
 } from "./siegeProgress.js";
 
 type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "combat";
@@ -1566,6 +1568,16 @@ function App() {
     : undefined;
   const selectedSiegeModifiers = selectedSiegeBoss?.ascensions
     .filter((ascension) => ascension.level <= selectedSiegeAscension) ?? [];
+  const combatSiegeBoss = siegeRun
+    ? siegeBosses.find((boss) => boss.id === siegeRun.bossId)
+    : undefined;
+  const nextCombatSiegeAscension = combatSiegeBoss?.ascensions
+    .find((ascension) => ascension.level === (siegeRun?.ascension ?? 0) + 1);
+  const combatSiegeReward = siegeRun
+    ? siegeRewards.find((reward) =>
+      reward.bossId === siegeRun.bossId && reward.ascension === siegeRun.ascension,
+    )
+    : undefined;
   const editorTeamRewardLocks = getTeamSiegeRewardLocks(editorTeam, siegeProgress);
   const combatScreenBattle = isPvpCombat ? pvpBattle : battle;
 
@@ -4034,10 +4046,17 @@ function App() {
           pvpStatus={pvpStatus}
           pvpError={isPvpCombat ? pvpError : undefined}
           siegeRun={siegeRun ? {
-            bossName: siegeBosses.find((boss) => boss.id === siegeRun.bossId)?.name ?? "Chefe do Cerco",
+            bossName: combatSiegeBoss?.name ?? "Chefe do Cerco",
             ascension: siegeRun.ascension,
+            reward: combatSiegeReward,
+            nextAscension: nextCombatSiegeAscension?.level,
+            nextAscensionModifiers: nextCombatSiegeAscension
+              ? combatSiegeBoss?.ascensions.filter((ascension) =>
+                ascension.level <= nextCombatSiegeAscension.level,
+              ) ?? []
+              : [],
           } : undefined}
-          onContinueSiege={siegeRun && siegeRun.ascension < 13
+          onContinueSiege={siegeRun && nextCombatSiegeAscension
             ? () => startSiegeBattle(siegeRun.bossId, siegeRun.ascension + 1)
             : undefined}
         />
@@ -4090,14 +4109,19 @@ function CombatScreen({
   playerSide: SideId;
   pvpStatus: MultiplayerStatus;
   pvpError?: string;
-  siegeRun?: { bossName: string; ascension: number };
+  siegeRun?: {
+    bossName: string;
+    ascension: number;
+    reward?: SiegeReward;
+    nextAscension?: number;
+    nextAscensionModifiers: SiegeAscension[];
+  };
   onContinueSiege?: () => void;
 }) {
   const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
   const automaticCorvusSummon = active?.summonOwnerId !== undefined
     && active.passives.includes("corvus-automatic-summon");
   const battleHistoryRef = useRef<HTMLOListElement | null>(null);
-  const continueSiegeRef = useRef(onContinueSiege);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectedCombatantId, setInspectedCombatantId] = useState<string | null>(battle.activeId);
   const [showLiveStatusChanges, setShowLiveStatusChanges] = useState(false);
@@ -4129,18 +4153,6 @@ function CombatScreen({
   useEffect(() => {
     setInspectedCombatantId(battle.activeId);
   }, [battle.activeId, battle.round, battle.queueIndex]);
-  useEffect(() => {
-    continueSiegeRef.current = onContinueSiege;
-  }, [onContinueSiege]);
-  useEffect(() => {
-    if (battle.phase !== "ended"
-      || battle.winner !== "a"
-      || !siegeRun
-      || siegeRun.ascension >= 13
-      || !onContinueSiege) return;
-    const timer = window.setTimeout(() => continueSiegeRef.current?.(), 3000);
-    return () => window.clearTimeout(timer);
-  }, [battle.phase, battle.winner, siegeRun?.ascension]);
 
   const pendingTargets = pendingTargetAbility && active
     ? battle.combatants.filter((combatant) => {
@@ -4875,9 +4887,58 @@ function CombatScreen({
                     : `Sequência encerrada na Ascensão ${siegeRun.ascension}`}
                 </strong>
                 <span>{siegeRun.bossName}</span>
+                {battle.winner === "a" && (
+                  <div className="siege-result-details">
+                    <section aria-label="Recompensas adquiridas">
+                      <h2>Recompensas adquiridas</h2>
+                      <ul>
+                        {siegeRun.nextAscension
+                          ? <li>Ascensão {siegeRun.nextAscension} desbloqueada.</li>
+                          : <li>Todas as ascensões deste Cerco foram concluídas.</li>}
+                        {siegeRun.reward ? (
+                          <li className="siege-result-reward">
+                            <Sprite
+                              id={siegeRun.reward.id}
+                              name={siegeRun.reward.name}
+                              folder={siegeRun.reward.kind === "character"
+                                ? "characters"
+                                : siegeRun.reward.kind === "hat" ? "hats" : "weapons"}
+                            />
+                            <span>
+                              {siegeRun.reward.kind === "character" ? "Personagem desbloqueado"
+                                : siegeRun.reward.kind === "hat" ? "Chapéu desbloqueado"
+                                  : "Arma desbloqueada"}: {siegeRun.reward.name}
+                            </span>
+                          </li>
+                        ) : (
+                          <li>Nenhum personagem ou equipamento especial nesta ascensão.</li>
+                        )}
+                      </ul>
+                    </section>
+                    <section aria-label="Modificadores da próxima Ascensão">
+                      <h2>
+                        {siegeRun.nextAscension
+                          ? `Modificadores da próxima Ascensão · ${siegeRun.nextAscension}`
+                          : "Próxima Ascensão"}
+                      </h2>
+                      {siegeRun.nextAscension ? (
+                        <ol>
+                          {siegeRun.nextAscensionModifiers.map((modifier) => (
+                            <li key={modifier.level}>
+                              <span>Ascensão {modifier.level}</span>
+                              <p>{modifier.description}</p>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <p>Não há outra Ascensão para este chefe.</p>
+                      )}
+                    </section>
+                  </div>
+                )}
                 {onContinueSiege && battle.winner === "a" ? (
                   <button className="primary" type="button" onClick={onContinueSiege}>
-                    Avançar para Ascensão {siegeRun.ascension + 1} · próximo em 3s
+                    Avançar para Ascensão {siegeRun.ascension + 1}
                   </button>
                 ) : (
                   <button className="primary" type="button" onClick={onExit}>

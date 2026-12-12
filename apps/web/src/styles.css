@@ -6076,6 +6076,74 @@ button:disabled {
   color: #c9c1ab;
 }
 
+.action-bar .siege-result-details {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 12px;
+  max-height: min(34vh, 330px);
+  overflow: auto;
+  border: 1px solid rgba(193, 169, 125, .32);
+  border-radius: 10px;
+  padding: 10px;
+  background: rgba(22, 27, 21, .76);
+  text-align: left;
+}
+
+.action-bar .siege-result-details section {
+  min-width: 0;
+}
+
+.action-bar .siege-result-details h2 {
+  margin: 0 0 7px;
+  color: #e8d39b;
+  font-size: 13px;
+}
+
+.action-bar .siege-result-details ul,
+.action-bar .siege-result-details ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  color: #ded8c9;
+  font-size: 12px;
+}
+
+.action-bar .siege-result-details ol {
+  padding-left: 0;
+  list-style: none;
+}
+
+.action-bar .siege-result-details ol li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.action-bar .siege-result-details ol li>span {
+  color: #e4c386;
+  font-weight: 800;
+}
+
+.action-bar .siege-result-details ol li p {
+  margin: 0;
+}
+
+.action-bar .siege-result-reward {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: -20px;
+  list-style: none;
+}
+
+.action-bar .siege-result-reward .sprite {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+}
+
 @media (max-width: 900px) {
   .siege-screen {
     height: auto;
@@ -6108,6 +6176,10 @@ button:disabled {
 
   .siege-active-modifiers ol {
     max-height: 340px;
+  }
+
+  .action-bar .siege-result-details {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
