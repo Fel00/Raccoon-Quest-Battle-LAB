@@ -105,7 +105,7 @@ Confirmado para a primeira versão da validação:
 - no máximo um Demônio;
 - chapéu e arma respeitam a classe, depois que o chapéu de Pip já trocou a variação;
 - Tier 4 recusado no PvP;
-- Ação imediata não entra no conjunto de passivas do PvP.
+- Ação Imediata foi removida do catálogo; Dazy usa Ação de Suporte no PvE e no PvP.
 
 Duplicata do mesmo companheiro espera P-11. Até lá o validador não inventa a proibição nem a permissão: a montagem pode exibir “restrição não decidida” e a partida não começa com esse caso.
 

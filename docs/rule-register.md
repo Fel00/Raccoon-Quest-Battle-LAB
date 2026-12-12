@@ -125,7 +125,7 @@ Aplicação por habilidades e passivas ocorre sempre após o dano (p. 2).
 | R-036 | Chapéu pode aumentar Vida, Defesa ou Velocidade. No Pip, o chapéu determina a variação. | p. 17 e p. 20–25 |
 | R-037 | Várias armas e chapéus têm restrição de classe. A restrição está no item, não é uma regra global de “qualquer um equipa qualquer coisa”. | p. 17–25 |
 | R-038 | Armas e chapéus do Tier 4 (míticos de cerco) são banidos do PvP. | p. 19 e p. 23 |
-| R-039 | A passiva Ação imediata de Dazy é desativada no PvP. É a única passiva que o GDD desliga explicitamente nesse modo. | p. 8 |
+| R-039 | A passiva Ação imediata foi removida do catálogo; Dazy agora recebe PA ao realizar ações de suporte: ⌊0,1 × Imaginação⌋. | Balanceamento atual |
 
 ### Passivas que não podem ser copiadas nem removidas
 
@@ -274,7 +274,7 @@ Precisão está na ficha. “Esquiva” aparece em itens e inimigos (Lenço de P
 - Uma banda grandiosa, com três bardos: um aliado aleatório recupera 3 PA “e se tornam imunes a atordoamento”. Não está dito se a imunidade é da equipe, dos bardos ou do aliado sorteado.
 - Mestre das ruas: o Rei Rato usa as ativas de “todos os ladinos na batalha”. Pode incluir ladinos inimigos.
 - Devagar e sempre (Oliver): os degraus sobem “caso qualquer aliado passe o turno” e caem “caso Oliver não passe o seu”. As duas frases não descrevem o mesmo gatilho.
-- Ação imediata (Dazy): um item sem encerrar o turno, uma vez por turno. Não está dito se o item ainda consome 10 PA.
+- Ação de Suporte (Dazy): a passiva gera PA após ação de suporte; não altera o custo normal da ação.
 - Frascos extras (Skunk): uma ação extra mesmo com 0 PA. Não está dito se essa ação deixa PA negativo ou se o frasco substitui o custo.
 - Aquele que jaz nas sombras (Hazard): no próximo turno “causará 3x de dano físico”. Pode ser um ataque automático ou um modificador da próxima habilidade ofensiva. A ficha de chefe usa 2x, não 3x.
 - Roubo de táticas: Pip passa a ter as passivas do alvo até usar a habilidade de novo. Não está dito o que acontece se o alvo sair de campo, nem se as passivas de R-040 disparam a falha de R-040.

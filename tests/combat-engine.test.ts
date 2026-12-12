@@ -2885,7 +2885,7 @@ describe("combat engine core", () => {
       .toMatchObject({ amount: 10, turnsLeft: 2 });
   });
 
-  it("lets Dazy use an item without ending her turn", () => {
+  it("gives Dazy PA for support actions and still ends her turn after using an item", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -2895,12 +2895,12 @@ describe("combat engine core", () => {
           side: "a",
           maxHp: 100,
           attack: 10,
-          imagination: 10,
+          imagination: 47,
           defense: 10,
           speed: 6,
-          passives: ["acao-imediata"],
+          passives: ["acao-suporte"],
           items: [{ id: "potion", name: "Potion", charges: 2, target: "self", heal: { flat: 1 } }],
-          abilities: [],
+          abilities: [{ id: "support", name: "Support", target: "ally", heal: { flat: 1 } }],
         },
         {
           id: "enemy",
@@ -2915,12 +2915,25 @@ describe("combat engine core", () => {
         },
       ],
     });
-    state.combatants[0].pa = 20;
+    state.combatants[0].pa = 10;
     state.queue = ["dazy", "enemy"];
     state.activeId = "dazy";
 
+    applyAction(state, { combatantId: "dazy", kind: "ability", abilityId: "support", targetId: "dazy" });
+    expect(state.combatants[0].pa).toBe(4);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "pa-gained",
+      targetId: "dazy",
+      amount: 4,
+      sourceId: "acao-suporte",
+    }));
+
+    state.combatants[0].pa = 20;
+    state.queue = ["dazy", "enemy"];
+    state.queueIndex = 0;
+    state.activeId = "dazy";
     applyAction(state, { combatantId: "dazy", kind: "item", itemId: "potion", targetId: "dazy" });
-    expect(state.activeId).toBe("dazy");
+    expect(state.activeId).toBe("enemy");
     expect(state.combatants[0].items[0].charges).toBe(1);
 
     const ordinary = createBattle(setup({
@@ -3292,7 +3305,7 @@ describe("combat engine core", () => {
     expect(state.combatants[1].hp).toBe(60);
   });
 
-  it("grants Henrietta accuracy after an ally falls below thirty percent health", () => {
+  it("grants Henrietta critical chance after an ally falls below thirty percent health", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -3341,7 +3354,8 @@ describe("combat engine core", () => {
     applyAction(state, { combatantId: "enemy", kind: "ability", abilityId: "hit", targetId: "ally" });
 
     expect(state.combatants[1].hp).toBe(20);
-    expect(stat(state.combatants[0], "precision")).toBe(120);
+    expect(stat(state.combatants[0], "critRate")).toBe(30);
+    expect(stat(state.combatants[0], "precision")).toBe(100);
   });
 
   it("lets the Rat King borrow allied Rogues' active abilities and gain their attack bonus", () => {
@@ -4165,7 +4179,7 @@ describe("combat engine core", () => {
             instabilityReaction: {
               initialMultiplier: 0.2,
               chainMultiplier: 0.1,
-              defenseReduction: 2,
+              defenseReduction: 5,
               maxDefenseReduction: 40,
             },
           }],
@@ -4212,8 +4226,8 @@ describe("combat engine core", () => {
     ]);
     expect(state.combatants[1]!.effects.some((effect) => effect.kind === "stun")).toBe(false);
     expect(state.combatants[2]!.effects.some((effect) => effect.kind === "stun")).toBe(false);
-    expect(stat(state.combatants[1]!, "defense")).toBe(8);
-    expect(stat(state.combatants[2]!, "defense")).toBe(8);
+    expect(stat(state.combatants[1]!, "defense")).toBe(-10);
+    expect(stat(state.combatants[2]!, "defense")).toBe(-10);
   });
 
   it("caps Skunk's instability defense reduction at forty", () => {
@@ -4227,7 +4241,7 @@ describe("combat engine core", () => {
         instabilityReaction: {
           initialMultiplier: 0.2,
           chainMultiplier: 0.1,
-          defenseReduction: 2,
+          defenseReduction: 5,
           maxDefenseReduction: 40,
         },
       }],

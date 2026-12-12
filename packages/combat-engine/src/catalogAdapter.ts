@@ -117,6 +117,22 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "allies",
     effects: [{ kind: "stat", stat: "imagination", amount: 15, turns: 2 }],
   },
+  "chocar-estrategia": {
+    target: "self",
+    passTurn: true,
+    selfEffects: [
+      { kind: "hidden", turns: 1 },
+      { kind: "egg-strategy", turns: 1 },
+    ],
+  },
+  "ovo-explosivo": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 2,
+    conditionalMultiplier: { actorEffect: "egg-strategy", amount: 2 },
+    conditionalCritBonus: { actorEffect: "egg-strategy", amount: 40 },
+    consumeActorEffect: "egg-strategy",
+  },
   "mudanca-ritmo": {
     target: "enemies",
     targetSpeedGreaterThanActor: false,
@@ -145,7 +161,14 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     hits: 3,
     selfDamagePerHitFraction: 0.05,
   },
-  "grito-guerra": { target: "self", effects: [{ kind: "threat", turns: 3 }] },
+  "grito-guerra": { target: "self", effects: [{ kind: "threat", turns: 4 }] },
+  "guardian-fiel": {
+    target: "self",
+    selfEffects: [
+      { kind: "threat", turns: 3 },
+      { kind: "guardian-counter", turns: 3 },
+    ],
+  },
   "frasco-solvente": {
     target: "enemy",
     power: "imaginary",
@@ -160,7 +183,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     instabilityReaction: {
       initialMultiplier: 0.5,
       chainMultiplier: 0.5,
-      defenseReduction: 2,
+      defenseReduction: 5,
       maxDefenseReduction: 40,
     },
   },
@@ -280,13 +303,13 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "pressao-submundo": {
     target: "enemies",
-    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 1 }],
-    selfEffects: [{ kind: "threat", turns: 1 }],
+    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 3 }],
+    selfEffects: [{ kind: "threat", turns: 3 }],
   },
   "pressao-submundo-chefe": {
     target: "enemies",
-    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 1 }],
-    selfEffects: [{ kind: "threat", turns: 1 }],
+    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 3 }],
+    selfEffects: [{ kind: "threat", turns: 3 }],
   },
   "batedor-carteiras": {
     target: "enemy",
@@ -400,7 +423,10 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "barreira-destino": {
     target: "self",
-    selfEffects: [{ kind: "stat", stat: "defense", amount: 20, turns: 2 }],
+    selfEffects: [
+      { kind: "stat", stat: "defense", amount: 20, turns: 2 },
+      { kind: "critical-immunity", turns: 2 },
+    ],
   },
   maldicao: {
     target: "enemy",
@@ -414,8 +440,12 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   farejar: {
     target: "enemy",
     canTargetHidden: true,
-    targetMustHaveEffect: "hidden",
     removeTargetEffect: "hidden",
+    effects: [{ kind: "stat", stat: "defense", amount: -20, turns: 2 }],
+    conditionalEffects: {
+      targetEffect: "hidden",
+      effects: [{ kind: "stat", stat: "defense", amount: -20, turns: 2 }],
+    },
   },
   casca: { target: "enemy", power: "physical", multiplier: 0.8 },
   "rapido-esquivo": {
@@ -454,7 +484,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemies",
     power: "imaginary",
     multiplier: 0.5,
-    effects: [{ kind: "stat", stat: "precision", amount: -15, percentage: true, turns: 1 }],
+    effects: [{ kind: "stat", stat: "precision", amount: -30, percentage: true, turns: 1 }],
   },
   "sopro-vazio": {
     cost: 20,
@@ -815,7 +845,10 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "barreira-destino-chefe": {
     target: "self",
-    selfEffects: [{ kind: "stat", stat: "defense", amount: 20, turns: 2 }],
+    selfEffects: [
+      { kind: "stat", stat: "defense", amount: 20, turns: 2 },
+      { kind: "critical-immunity", turns: 2 },
+    ],
   },
   "sopro-vazio-chefe": {
     target: "enemy",
@@ -868,8 +901,8 @@ const equipmentActiveAbilities: Record<string, Omit<AbilityDef, "id" | "descript
     cost: 10,
     target: "allies",
     effects: [
-      { kind: "stat", stat: "attack", amount: 20, rounds: 1 },
-      { kind: "stat", stat: "imagination", amount: 20, rounds: 1 },
+      { kind: "stat", stat: "attack", amount: 20, rounds: 2 },
+      { kind: "stat", stat: "imagination", amount: 20, rounds: 2 },
     ],
   },
 };

@@ -5,6 +5,297 @@ import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
 import { toCombatAbility, toEquipmentCombatAbility } from "../apps/web/src/combatAbilities.js";
 
 describe("catalog combat ability mapping", () => {
+  it("maps the updated abilities and equipment effects", () => {
+    const mapped = (characterId: string, abilityId: string) => {
+      const character = [...pipVariations, ...companions].find((entry) => entry.id === characterId)!;
+      return toCombatAbility(character.abilities.find((ability) => ability.id === abilityId)!);
+    };
+
+    expect(companions.find((entry) => entry.id === "dazy")?.abilities.some((ability) =>
+      ability.id === "acao-suporte",
+    )).toBe(true);
+    expect(mapped("dazy", "golpe-iluminado")).toMatchObject({
+      power: "physical",
+      selfEffects: [{ kind: "stat", stat: "imagination", amount: 10 }],
+    });
+    expect(mapped("louise", "grito-guerra")).toMatchObject({
+      effects: [{ kind: "threat", turns: 4 }],
+    });
+    expect(mapped("rufus", "guardian-fiel")).toMatchObject({
+      selfEffects: [
+        { kind: "threat", turns: 3 },
+        { kind: "guardian-counter", turns: 3 },
+      ],
+    });
+    expect(companions.find((entry) => entry.id === "dazy")?.abilities.some((ability) =>
+      ability.id === "acao-imediata",
+    )).toBe(false);
+    expect(mapped("toby", "farejar")).toMatchObject({
+      canTargetHidden: true,
+      removeTargetEffect: "hidden",
+      effects: [{ kind: "stat", stat: "defense", amount: -20, turns: 2 }],
+      conditionalEffects: {
+        targetEffect: "hidden",
+        effects: [{ kind: "stat", stat: "defense", amount: -20, turns: 2 }],
+      },
+    });
+    expect(mapped("henrietta", "chocar-estrategia")).toMatchObject({
+      passTurn: true,
+      selfEffects: [
+        { kind: "hidden", turns: 1 },
+        { kind: "egg-strategy", turns: 1 },
+      ],
+    });
+    expect(mapped("henrietta", "ovo-explosivo")).toMatchObject({
+      multiplier: 2,
+      conditionalMultiplier: { actorEffect: "egg-strategy", amount: 2 },
+      conditionalCritBonus: { actorEffect: "egg-strategy", amount: 40 },
+      consumeActorEffect: "egg-strategy",
+    });
+    expect(toEquipmentCombatAbility("megafone", "Clamor Amplificado")?.effects)
+      .toEqual(expect.arrayContaining([
+        { kind: "stat", stat: "attack", amount: 20, rounds: 2 },
+        { kind: "stat", stat: "imagination", amount: 20, rounds: 2 },
+      ]));
+    expect(mapped("falso-profeta", "barreira-destino")?.selfEffects)
+      .toEqual(expect.arrayContaining([
+        { kind: "stat", stat: "defense", amount: 20, turns: 2 },
+        { kind: "critical-immunity", turns: 2 },
+      ]));
+  });
+
+  it("reduces defense with Farejar and applies its extra reduction to Hidden targets", () => {
+    const tobyAbility = toCombatAbility(
+      companions.find((entry) => entry.id === "toby")!.abilities.find((ability) => ability.id === "farejar")!,
+    )!;
+    const runFarejar = (targetHidden: boolean) => {
+      const state = startRound(createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "toby",
+            name: "Toby",
+            side: "a",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 10,
+            speed: 5,
+            abilities: [tobyAbility],
+          },
+          {
+            id: "target",
+            name: "Target",
+            side: "b",
+            maxHp: 100,
+            attack: 10,
+            imagination: 10,
+            defense: 50,
+            speed: 1,
+            abilities: [],
+          },
+        ],
+      }));
+      const toby = state.combatants[0]!;
+      const target = state.combatants[1]!;
+      toby.pa = 10;
+      if (targetHidden) target.effects.push({ id: "hidden", kind: "hidden", turnsLeft: 1 });
+      state.queue = [toby.id];
+      state.queueIndex = 0;
+      state.activeId = toby.id;
+      applyAction(state, {
+        combatantId: toby.id,
+        kind: "ability",
+        abilityId: "farejar",
+        targetId: target.id,
+      });
+      return target.effects
+        .filter((effect) => effect.kind === "stat" && effect.stat === "defense")
+        .reduce((total, effect) => total + (effect.amount ?? 0), 0);
+    };
+
+    expect(runFarejar(false)).toBe(-20);
+    expect(runFarejar(true)).toBe(-40);
+  });
+
+  it("grants Dazy rounded-down PA for support and permanently caps Golpe Iluminado at +50 imagination", () => {
+    const dazy = companions.find((entry) => entry.id === "dazy")!;
+    const support = toCombatAbility(dazy.abilities.find((ability) => ability.id === "compartilhar-pocoes")!)!;
+    const lightStrike = toCombatAbility(dazy.abilities.find((ability) => ability.id === "golpe-iluminado")!)!;
+    const state = startRound(createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "dazy",
+          name: "Dazy",
+          side: "a",
+          maxHp: 200,
+          attack: 30,
+          imagination: 47,
+          defense: 10,
+          speed: 5,
+          passives: ["acao-suporte"],
+          abilities: [support, lightStrike],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "a",
+          maxHp: 200,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 1,
+          abilities: [],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [],
+        },
+      ],
+    }));
+    const actor = state.combatants[0]!;
+    actor.pa = 10;
+    state.queue = [actor.id];
+    state.queueIndex = 0;
+    state.activeId = actor.id;
+    applyAction(state, {
+      combatantId: actor.id,
+      kind: "ability",
+      abilityId: "compartilhar-pocoes",
+      targetId: "ally",
+    });
+    expect(actor.pa).toBe(4);
+
+    for (let use = 0; use < 6; use += 1) {
+      actor.pa = 10;
+      state.queue = [actor.id];
+      state.queueIndex = 0;
+      state.activeId = actor.id;
+      applyAction(state, {
+        combatantId: actor.id,
+        kind: "ability",
+        abilityId: "golpe-iluminado",
+        targetId: "enemy",
+      });
+    }
+    expect(stat(actor, "imagination")).toBe(97);
+  });
+
+  it("makes the Falso Profeta immune to critical hits for Barreira do Destino's duration", () => {
+    const profeta = companions.find((entry) => entry.id === "falso-profeta")!;
+    const barrier = toCombatAbility(profeta.abilities.find((ability) => ability.id === "barreira-destino")!)!;
+    const state = startRound(createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "a",
+          maxHp: 200,
+          attack: 30,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+          critRate: 100,
+          abilities: [{ id: "hit", name: "Hit", target: "enemy", power: "physical", multiplier: 1 }],
+        },
+        {
+          id: "profeta",
+          name: profeta.name,
+          side: "b",
+          maxHp: 200,
+          attack: 10,
+          imagination: 10,
+          defense: 10,
+          speed: 1,
+          abilities: [barrier],
+        },
+      ],
+    }));
+    const boss = state.combatants[1]!;
+    boss.pa = 10;
+    state.queue = [boss.id];
+    state.queueIndex = 0;
+    state.activeId = boss.id;
+    applyAction(state, { combatantId: boss.id, kind: "ability", abilityId: "barreira-destino" });
+
+    const attacker = state.combatants[0]!;
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: boss.id });
+
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      attackerId: attacker.id,
+      targetId: boss.id,
+      critical: false,
+    }));
+    expect(boss.effects.some((effect) => effect.kind === "critical-immunity")).toBe(true);
+  });
+
+  it("makes Guardião Fiel counter physical damage while its effect is active", () => {
+    const rufus = companions.find((entry) => entry.id === "rufus")!;
+    const guardianAbility = toCombatAbility(rufus.abilities.find((ability) => ability.id === "guardian-fiel")!)!;
+    const state = startRound(createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "rufus",
+          name: rufus.name,
+          side: "a",
+          maxHp: 200,
+          attack: 30,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+          abilities: [guardianAbility],
+        },
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "b",
+          maxHp: 200,
+          attack: 20,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          abilities: [{ id: "hit", name: "Hit", target: "enemy", power: "physical", multiplier: 1 }],
+        },
+      ],
+    }));
+    const guard = state.combatants[0]!;
+    const attacker = state.combatants[1]!;
+    guard.pa = 10;
+    state.queue = [guard.id];
+    state.queueIndex = 0;
+    state.activeId = guard.id;
+    applyAction(state, { combatantId: guard.id, kind: "ability", abilityId: "guardian-fiel" });
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "hit", targetId: guard.id });
+
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      attackerId: guard.id,
+      targetId: attacker.id,
+      abilityId: "guardian-fiel",
+      amount: 30,
+    }));
+  });
+
   it("maps Corvus's three resource abilities", () => {
     const corvus = companions.find((character) => character.id === "corvus")!;
 
@@ -1430,8 +1721,8 @@ describe("catalog combat ability mapping", () => {
       multiplier: 1,
       instabilityReaction: {
         initialMultiplier: 0.5,
-        chainMultiplier: 0.2,
-        defenseReduction: 2,
+        chainMultiplier: 0.5,
+        defenseReduction: 5,
         maxDefenseReduction: 40,
       },
     });
@@ -1469,8 +1760,8 @@ describe("catalog combat ability mapping", () => {
     });
     expect(mapped("rei-rato", "pressao-submundo")).toMatchObject({
       target: "enemies",
-      effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 1 }],
-      selfEffects: [{ kind: "threat", turns: 1 }],
+      effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 3 }],
+      selfEffects: [{ kind: "threat", turns: 3 }],
     });
     expect(mapped("bass", "batedor-carteiras")).toMatchObject({
       power: "physical",

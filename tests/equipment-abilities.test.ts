@@ -287,7 +287,7 @@ describe("equipment combat abilities", () => {
     )).toBe(true);
   });
 
-  it("increases imaginary damage by 10% with the Cajado do Aprendiz Arcano", () => {
+  it("increases imaginary damage and critical chance with the Cajado do Aprendiz Arcano", () => {
     const runImaginaryAttack = (seed: number, holdsStaff: boolean) => {
       const state = startRound(createBattle({
         seed,
@@ -319,11 +319,67 @@ describe("equipment combat abilities", () => {
         abilityId: "imaginary-hit",
         targetId: "defender",
       });
+      return state.events.find((event) => event.type === "damage" && event.targetId === "defender");
+    };
+
+    const withStaff = Array.from({ length: 500 }, (_, seed) => runImaginaryAttack(seed + 1, true));
+    const withoutStaff = Array.from({ length: 500 }, (_, seed) => runImaginaryAttack(seed + 1, false));
+    expect(withStaff.some((event) => event?.critical)).toBe(true);
+    expect(withoutStaff.every((event) => event?.critical === false)).toBe(true);
+    expect(withStaff.some((event) =>
+      typeof event?.amount === "number" && Math.abs(event.amount - 110) < 0.000001,
+    )).toBe(true);
+  });
+
+  it("adds critical chance under Threat with the Elmo Vazado and ignores 20% defense with Rompe-Carapaças", () => {
+    const runPhysicalAttack = (seed: number, holdsCrowbar: boolean) => {
+      const state = startRound(createBattle({
+        seed,
+        combatants: [
+          combatant("attacker", "a", {
+            attack: 100,
+            critRate: 0,
+            passives: holdsCrowbar ? ["equipment-pe-cabra"] : [],
+            abilities: [{
+              id: "physical-hit",
+              name: "Physical Hit",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              cannotMiss: true,
+            }],
+          }),
+          combatant("defender", "b", { defense: 100 }),
+        ],
+      }));
+      const attacker = state.combatants[0]!;
+      attacker.pa = 10;
+      state.queue = [attacker.id];
+      state.queueIndex = 0;
+      state.activeId = attacker.id;
+      applyAction(state, {
+        combatantId: attacker.id,
+        kind: "ability",
+        abilityId: "physical-hit",
+        targetId: "defender",
+      });
       return state.events.find((event) => event.type === "damage" && event.targetId === "defender")?.amount;
     };
 
-    expect(runImaginaryAttack(153, true)).toBeCloseTo(110);
-    expect(runImaginaryAttack(153, false)).toBe(100);
+    expect(runPhysicalAttack(37, true)).toBeCloseTo(60);
+    expect(runPhysicalAttack(37, false)).toBeCloseTo(50);
+
+    const wearerState = createBattle({
+      seed: 1,
+      combatants: [
+        combatant("wearer", "a", { passives: ["equipment-escorredor-macarrao"] }),
+        combatant("opponent", "b"),
+      ],
+    });
+    const wearer = wearerState.combatants[0]!;
+    expect(stat(wearer, "critRate")).toBe(10);
+    wearer.effects.push({ id: "threat", kind: "threat" });
+    expect(stat(wearer, "critRate")).toBe(20);
   });
 
   it("adds imagination and PA to the Rapieira do Cavaleiro da Chuva active ability", () => {
@@ -385,7 +441,7 @@ describe("equipment combat abilities", () => {
     expect(bowTurnsMissIntoHit).toBe(true);
   });
 
-  it("adds a speed bonus to Pip's melody and a speed-based area hit to Absurdo de Alto", () => {
+  it("adds speed and critical bonuses to Pip's melody and a speed-based area hit to Absurdo de Alto", () => {
     const state = startRound(createBattle({
       seed: 82,
       combatants: [
@@ -435,6 +491,7 @@ describe("equipment combat abilities", () => {
       && effect.amount === 1
       && effect.turnsLeft === 2,
     ))).toBe(true);
+    expect(allies.every((ally) => stat(ally, "critRate") === 30)).toBe(true);
 
     useAbility("absurdo-alto");
     for (const enemy of enemies) {

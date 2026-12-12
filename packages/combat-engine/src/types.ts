@@ -33,6 +33,9 @@ export type EffectKind =
   | "hidden-immunity"
   | "evasion"
   | "physical-reflection"
+  | "critical-immunity"
+  | "guardian-counter"
+  | "egg-strategy"
   | "witness"
   | "scene-swap-tragedy"
   | "scene-swap-comedy"
@@ -93,7 +96,7 @@ export interface AbilityDef {
   conditionalMultiplier?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
   conditionalEffects?: { targetEffect: EffectKind; effects: EffectDef[] };
   conditionalHit?: { targetEffect: EffectKind; multiplier: number };
-  conditionalCritBonus?: { targetEffect: EffectKind; amount: number };
+  conditionalCritBonus?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
   onHiddenSelfEffects?: EffectDef[];
   instabilityReaction?: {
     initialMultiplier: number;
@@ -115,6 +118,7 @@ export interface AbilityDef {
   targetMustHaveEffect?: EffectKind;
   consumeTargetEffect?: EffectKind;
   removeTargetEffect?: EffectKind;
+  consumeActorEffect?: EffectKind;
   condemnation?: boolean;
   allyTargetEffect?: {
     damageMultiplier?: number;

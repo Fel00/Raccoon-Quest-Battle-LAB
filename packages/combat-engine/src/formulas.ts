@@ -29,7 +29,13 @@ export function stat(combatant: CombatantState, name: StatName): number {
       || combatant.borrowedPassives.includes("equipment-cartola-magico"))
     ? stat(combatant, "speed") * 2
     : 0;
-  const result = base + flat + base * percent / 100 + beaverCrownBonus + speedScaling;
+  const threatCritBonus = name === "critRate"
+    && (combatant.passives.includes("equipment-escorredor-macarrao")
+      || combatant.borrowedPassives.includes("equipment-escorredor-macarrao"))
+    && combatant.effects.some((effect) => effect.kind === "threat")
+    ? 10
+    : 0;
+  const result = base + flat + base * percent / 100 + beaverCrownBonus + speedScaling + threatCritBonus;
   return name === "speed" ? Math.floor(result) : result;
 }
 

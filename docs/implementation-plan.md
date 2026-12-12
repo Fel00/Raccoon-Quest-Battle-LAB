@@ -178,7 +178,7 @@ PostgreSQL, perfil anônimo, credencial privada, backup, equipes, partidas, even
 
 Depende da política P-17 e do filtro R-L03.
 
-Dois jogadores, sala privada, convite, lobby, prontidão, servidor autoritativo, reconexão, revanche, resultado no banco. Passivas e itens que o GDD tira do PvP saem na validação: Tier 4 e Ação imediata. Nenhuma outra passiva é alterada, porque o PDF não altera.
+Dois jogadores, sala privada, convite, lobby, prontidão, servidor autoritativo, reconexão, revanche, resultado no banco. Passivas e itens que o GDD tira do PvP saem na validação: Tier 4. Ação Imediata foi removida do catálogo; Ação de Suporte de Dazy permanece disponível.
 
 ### Fase 10 — PvE cooperativo
 
