@@ -408,7 +408,7 @@ describe("combat engine core", () => {
     });
   });
 
-  it("adds 0.1x Corvus's Imagination and spends ten coins on three teamwide healing instances", () => {
+  it("adds 0.5x Corvus's Imagination and spends ten coins on three teamwide healing instances", () => {
     const state = createBattle({
       seed: 21,
       combatants: [
@@ -462,18 +462,18 @@ describe("combat engine core", () => {
     const corvus = state.combatants.find((combatant) => combatant.id === "corvus")!;
     const ally = state.combatants.find((combatant) => combatant.id === "ally")!;
     expect(corvus.marketCoins).toBe(0);
-    expect(corvus.hp).toBe(518);
-    expect(ally.hp).toBe(118);
+    expect(corvus.hp).toBe(554);
+    expect(ally.hp).toBe(154);
     expect(ally.effects).toContainEqual(expect.objectContaining({
       kind: "stat",
       stat: "imagination",
-      amount: 6,
+      amount: 30,
       turnsLeft: 2,
     }));
     expect(state.events.filter((event) => event.type === "healed")).toHaveLength(6);
   });
 
-  it("spends ten coins to promote and heal Corvus's summons in eight small instances", () => {
+  it("spends ten coins to promote and heal Corvus's summons in eight instances", () => {
     const state = createBattle({
       seed: 22,
       combatants: [
@@ -535,7 +535,7 @@ describe("combat engine core", () => {
     expect(manager.effects.filter((effect) =>
       effect.kind === "stat" && effect.sourceId === "corvus-promotion",
     )).toEqual([expect.objectContaining({ stat: "speed", amount: 6 })]);
-    expect(manager.hp).toBe(148);
+    expect(manager.hp).toBe(196);
     expect(state.combatants.find((combatant) => combatant.id === "corvus")?.marketCoins).toBe(0);
     expect(state.events.filter((event) =>
       event.type === "healed" && event.targetId === "manager" && event.healerId === "corvus",

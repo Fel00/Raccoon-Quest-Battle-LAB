@@ -3668,7 +3668,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           {
             kind: "stat",
             stat: "imagination",
-            amount: fieldStat(state, actor, "imagination") * 0.25,
+            amount: fieldStat(state, actor, "imagination") * 0.5,
             turns: 2,
           },
           state.round,
@@ -3691,7 +3691,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             actor,
           );
           if (promotion) addEvent(state, "effect-applied", { targetId: target.id, effect: promotion.kind });
-          const healAmount = fieldStat(state, actor, "imagination") * 0.05;
+          const healAmount = fieldStat(state, actor, "imagination") * 0.1;
           for (let hit = 0; hit < 8; hit += 1) heal(state, target, healAmount, actor);
         }
       }
@@ -3784,7 +3784,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
     }
     if (extraDemandHealing && !extraDemandSummonHealing) {
-      const healAmount = fieldStat(state, actor, "imagination") * 0.1;
+      const healAmount = fieldStat(state, actor, "imagination") * 0.3;
       for (const ally of state.combatants.filter((combatant) =>
         combatant.side === actor.side && alive(combatant),
       )) {
