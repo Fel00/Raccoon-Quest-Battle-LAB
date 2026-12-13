@@ -4431,6 +4431,7 @@ function CombatScreen({
       "healing-reduction": { icon: "💔", label: "Cura recebida reduzida" },
       "next-damage-reduction": { icon: "🛡", label: "Redução do Próximo Dano" },
       "stun-immunity": { icon: "🎵", label: "Imune a Atordoamento" },
+      "critical-immunity": { icon: "🛡", label: "Imune a críticos" },
       "ability-seal": { icon: "🚫", label: "Habilidade bloqueada" },
       evasion: { icon: "💨", label: "Evasão" },
       "physical-reflection": { icon: "🪞", label: "Reflexão física" },
@@ -4450,7 +4451,7 @@ function CombatScreen({
     }> = [];
     const harmfulKinds = new Set(["bleed", "stun", "corrosion", "healing-reduction", "ability-seal", "malediction"]);
     const beneficialKinds = new Set([
-      "guard", "hidden", "damage-immunity", "stun-immunity", "hidden-immunity",
+      "guard", "hidden", "damage-immunity", "stun-immunity", "critical-immunity", "hidden-immunity",
       "imaginary-barrier", "next-damage-reduction", "evasion", "physical-reflection",
       "cooperation", "grand-band",
     ]);
