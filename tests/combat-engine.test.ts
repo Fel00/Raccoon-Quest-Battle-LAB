@@ -2115,8 +2115,8 @@ describe("combat engine core", () => {
     },
   );
 
-  it("can invoke the dream manifestation from Besta's siege damage passive", () => {
-    const summonOutcomes = new Set<boolean>();
+  it("can invoke up to two dream manifestations when Besta receives siege damage", () => {
+    let maximumSummons = 0;
     for (let seed = 1; seed <= 30; seed += 1) {
       const state = startRound(createBattle({
         seed,
@@ -2130,6 +2130,15 @@ describe("combat engine core", () => {
             imagination: 10,
             defense: 0,
             speed: 1,
+            abilities: [{
+              id: "hit",
+              name: "Ataque",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              hits: 8,
+              cannotMiss: true,
+            }],
           },
           {
             id: "besta",
@@ -2141,52 +2150,117 @@ describe("combat engine core", () => {
             defense: 30,
             speed: 6,
             passives: ["siege-beast-dream-summon"],
-            abilities: [
-              {
-                id: "hit",
-                name: "Ataque",
-                target: "enemy",
-                power: "physical",
-                multiplier: 1,
-                cannotMiss: true,
+            abilities: [{
+              id: "manifestar-sonho-chefe",
+              name: "Manifestar Sonho",
+              target: "self",
+              summon: {
+                templates: [{
+                  id: "dream-besta",
+                  spriteId: "dream-besta",
+                  name: "Besta do Sonho",
+                  side: "b",
+                  maxHp: 200,
+                  attack: 0,
+                  imagination: 80,
+                  defense: 30,
+                  speed: 3,
+                }],
+                maxAlive: 2,
+                teamMaxAlive: 2,
+                durationTurns: 2,
               },
-              {
-                id: "manifestar-sonho-chefe",
-                name: "Manifestar Sonho",
-                target: "self",
-                summon: {
-                  templates: [{
-                    id: "dream-besta",
-                    spriteId: "dream-besta",
-                    name: "Besta do Sonho",
-                    side: "b",
-                    maxHp: 200,
-                    attack: 0,
-                    imagination: 80,
-                    defense: 30,
-                    speed: 3,
-                  }],
-                  maxAlive: 1,
-                  teamMaxAlive: 1,
-                  durationTurns: 2,
-                },
-              },
-            ],
+            }],
           },
         ],
       }));
       const beast = state.combatants.find((combatant) => combatant.id === "besta")!;
-      beast.pa = 10;
-      state.queue = [beast.id];
+      const hero = state.combatants.find((combatant) => combatant.id === "hero")!;
+      hero.pa = 10;
+      state.queue = [hero.id];
       state.queueIndex = 0;
-      state.activeId = beast.id;
-      applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "hit", targetId: "hero" });
-      summonOutcomes.add(state.combatants.some((combatant) =>
-        combatant.spriteId === "dream-besta" && combatant.alive,
-      ));
+      state.activeId = hero.id;
+      applyAction(state, { combatantId: hero.id, kind: "ability", abilityId: "hit", targetId: beast.id });
+      maximumSummons = Math.max(
+        maximumSummons,
+        state.combatants.filter((combatant) =>
+          combatant.spriteId === "dream-besta" && combatant.alive,
+        ).length,
+      );
     }
 
-    expect(summonOutcomes).toEqual(new Set([false, true]));
+    expect(maximumSummons).toBe(2);
+  });
+
+  it("does not invoke a dream manifestation when Besta deals damage", () => {
+    const state = startRound(createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hero",
+          name: "Herói",
+          side: "a",
+          maxHp: 2000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: "besta",
+          name: "A Besta",
+          side: "b",
+          maxHp: 2000,
+          attack: 20,
+          imagination: 0,
+          defense: 30,
+          speed: 6,
+          passives: ["siege-beast-dream-summon"],
+          abilities: [
+            {
+              id: "hit",
+              name: "Ataque",
+              target: "enemy",
+              power: "physical",
+              multiplier: 1,
+              cannotMiss: true,
+            },
+            {
+              id: "manifestar-sonho-chefe",
+              name: "Manifestar Sonho",
+              target: "self",
+              summon: {
+                templates: [{
+                  id: "dream-besta",
+                  spriteId: "dream-besta",
+                  name: "Besta do Sonho",
+                  side: "b",
+                  maxHp: 200,
+                  attack: 0,
+                  imagination: 80,
+                  defense: 30,
+                  speed: 3,
+                }],
+                maxAlive: 2,
+                teamMaxAlive: 2,
+                durationTurns: 2,
+              },
+            },
+          ],
+        },
+      ],
+    }));
+    const beast = state.combatants.find((combatant) => combatant.id === "besta")!;
+    beast.pa = 10;
+    state.queue = [beast.id];
+    state.queueIndex = 0;
+    state.activeId = beast.id;
+
+    applyAction(state, { combatantId: beast.id, kind: "ability", abilityId: "hit", targetId: "hero" });
+
+    expect(state.combatants.some((combatant) =>
+      combatant.spriteId === "dream-besta" && combatant.alive,
+    )).toBe(false);
   });
 
   it("adds Besta's ascension-ten damage bonus to later summons", () => {

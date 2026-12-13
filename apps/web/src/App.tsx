@@ -864,6 +864,14 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       bossPassives.push("siege-bat-hp-500", "siege-beast-dream-summon");
       bossCombatant.maxHp += 500;
       bossCombatant.hp = bossCombatant.maxHp;
+      alterAbility("manifestar-sonho-chefe", (ability) => ({
+        ...ability,
+        summon: ability.summon && {
+          ...ability.summon,
+          maxAlive: 2,
+          teamMaxAlive: 2,
+        },
+      }));
       for (const ally of allies.filter((combatant) => combatant.spriteId === "morcego-vampiro")) {
         ally.maxHp += 500;
         ally.hp = ally.maxHp;
@@ -1042,22 +1050,30 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       bossCombatant.maxHp = Math.round(bossCombatant.maxHp * 1.2);
       bossCombatant.hp = bossCombatant.maxHp;
     }
-    if (has(2)) alterAbility("barreira-destino-chefe", (ability) => ({
+    if (has(1)) alterAbility("barreira-destino-chefe", (ability) => ({
       ...ability,
       selfEffects: ability.selfEffects?.map((effect) => ({ ...effect, amount: 40 })),
     }));
-    if (has(3)) alterAbility("sopro-vazio-chefe", (ability) => ({ ...ability, precisionDelta: -30 }));
+    if (has(3)) {
+      bossPassives.push("siege-void-proof");
+      alterAbility("sopro-vazio-chefe", (ability) => ({ ...ability, precisionDelta: -30 }));
+    }
     if (has(5)) alterAbility("oracao-sombria-chefe", (ability) => ({
       ...ability,
       heal: { stat: "defense", multiplier: 2.5 },
     }));
-    if (has(7)) bossPassives.push("siege-stat-reduction-immunity");
+    if (has(7)) bossPassives.push("siege-stat-reduction-immunity", "siege-prophet-healing-bonus");
     if (has(10)) bossPassives.push("siege-proof-defense");
     if (has(13)) bossPassives.push("siege-proof-reactions");
     if (has(10)) bossCombatant.startingEffects = [
       { kind: "stat", stat: "defense", amount: 10 },
     ];
-    if (has(9)) alterAbility("sopro-vazio-chefe", (ability) => ({ ...ability, defenseReduction: 1 }));
+    if (has(9)) {
+      alterAbility("sopro-vazio-chefe", (ability) => ({ ...ability, defenseReduction: 1 }));
+      for (const fanatic of allies.filter((combatant) => spriteId(combatant) === "fanatico-colheita")) {
+        fanatic.passives = [...(fanatic.passives ?? []), "siege-fanatic-damage"];
+      }
+    }
     if (has(11)) alterAbility("oracao-sombria-chefe", (ability) => ({
       ...ability,
       selfEffects: [{ kind: "next-damage-reduction", amount: 20 }],
@@ -2367,7 +2383,7 @@ function App() {
       buildSiegeCombatants(boss, ascension, new Set(resolved.members.map((member) => member.characterId))),
       "siege.png",
       boss.music,
-      proofProphet && ascension >= 1 ? 2 : 0,
+      proofProphet && ascension >= 2 ? 2 : 0,
       proofProphet && ascension >= 8 ? 10 : 13,
       boss.id === "serpente-siege" && ascension >= 13
         ? [

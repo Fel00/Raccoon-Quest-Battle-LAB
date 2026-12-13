@@ -25,36 +25,35 @@ export * from "./ai.js";
 
 function addEvent(state: BattleState, type: string, payload: Record<string, unknown> = {}): void {
   state.events.push({ type, ...payload });
-  if (type === "damage" && (payload.power === "physical" || payload.power === "imaginary")) {
+  if (type === "damage") {
     const attacker = state.combatants.find((combatant) => combatant.id === payload.attackerId);
-    if (attacker) {
+    if (attacker && (payload.power === "physical" || payload.power === "imaginary")) {
       grantCorvusResource(state, attacker.side, payload.power === "physical" ? "gems" : "coins");
     }
-    if (attacker
-      && alive(attacker)
-      && typeof payload.amount === "number"
-      && payload.amount > 0
-      && hasPassive(attacker, "siege-beast-dream-summon")
-      && !state.combatants.some((combatant) =>
-        combatant.side === attacker.side && combatant.spriteId === "dream-besta" && alive(combatant),
-      )) {
-      const summonAbility = attacker.abilities.find((ability) => ability.id === "manifestar-sonho-chefe");
-      if (summonAbility?.summon) {
-        const chance = roll(state.rng, 0.5);
-        state.rng = chance.state;
-        if (chance.hit) {
-          addSummonedCombatants(state, attacker, summonAbility);
-          addEvent(state, "passive-triggered", {
-            combatantId: attacker.id,
-            passiveId: "siege-beast-dream-summon",
-          });
-        }
-      }
-    }
+    tryInvokeDreamManifestation(state, payload.targetId, payload.amount);
+  } else if (type === "bleed-damage") {
+    tryInvokeDreamManifestation(state, payload.combatantId, payload.amount);
   } else if (type === "healed") {
     const healer = state.combatants.find((combatant) => combatant.id === payload.healerId);
     if (healer) grantCorvusResource(state, healer.side, "gems");
   }
+}
+
+function tryInvokeDreamManifestation(state: BattleState, targetId: unknown, damage: unknown): void {
+  if (typeof targetId !== "string" || typeof damage !== "number" || damage <= 0) return;
+  const beast = state.combatants.find((combatant) => combatant.id === targetId);
+  if (!beast || !alive(beast) || !hasPassive(beast, "siege-beast-dream-summon")) return;
+  const summonAbility = beast.abilities.find((ability) => ability.id === "manifestar-sonho-chefe");
+  if (!summonAbility?.summon || availableSummonSlots(state, beast, summonAbility) === 0) return;
+
+  const chance = roll(state.rng, 0.5);
+  state.rng = chance.state;
+  if (!chance.hit) return;
+  addSummonedCombatants(state, beast, summonAbility);
+  addEvent(state, "passive-triggered", {
+    combatantId: beast.id,
+    passiveId: "siege-beast-dream-summon",
+  });
 }
 function resolveProphecy(state: BattleState): void {
   if (state.proof < state.proofVictoryThreshold) return;
@@ -1924,6 +1923,7 @@ function heal(state: BattleState, combatant: CombatantState, amount: number, hea
   let healing = amount;
   let critical = false;
   if (hasEquipment(healer, "boina-vovo") && !isPip(healer)) healing *= 1.15;
+  if (hasPassive(combatant, "siege-prophet-healing-bonus")) healing *= 1.2;
   if (hasPassive(healer, "voz-divina")) {
     const criticalRoll = roll(state.rng, Math.min(100, Math.max(0, stat(healer, "critRate"))) / 100);
     state.rng = criticalRoll.state;
@@ -2781,10 +2781,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
     }
     if (ability.copyTargetPassives && targets[0]) {
-      actor.borrowedPassives = [...new Set([
-        ...targets[0].passives,
-        ...targets[0].borrowedPassives,
-      ])];
+      const targetPassives = targets[0].combatClass === "Demônio"
+        ? []
+        : [...targets[0].passives, ...targets[0].borrowedPassives];
+      actor.borrowedPassives = [...new Set(targetPassives)];
       if (actor.spriteId === "pip-fool"
         && ability.id === "roubo-taticas"
         && targets[0].spriteId === "bartholomew"
@@ -3093,6 +3093,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             * (actorStartedHidden && hasPassive(actor, "ataque-surpresa") ? 1.5 : 1)
             * (hasPassive(actor, "predador-roedores")
               && (target.combatClass === "Aventureiro" || target.combatClass === "Ladino") ? 1.5 : 1)
+            * (hasPassive(actor, "siege-fanatic-damage") ? 1.5 : 1)
             * (hasEquipment(actor, "rolo-macarrao")
               && actor.effects.some((effect) => effect.kind === "threat") ? 1.5 : 1);
           let damage = strikeDamage(
@@ -3881,6 +3882,23 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     applyFieldEffect(state, ability);
     addSummonedCombatants(state, actor, ability);
     addEvent(state, "ability-used", { combatantId: actor.id, abilityId: ability.id, targetId: action.targetId });
+    if (ability.id === "sopro-vazio-chefe" && hasPassive(actor, "siege-void-proof")) {
+      state.proof += 1;
+      addEvent(state, "proof-increased", {
+        amount: state.proof,
+        sourceId: "siege-void-proof",
+        delta: 1,
+      });
+      if (hasPassive(actor, "siege-proof-defense")) {
+        const applied = applyEffect(
+          actor,
+          { kind: "stat", stat: "defense", amount: 5 },
+          state.round,
+          `siege-proof-defense-${state.proof}`,
+        );
+        if (applied) addEvent(state, "effect-applied", { targetId: actor.id, effect: "stat" });
+      }
+    }
     const alliedBards = state.combatants.filter((combatant) =>
       combatant.side === actor.side && alive(combatant) && combatant.combatClass === "Bardo",
     );

@@ -27,6 +27,16 @@ describe("game data catalog", () => {
     expect(siegeBosses.every((boss) => boss.ascensions.length === 13)).toBe(true);
   });
 
+  it("documents the False Prophet's updated siege ascensions", () => {
+    const ascensions = siegeBosses.find((boss) => boss.id === "falso-profeta-siege")?.ascensions;
+
+    expect(ascensions?.find(({ level }) => level === 1)?.description).toContain("Barreira do Destino");
+    expect(ascensions?.find(({ level }) => level === 2)?.description).toContain("dois acúmulos de Prova");
+    expect(ascensions?.find(({ level }) => level === 3)?.description).toContain("aumenta a Prova em 1");
+    expect(ascensions?.find(({ level }) => level === 7)?.description).toContain("+20% de cura");
+    expect(ascensions?.find(({ level }) => level === 9)?.description).toContain("+50% de dano");
+  });
+
   it("defines the five siege bosses, their combat rosters, and concrete cumulative modifiers", () => {
     const knownCombatantIds = new Set([
       ...pipVariations.map((character) => character.id),
@@ -248,7 +258,7 @@ describe("game data catalog", () => {
 
     const siegeBeast = siegeBosses.find((boss) => boss.id === "besta-siege");
     expect(siegeBeast?.ascensions.find((ascension) => ascension.level === 3)?.description)
-      .toContain("50% de chance de invocar uma manifestação onírica");
+      .toContain("Ao receber dano, a Besta tem 50% de chance de invocar uma manifestação onírica; podem existir até duas");
     expect(siegeBeast?.ascensions.find((ascension) => ascension.level === 10)?.description)
       .toContain("dura 6 turnos e tem 750 de Vida");
   });

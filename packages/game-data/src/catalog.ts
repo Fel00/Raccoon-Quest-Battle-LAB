@@ -79,7 +79,7 @@ export const pipVariations: PipVariation[] = [
     abilities: [
       { id: "arremesso-adaga", name: "Arremesso de adaga", kind: "active", description: "Causa 1.5x de dano físico e tem 50% de chance de causar Sangramento por 2 turnos." },
       { id: "troca-de-cena", name: "Troca de Cena", kind: "active", description: "Selecione um oponente para aplicar Troca de Cena: Tragédia, ou um aliado para aplicar Troca de Cena: Comédia. Tragedia: O proximo ataque deste oponente tem 50% de chance de atingir um aliado aleatório. Comédia: O próximo ataque direcionado ao aliado tem 50% de chance de atingir um oponente aleatório. Ambos os efeitos são removidos apenas se sucedidos" },
-      { id: "roubo-taticas", name: "Roubo de táticas", kind: "active", description: "Selecione um alvo, oponente ou aliado. Até que esta habilidade seja utilizada novamente, Pip terá acesso às passivas do selecionado." },
+      { id: "roubo-taticas", name: "Roubo de táticas", kind: "active", description: "Selecione um alvo, oponente ou aliado. Passivas de Demônios não podem ser copiadas. Até que esta habilidade seja utilizada novamente, Pip terá acesso às passivas do selecionado." },
     ],
     enablingHatIds: ["mascara-carnaval", "chapeu-palha", "mascara-gas", "capa-submundo"],
     sourcePage: 5,
@@ -579,7 +579,7 @@ export const enemies: Enemy[] = [
     ability("chamar-reforcos", "Chamar Reforços", "Invoca Castor Serrador ou Engenheiro."),
     ability("barricada-troncos", "Barricada de Troncos", "Invoca muralha com 200 HP e ameaça.")], 33, "chapter"),
   enemy("besta-chefe", "A Besta", "Urso", "Demônio", "Criatura antiga e poderosa.", 1966, 166, 0, 50, 3, "Floresta",
-    [ability("manifestar-sonho-chefe", "Manifestar Sonho", "Invoca a Besta do Sonho, um aliado controlável que desaparece após dois turnos. Só pode existir uma manifestação por lado."),
+    [ability("manifestar-sonho-chefe", "Manifestar Sonho", "Invoca a Besta do Sonho, um aliado controlável que desaparece após dois turnos. Só pode existir uma manifestação por lado, exceto na A3 da Besta, que permite duas."),
     ability("garra-fera-chefe", "Garra da fera", "2x físico contra sangramento."),
     ability("abocanhar-chefe", "Abocanhar", "3x físico contra sangramento."),
     ability("sono-eterno-chefe", "O sono eterno", "Ação aleatória e prioriza sangramento.", "passive"),
