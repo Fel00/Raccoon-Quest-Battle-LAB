@@ -52,6 +52,16 @@ export const battleEncounters: BattleEncounter[] = [
     music: "Raccoon Quest.mp3",
   },
   {
+    id: "travessia-do-rio",
+    title: "Travessia do Rio",
+    difficulty: "Moderado",
+    description: "Uma disputa por território interrompe a travessia: aves de rapina atacam do alto enquanto os guardiões fecham a margem.",
+    opponentIds: ["passaro-tempestade", "cervo-guardiao", "cervo-guardiao", "sapo-peculiar", "castor-serrador", "castor-engenheiro"],
+    chapter: "Floresta",
+    background: "forestriver.png",
+    music: "Raccoon Quest.mp3",
+  },
+  {
     id: "compahia-transportadora",
     title: "A Companhia Transportadora",
     difficulty: "Avançado",
@@ -62,13 +72,13 @@ export const battleEncounters: BattleEncounter[] = [
     music: "O Castor Patriarca.mp3",
   },
   {
-    id: "travessia-do-rio",
-    title: "Travessia do Rio",
+    id: "escola-de-magia",
+    title: "A Escola de Magia",
     difficulty: "Moderado",
-    description: "Uma disputa por território interrompe a travessia: aves de rapina atacam do alto enquanto os guardiões fecham a margem.",
-    opponentIds: ["passaro-tempestade", "cervo-guardiao", "cervo-guardiao", "sapo-peculiar", "esquilo-voador"],
+    description: "Os estudantes de magia estudam seus poderes em um ambiente controlado.",
+    opponentIds: ["harold", "iniciado-arcana", "sapo-peculiar", "iniciado-arcana", "sapo-peculiar"],
     chapter: "Floresta",
-    background: "forestriver.png",
+    background: "cellar1.png",
     music: "Raccoon Quest.mp3",
   },
   {
@@ -121,16 +131,7 @@ export const battleEncounters: BattleEncounter[] = [
     background: "cave1.png",
     music: "Raccoon Quest (The Beast).mp3",
   },
-  {
-    id: "escola-de-magia",
-    title: "A Escola de Magia",
-    difficulty: "Moderado",
-    description: "Os estudantes de magia estudam seus poderes em um ambiente controlado.",
-    opponentIds: ["harold", "iniciado-arcana", "sapo-peculiar", "iniciado-arcana", "sapo-peculiar"],
-    chapter: "Floresta",
-    background: "cellar1.png",
-    music: "Raccoon Quest.mp3",
-  },
+
   {
     id: "disputa-pelo-lixo",
     title: "Disputa pelo Lixo",
