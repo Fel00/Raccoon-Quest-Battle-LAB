@@ -48,7 +48,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Uma tropa de esquilos se une para tentar fazer Pip desistir de seus sonhos em meio às árvores.",
     opponentIds: ["esquilo-voador", "esquilo-coletor", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor"],
     chapter: "Floresta",
-    background: "mauntainp1.png",
+    background: "forest2.png",
     music: "Raccoon Quest.mp3",
   },
   {
@@ -173,7 +173,7 @@ export const battleEncounters: BattleEncounter[] = [
   },
   {
     id: "invasao-veterinaria",
-    title: "Invasão da Veterinária",
+    title: "Invasão Veterinária",
     difficulty: "Moderado",
     description: "A equipe invade a veterinária para encontrar um remedio para um aliado, mas os animais visitantes servem a Serpente.",
     opponentIds: ["coelho-marcado", "cao-marcado", "coelho-marcado", "cao-marcado", "papagaio-falante"],
@@ -248,7 +248,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Precisamos de pistas sobre o estado do fazendeiro e talvez possamos encontrar algo no galinheiro.",
     opponentIds: ["galinha-frenetica", "galinha-frenetica", "galinha-frenetica", "galinha-frenetica", "galinha-frenetica", "galinha-frenetica", "cao-guarda"],
     chapter: "Fazenda",
-    background: "farm2.png",
+    background: "farm3.png",
     music: "Festival of the Brave.mp3",
   },
   {
@@ -286,7 +286,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "O Julgamento do Profeta",
     difficulty: "Chefe",
     description: "A seita alimenta a Prova a cada rodada e fortalece os devotos para impedir o avanço da equipe.",
-    opponentIds: ["falso-profeta-fazenda", "devoto-cabra", "fanatico-colheita", "acolita-leite", "acolita-leite", "touro-furioso"],
+    opponentIds: ["falso-profeta-fazenda", "devoto-cabra", "fanatico-colheita", "acolita-leite", "acolita-leite", "ovelha-teimosa"],
     chapter: "Fazenda",
     background: "farm1.png",
     music: "Raccoon Quest (The False Prophet).mp3",
