@@ -6,7 +6,7 @@ type AbilityTarget = AbilityDef["target"];
 const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   pressagio: {
     target: "enemy",
-    effects: [{ kind: "death-omen", rounds: 3, sourceId: "morte" }],
+    effects: [{ kind: "death-omen", turns: 3, sourceId: "morte" }],
   },
   "corte-do-ceifador": {
     target: "enemy",

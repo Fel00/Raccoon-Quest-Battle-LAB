@@ -4,7 +4,8 @@ export type CharacterClass =
   | "Guerreiro"
   | "Ladino"
   | "Bardo"
-  | "Demônio";
+  | "Demônio"
+  | "Anjo";
 
 export type CatalogAbility = {
   id: string;

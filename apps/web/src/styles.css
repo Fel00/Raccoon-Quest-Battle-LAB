@@ -9351,6 +9351,63 @@ button:disabled {
   top: 42%;
 }
 
+.combat-screen .battlefield > .love-proof-indicator {
+  position: absolute;
+  z-index: 11;
+  top: 42%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: min(30%, 190px);
+  padding: 5px 8px;
+  color: rgba(238, 230, 211, .78);
+  font-size: clamp(8px, .75vw, 10px);
+  line-height: 1.2;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .85);
+  pointer-events: none;
+}
+
+.combat-screen .battlefield > .love-proof-indicator.allied {
+  left: 8px;
+  align-items: flex-start;
+  border-left: 2px solid rgba(157, 224, 192, .38);
+  background: linear-gradient(90deg, rgba(12, 16, 20, .38), transparent);
+  text-align: left;
+}
+
+.combat-screen .battlefield > .love-proof-indicator.enemy {
+  right: 8px;
+  align-items: flex-end;
+  border-right: 2px solid rgba(255, 170, 164, .38);
+  background: linear-gradient(270deg, rgba(12, 16, 20, .38), transparent);
+  text-align: right;
+}
+
+.love-proof-indicator strong {
+  color: #ddd4bc;
+  font-family: "Courier New", monospace;
+  font-size: clamp(11px, .9vw, 13px);
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .combat-screen .battlefield.has-love-proof {
+    padding-top: 90px;
+  }
+
+  .combat-screen .battlefield > .love-proof-indicator {
+    top: 44px;
+    max-width: min(36%, 170px);
+    gap: 2px;
+    padding: 3px 5px;
+    font-size: 8px;
+  }
+
+  .love-proof-indicator strong {
+    font-size: 11px;
+  }
+}
+
 .battlefield {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: repeat(2, minmax(0, 1fr));

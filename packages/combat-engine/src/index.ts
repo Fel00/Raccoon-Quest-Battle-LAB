@@ -165,7 +165,7 @@ function advanceHorsemenRotation(state: BattleState): void {
     if (!selected) continue;
 
     state.horsemenRotationIndex = index;
-    const threat = applyEffect(selected, { kind: "threat", turns: 1 }, state.round, "colaboracao-dominio");
+    const threat = applyEffect(selected, { kind: "threat", rounds: 1 }, state.round, "colaboracao-dominio");
     if (threat) addEvent(state, "effect-applied", { targetId: selected.id, effect: "threat" });
     selected.pa += 10;
     addEvent(state, "pa-gained", {
@@ -401,12 +401,14 @@ function removeKOs(state: BattleState): void {
     }
   }
   for (const defeated of newlyDefeated) {
-    for (const war of state.combatants.filter((combatant) =>
-      alive(combatant)
-      && combatant.side !== defeated.side
-      && hasPassive(combatant, "progressao-conflito"),
-    )) {
-      changeFury(state, war, 5, "progressao-conflito");
+    if (horsemanIndex(defeated) >= 0) {
+      for (const war of state.combatants.filter((combatant) =>
+        alive(combatant)
+        && combatant.id !== defeated.id
+        && hasPassive(combatant, "progressao-conflito"),
+      )) {
+        changeFury(state, war, 5, "progressao-conflito");
+      }
     }
     if (hasPassive(defeated, "amor-puro") && state.winner === null) {
       state.winner = defeated.side;
@@ -3940,6 +3942,8 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             for (const effect of removedBonuses) {
               addEvent(state, "effect-ended", { combatantId: target.id, effect: effect.kind });
             }
+            const fury = furyCount(target);
+            if (fury > 0) changeFury(state, target, -fury, ability.id);
           }
         }
       }

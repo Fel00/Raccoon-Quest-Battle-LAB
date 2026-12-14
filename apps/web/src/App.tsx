@@ -163,6 +163,9 @@ const combatEffectNames: Record<string, string> = {
   witness: "Testemunha",
   "scene-swap-tragedy": "Troca de Cena: Tragédia",
   "scene-swap-comedy": "Troca de Cena: Comédia",
+  "death-omen": "Presságio",
+  plague: "Praga",
+  fury: "Fúria",
   stat: "Alteração de atributo",
 };
 
@@ -321,6 +324,9 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     "sala-brincadeira": "Sala da brincadeira",
     "scene-swap-tragedy": "Troca de Cena: Tragédia",
     "scene-swap-comedy": "Troca de Cena: Comédia",
+    "death-omen": "Presságio",
+    plague: "Praga",
+    fury: "Fúria",
   };
   const abilityName = (id: unknown) => {
     const abilityId = String(id ?? "");
@@ -335,8 +341,23 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
       return entry(`usou ${abilityName(event.abilityId)}.`, event.combatantId);
     case "damage":
       return entry(`causou ${Math.round(Number(event.amount ?? 0))} de dano no alvo${event.critical ? " (crítico)" : ""}.`, event.attackerId, event.targetId);
-    case "healed":
-      return entry(`curou o alvo em ${Math.round(Number(event.amount ?? 0))} PV${event.critical ? " (crítico)" : ""}.`, event.healerId, event.targetId);
+    case "healed": {
+      const restored = Math.round(Number(event.amount ?? 0));
+      const overflow = Math.round(Number(event.overflow ?? 0));
+      const healing = restored + overflow;
+      const critical = event.critical ? " (crítico)" : "";
+      if (overflow > 0) {
+        const result = restored === 0
+          ? "o alvo já estava com a Vida cheia"
+          : `${overflow} PV excedentes`;
+        return entry(
+          `gerou ${healing} PV de cura; ${restored} PV recuperados (${result})${critical}.`,
+          event.healerId,
+          event.targetId,
+        );
+      }
+      return entry(`curou o alvo em ${restored} PV${critical}.`, event.healerId, event.targetId);
+    }
     case "bleed-damage":
       return entry(`sofreu ${Math.round(Number(event.amount ?? 0))} de dano por Sangramento.`, event.combatantId);
     case "effect-applied":
@@ -351,6 +372,30 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
       return entry(`ativou a passiva ${abilityName(event.passiveId)}.`, event.combatantId);
     case "proof-increased":
       return entry(`Prova aumentou para ${String(event.amount)}.`);
+    case "love-proof-increased":
+      return entry(`Provas de Amor da equipe ${String(event.side).toUpperCase()}: ${String(event.amount)}/${String(event.threshold)}.`);
+    case "resource-gained":
+    case "resource-spent": {
+      const gained = event.type === "resource-gained";
+      const resource = event.resource === "fury" ? "Fúria" : String(event.resource ?? "recurso");
+      const total = event.resource === "fury" ? ` (${String(event.total ?? 0)}/10)` : "";
+      return entry(`${gained ? "ganhou" : "gastou"} ${String(event.amount ?? 0)} ${resource}${total}.`, event.combatantId);
+    }
+    case "pa-gained":
+      return entry(`ganhou ${String(event.amount ?? 0)} PA${event.sourceId ? ` por ${abilityName(event.sourceId)}` : ""}.`, event.targetId);
+    case "battle-ended":
+      if (event.endReason === "love-proof-completed") {
+        return entry(`A equipe ${String(event.winner).toUpperCase()} alcançou 50 Provas de Amor e venceu.`);
+      }
+      if (event.endReason === "guardian-eliminated") {
+        return entry(`A Guardiã do Lago foi eliminada; a equipe ${String(event.winner).toUpperCase()} venceu por Amor Puro.`);
+      }
+      return null;
+    case "combatant-defeated":
+      return entry(
+        event.sourceId === "pressagio" ? "foi eliminado por Presságio." : "foi derrotado.",
+        event.combatantId,
+      );
     case "attack-missed":
       return entry(`errou ${abilityName(event.abilityId)} contra o alvo.`, event.attackerId, event.targetId);
     case "turn-passed":
@@ -4247,6 +4292,8 @@ function CombatScreen({
   ) ?? [];
   const proofSources = getProofSources(battle);
   const proofVisible = proofSources.length > 0;
+  const loveProof = battle.loveProof;
+  const enemySide = playerSide === "a" ? "b" : "a";
   const proofPassiveIds = [...new Set(proofSources.flatMap((source) => source.passiveIds))];
   const proofEffects = proofPassiveIds
     .filter((passiveId) => !passiveId.startsWith("equipment-"))
@@ -4352,9 +4399,8 @@ function CombatScreen({
           targetId: String(event.targetId ?? event.combatantId ?? ""),
         }];
       }
-      if (amount <= 0) return [];
-
       if (event.type === "damage") {
+        if (amount <= 0) return [];
         const attacker = battle.combatants.find((combatant) => combatant.id === event.attackerId);
         const ability = attacker?.abilities.find((candidate) => candidate.id === event.abilityId);
         const damagePower = event.power ?? ability?.power;
@@ -4367,14 +4413,17 @@ function CombatScreen({
         }];
       }
       if (event.type === "healed") {
+        const healing = amount + Number(event.overflow ?? 0);
+        if (healing <= 0) return [];
         return [{
           id: `heal-${eventIndex}`,
-          text: `+${Math.round(amount)}`,
+          text: `+${Math.round(amount > 0 ? amount : healing)}`,
           kind: "heal",
           critical: false,
           targetId: String(event.targetId ?? ""),
         }];
       }
+      if (amount <= 0) return [];
       return [];
     });
 
@@ -4422,6 +4471,9 @@ function CombatScreen({
       stun: { icon: "⚡", label: "Atordoado" },
       hidden: { icon: "◌", label: "Escondido" },
       threat: { icon: "❗", label: "Ameaça" },
+      "death-omen": { icon: "☠", label: "Presságio" },
+      plague: { icon: "🦋", label: "Praga" },
+      fury: { icon: "🔥", label: "Fúria" },
       guard: { icon: "🛡", label: "Protegido" },
       "damage-immunity": { icon: "🛡", label: "Imune a dano" },
       corrosion: { icon: "🧪", label: "Corrosão" },
@@ -4454,11 +4506,20 @@ function CombatScreen({
       category?: "benefit" | "danger" | "special";
       compactText?: string;
     }> = [];
-    const harmfulKinds = new Set(["bleed", "stun", "corrosion", "healing-reduction", "ability-seal", "malediction"]);
+    const harmfulKinds = new Set([
+      "bleed",
+      "death-omen",
+      "plague",
+      "stun",
+      "corrosion",
+      "healing-reduction",
+      "ability-seal",
+      "malediction",
+    ]);
     const beneficialKinds = new Set([
       "guard", "hidden", "damage-immunity", "stun-immunity", "critical-immunity", "hidden-immunity",
       "imaginary-barrier", "next-damage-reduction", "evasion", "physical-reflection",
-      "cooperation", "grand-band",
+      "cooperation", "grand-band", "fury",
     ]);
     const team = battle.combatants.filter((candidate) =>
       candidate.side === combatant.side && candidate.alive,
@@ -4538,30 +4599,53 @@ function CombatScreen({
         if (shownKinds.has(effect.kind)) continue;
         shownKinds.add(effect.kind);
         const matchingEffects = combatant.effects.filter((activeEffect) => activeEffect.kind === effect.kind);
-        const detail = effect.kind === "corrosion"
-          ? ` ${effect.amount ?? -10} DEF`
-          : effect.kind === "bleed"
-            ? (effect.amount ?? 0) >= 5
+        let detail = "";
+        switch (effect.kind) {
+          case "death-omen":
+            detail = ` · ${effect.turnsLeft ?? 0} turno(s)`;
+            break;
+          case "plague":
+            detail = ` · Nível ${effect.amount ?? 1}/3 · -${20 * (effect.amount ?? 1)}% atributos`;
+            break;
+          case "fury":
+            detail = ` · ${effect.amount ?? 0}/10 · +${10 * (effect.amount ?? 0)} ATQ`;
+            break;
+          case "corrosion":
+            detail = ` ${effect.amount ?? -10} DEF`;
+            break;
+          case "bleed":
+            detail = (effect.amount ?? 0) >= 5
               ? " (Severo)"
-              : (effect.amount ?? 0) >= 3
-                ? " (Grave)"
-                : ""
-            : effect.kind === "camouflage"
-              ? ` -${effect.amount ?? 35}% Precisão`
-              : effect.kind === "imaginary-barrier"
-                ? ` ${effect.amount ?? 20}%`
-                : effect.kind === "next-damage-reduction"
-                  ? ` ${effect.amount ?? 20}%`
-                  : effect.kind === "healing-reduction"
-                    ? ` -${combatant.effects
-                      .filter((activeEffect) => activeEffect.kind === "healing-reduction")
-                      .reduce((sum, activeEffect) => sum + (activeEffect.amount ?? 0), 0)}%`
-                    : effect.kind === "ability-seal"
-                      ? `: ${combatant.abilities.find((ability) => ability.id === effect.abilityId)?.name ?? "próxima ação"}`
-                      : effect.kind === "malediction"
-                        ? ` (+${Math.round(effect.amount ?? 10)} Sangramento)`
-                        : "";
+              : (effect.amount ?? 0) >= 3 ? " (Grave)" : "";
+            break;
+          case "camouflage":
+            detail = ` -${effect.amount ?? 35}% Precisão`;
+            break;
+          case "imaginary-barrier":
+          case "next-damage-reduction":
+            detail = ` ${effect.amount ?? 20}%`;
+            break;
+          case "healing-reduction":
+            detail = ` -${combatant.effects
+              .filter((activeEffect) => activeEffect.kind === "healing-reduction")
+              .reduce((sum, activeEffect) => sum + (activeEffect.amount ?? 0), 0)}%`;
+            break;
+          case "ability-seal":
+            detail = `: ${combatant.abilities.find((ability) => ability.id === effect.abilityId)?.name ?? "próxima ação"}`;
+            break;
+          case "malediction":
+            detail = ` (+${Math.round(effect.amount ?? 10)} Sangramento)`;
+            break;
+        }
         const source = effect.sourceId ? findAbilityRecord(effect.sourceId) : undefined;
+        const statusAbilityId = effect.kind === "death-omen"
+          ? "pressagio"
+          : effect.kind === "plague"
+            ? "plantar-praga"
+            : effect.kind === "fury"
+              ? "progressao-conflito"
+              : undefined;
+        const statusAbility = statusAbilityId ? findAbilityRecord(statusAbilityId) : undefined;
         const durations = matchingEffects.map((activeEffect, index) => {
           const duration = activeEffect.turnsLeft !== undefined
             ? `${activeEffect.turnsLeft} turno(s)`
@@ -4573,11 +4657,22 @@ function CombatScreen({
             : ` · intensidade ${activeEffect.amount}${activeEffect.percentage ? "%" : ""}`;
           return `${matchingEffects.length > 1 ? `Aplicação ${index + 1}: ` : ""}${duration}${intensity}`;
         });
+        const compactText = effect.kind === "hidden"
+          ? "◌"
+          : effect.kind === "death-omen"
+            ? "☠"
+            : effect.kind === "plague"
+              ? `🦋${effect.amount ?? 1}`
+              : effect.kind === "fury"
+                ? `🔥${effect.amount ?? 0}`
+                : effect.kind === "bleed"
+                  ? (effect.amount ?? 0) >= 5 ? "🩸3" : (effect.amount ?? 0) >= 3 ? "🩸2" : "🩸"
+                  : marker.icon;
         statuses.push({
           key: effect.kind,
           text: `${marker.icon} ${marker.label}${detail}`,
           title: [
-            source?.description,
+            statusAbility?.description ?? source?.description,
             matchingEffects.length > 1 ? `Aplicações registradas: ${matchingEffects.length}` : "",
             ...durations.map((duration) => `Duração: ${duration}`),
           ].filter(Boolean).join("\n"),
@@ -4585,11 +4680,7 @@ function CombatScreen({
           category: harmfulKinds.has(effect.kind)
             ? "danger"
             : beneficialKinds.has(effect.kind) ? "benefit" : "special",
-          compactText: effect.kind === "hidden"
-            ? "◌"
-            : effect.kind === "bleed"
-              ? (effect.amount ?? 0) >= 5 ? "🩸3" : (effect.amount ?? 0) >= 3 ? "🩸2" : "🩸"
-              : marker.icon,
+          compactText,
         });
         continue;
       }
@@ -4790,7 +4881,29 @@ function CombatScreen({
         )}
       </section>
 
-      <div className="battlefield">
+      <div className={`battlefield${loveProof ? " has-love-proof" : ""}`}>
+        {loveProof && (
+          <div
+            className="love-proof-indicator allied"
+            role="status"
+            aria-live="polite"
+            aria-label={`Provas de Amor Aliadas: ${loveProof[playerSide]} de 50`}
+          >
+            <span>Provas de Amor Aliadas</span>
+            <strong>{loveProof[playerSide]}/50</strong>
+          </div>
+        )}
+        {loveProof && (
+          <div
+            className="love-proof-indicator enemy"
+            role="status"
+            aria-live="polite"
+            aria-label={`Provas de Amor Inimigas: ${loveProof[enemySide]} de 50`}
+          >
+            <span>Provas de Amor Inimigas</span>
+            <strong>{loveProof[enemySide]}/50</strong>
+          </div>
+        )}
         {proofVisible && (
           <div
             className="proof-counter"
@@ -5175,6 +5288,9 @@ function CombatScreen({
                       witness: "Testemunha",
                       "scene-swap-tragedy": "Troca de Cena: Tragédia",
                       "scene-swap-comedy": "Troca de Cena: Comédia",
+                      "death-omen": "Presságio",
+                      plague: "Praga",
+                      fury: "Fúria",
                       stat: "Alteração de atributo",
                     };
                     const effectDescriptions = [...(ability.effects ?? []), ...(ability.selfEffects ?? [])]
