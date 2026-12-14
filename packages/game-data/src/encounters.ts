@@ -44,8 +44,8 @@ export const battleEncounters: BattleEncounter[] = [
   {
     id: "tropa-dos-esquilos",
     title: "Tropa dos Esquilos",
-    difficulty: "Avançado",
-    description: "Uma tropa de esquilos se une para tentar fazer Pip desistir de seus sonhos em meio às árvores.",
+    difficulty: "Chefe",
+    description: "Maple e sua tropa de esquilos se une para tentar fazer Pip desistir de seus sonhos em meio às árvores.",
     opponentIds: ["maple", "esquilo-voador", "esquilo-coletor", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor"],
     chapter: "Floresta",
     background: "forest2.png",
@@ -144,7 +144,7 @@ export const battleEncounters: BattleEncounter[] = [
   {
     id: "assalto-de-hazard",
     title: "Assalto de Hazard",
-    difficulty: "Moderado",
+    difficulty: "Chefe",
     description: "Hazard viu um novato nas ruas e não poderia perder a oportunidade de um ataque surpresa.",
     opponentIds: ["hazard-chefe", "pombo-sujo", "pombo-sujo", "pombo-sujo", "pombo-sujo"],
     chapter: "Cidade",
@@ -274,9 +274,9 @@ export const battleEncounters: BattleEncounter[] = [
   {
     id: "fogueira-da-colheita",
     title: "Fogueira da Colheita",
-    difficulty: "Avançado",
-    description: "Um touro furioso interrompe o ritual noturno; fanáticos e devotos culpam a expedição pela profecia quebrada.",
-    opponentIds: ["touro-furioso", "fanatico-colheita", "devoto-cabra", "acolita-leite"],
+    difficulty: "Chefe",
+    description: "Um touro furioso escapa do laboratório de Skunk e interrompe o ritual noturno; fanáticos e devotos culpam a expedição pela profecia quebrada.",
+    opponentIds: ["touro-furioso", "coelho-instavel", "gamba-nebuloso", "fanatico-colheita", "devoto-cabra", "acolita-leite"],
     chapter: "Fazenda",
     background: "vulcan1.png",
     music: "Festival of the Brave.mp3",
