@@ -100,7 +100,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["besta-chefe", "morcego-vampiro", "morcego-vampiro"],
     chapter: "Floresta",
     background: "cave1.png",
-    music: "Raccon Quest (The Beast).mp3",
+    music: "Raccoon quest (The Beast).mp3",
   },
   {
     id: "escola-de-magia",
@@ -129,7 +129,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Hazard viu um novato nas ruas e não poderia perder a oportunidade de um ataque surpresa.",
     opponentIds: ["hazard-chefe", "pombo-sujo", "pombo-sujo", "pombo-sujo", "pombo-sujo"],
     chapter: "Cidade",
-    background: "sewer1.png",
+    background: "city_arcade.png",
     music: "Epic imaginary Ballad.mp3",
   },
   {
@@ -139,7 +139,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Convencidos pela Serpente de que o grupo serve ao Rei Rato, animais domésticos bloqueiam as ruas.",
     opponentIds: ["sophie", "oswaldo", "toby", "ourico-espinhoso", "ourico-espinhoso", "ourico-espinhoso", "oliver", "papagaio-falante", "coelho-domestico"],
     chapter: "Cidade",
-    background: "city3.png",
+    background: "city_house.png",
     music: "Epic imaginary Ballad.mp3",
   },
   {
@@ -170,7 +170,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["rei-rato-chefe", "bass", "rato-guarda-costas", "rato-batedor", "rato-capanga", "cao-raivoso"],
     chapter: "Cidade",
     background: "sewer2.png",
-    music: "Epic imaginary Ballad.mp3",
+    music: "Epic imaginary Ballad (Rat King).mp3",
   },
   {
     id: "defesa-do-petshop",
@@ -179,7 +179,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "A Serpente convoca seus marcados e aliados para proteger o esconderijo disfarçado de pet shop.",
     opponentIds: ["serpente-chefe", "cao-marcado", "coelho-marcado", "oliver", "papagaio-falante"],
     chapter: "Cidade",
-    background: "city3.png",
+    background: "city_store.png",
     music: "Raccoon Quest (The Serpent).mp3",
   },
   {

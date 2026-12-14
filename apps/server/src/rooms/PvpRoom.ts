@@ -24,14 +24,13 @@ export type PvpBattlePresentation = {
 
 export const PVP_COMBAT_TRACKS = [
   "Raccoon Quest.mp3",
-  "Raccoon Quest (Forest).mp3",
-  "Raccoon Quest (The Serpent).mp3",
-  "Raccoon Quest (The False Prophet).mp3",
-  "Raccon Quest (The Beast).mp3",
-  "Epic imaginary Ballad.mp3",
-  "Festival of the Brave.mp3",
   "O Castor Patriarca.mp3",
-  "Raccoon Quest (Inside the Pastor's Lair).mp3",
+  "Raccoon quest (The Beast).mp3",
+  "Epic imaginary Ballad.mp3",
+  "Epic imaginary Ballad (Rat King).mp3",
+  "Raccoon Quest (The Serpent).mp3",
+  "Festival of the Brave.mp3",
+  "Raccoon Quest (The False Prophet).mp3",
 ] as const;
 
 export const PVP_COMBAT_BACKGROUNDS = [

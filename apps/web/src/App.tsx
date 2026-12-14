@@ -2329,7 +2329,7 @@ function App() {
       "Raccoon Quest (Forest).mp3",
       "Raccoon Quest (The Serpent).mp3",
       "Raccoon Quest (The False Prophet).mp3",
-      "Raccon Quest (The Beast).mp3",
+      "Raccoon quest (The Beast).mp3",
       "Epic imaginary Ballad.mp3",
       "Festival of the Brave.mp3",
       "O Castor Patriarca.mp3",
