@@ -72,7 +72,7 @@ export type Companion = CharacterRecord & {
 
 export type Enemy = CharacterRecord & {
   kind: "enemy";
-  chapter: "Floresta" | "Cidade" | "Fazenda";
+  chapter: "Floresta" | "Cidade" | "Fazenda" | "Fim do Mundo";
   boss?: "area" | "chapter" | "secret";
 };
 

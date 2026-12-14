@@ -63,6 +63,11 @@ function makeActive(state: ReturnType<typeof createBattle>, combatantId: string)
 }
 
 describe("extra enemy implementations", () => {
+  it("places the Four Horsemen in the Fim do Mundo category", () => {
+    expect(["morte", "guerra", "peste", "fome"].map((id) => enemyRecord(id).chapter))
+      .toEqual(["Fim do Mundo", "Fim do Mundo", "Fim do Mundo", "Fim do Mundo"]);
+  });
+
   it("keeps the document's identity and base stats for the new opponents", () => {
     expect(enemyRecord("morte")).toMatchObject({
       race: "Abutre",
