@@ -8,7 +8,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Pequenos animais disputam sementes e frutos caídos nas trilhas mais tranquilas da floresta.",
     opponentIds: ["esquilo-coletor", "passaro-imitador", "rato-madeira", "joaninha-encouracada"],
     chapter: "Floresta",
-    background: "forest2.png",
+    background: "forest4.png",
     music: "Raccoon Quest.mp3",
   },
   {
@@ -18,7 +18,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Morcegos e corujas emboscam a expedição por entre as copas, enquanto criaturas menores tentam cercá-la.",
     opponentIds: ["coruja-sabia", "morcego-vampiro", "morcego-vampiro", "sapo-peculiar", "iniciado-arcana"],
     chapter: "Floresta",
-    background: "forest1.png",
+    background: "forest5.png",
     music: "Raccoon Quest.mp3",
   },
   {
@@ -42,6 +42,16 @@ export const battleEncounters: BattleEncounter[] = [
     music: "Raccoon Quest.mp3",
   },
   {
+    id: "tropa-dos-esquilos",
+    title: "Tropa dos Esquilos",
+    difficulty: "Avançado",
+    description: "Uma tropa de esquilos se une para tentar fazer Pip desistir de seus sonhos em meio às árvores.",
+    opponentIds: ["esquilo-voador", "esquilo-coletor", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor"],
+    chapter: "Floresta",
+    background: "mauntainp1.png",
+    music: "Raccoon Quest.mp3",
+  },
+  {
     id: "compahia-transportadora",
     title: "A Companhia Transportadora",
     difficulty: "Avançado",
@@ -51,7 +61,6 @@ export const battleEncounters: BattleEncounter[] = [
     background: "mauntainp2.png",
     music: "O Castor Patriarca.mp3",
   },
-
   {
     id: "travessia-do-rio",
     title: "Travessia do Rio",
@@ -66,7 +75,7 @@ export const battleEncounters: BattleEncounter[] = [
     id: "abrigo-do-cacador",
     title: "O Abrigo do Caçador",
     difficulty: "Avançado",
-    description: "Mercadores e madeireiros disputam as provisões do abrigo; a negociação termina quando o Patriarca fecha as saídas.",
+    description: "A cabana do caçador é o local mais temido na floresta, mas no momento que o humano misterioso some, o Castor Patriarca e o Principe Mercador Corvus invadem em busca de algo valioso.",
     opponentIds: ["castor-patriarca", "corvus", "corvo-investidor", "castor-serrador", "castor-engenheiro"],
     chapter: "Floresta",
     background: "hunterscabin1.png",
@@ -79,8 +88,18 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Os guardiões da floresta testam a coragem de seu grupo para saberem se estão prontos para enfrentar o Castor Patriarca.",
     opponentIds: ["cervo-guardiao", "cervo-guardiao", "cervo-guardiao", "coruja-sabia", "lobo-cinzento", "joaninha-encouracada"],
     chapter: "Floresta",
-    background: "forest3.png",
+    background: "forest_sanctuary.png",
     music: "Raccoon Quest.mp3",
+  },
+  {
+    id: "invasão-da-madeireira",
+    title: "Invasão da Madeireira",
+    difficulty: "Moderado",
+    description: "Invadir o território do Castor Patriarca é uma tarefa perigosa, mas a expedição precisa de informações sobre o que ele está tramando.",
+    opponentIds: ["castor-serrador", "castor-engenheiro", "castor-serrador", "castor-engenheiro", "castor-serrador", "castor-engenheiro", "rato-madeira", "rato-madeira", "rato-madeira", "passaro-imitador"],
+    chapter: "Floresta",
+    background: "forest1.png",
+    music: "O Castor Patriarca.mp3",
   },
   {
     id: "madeireira-patriarca",
@@ -150,6 +169,16 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["rato-guarda-costas", "rato-guarda-costas", "rato-batedor", "rato-capanga", "rato-capanga", "bartholomew", "rato-esfomeado", "rato-madeira", "rato-celeiro"],
     chapter: "Cidade",
     background: "sewer1.png",
+    music: "Epic imaginary Ballad.mp3",
+  },
+  {
+    id: "invasao-veterinaria",
+    title: "Invasão da Veterinária",
+    difficulty: "Moderado",
+    description: "A equipe invade a veterinária para encontrar um remedio para um aliado, mas os animais visitantes servem a Serpente.",
+    opponentIds: ["coelho-marcado", "cao-marcado", "coelho-marcado", "cao-marcado", "papagaio-falante"],
+    chapter: "Cidade",
+    background: "city_doc.png",
     music: "Epic imaginary Ballad.mp3",
   },
   {
