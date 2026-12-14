@@ -325,7 +325,7 @@ export const battleEncounters: BattleEncounter[] = [
     id: "fim-do-mundo",
     title: "Fim do Mundo",
     difficulty: "Lendário",
-    description: "Uma batalha final épica encenada pelos amigos que Pip fez pelo caminho, que inventaram este cenário fantástico como recompensa por sua jornada.",
+    description: "Uma batalha final épica planejada pelos amigos que Pip fez pelo caminho, que contrataram os atores e inventaram este cenário fantástico como recompensa por sua jornada.",
     opponentIds: ["morte", "guerra", "peste", "fome"],
     chapter: "Confronto final",
     background: "siege.png",
