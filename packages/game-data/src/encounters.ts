@@ -188,7 +188,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Ao finalmente encontrar Bass, pip não acredita nos alertas de Hazard e acaba sendo traído pelo primo, o Braço direito do Rei Rato.",
     opponentIds: ["bass", "rato-guarda-costas", "rato-batedor", "rato-capanga", "rato-capanga", "rato-esfomeado"],
     chapter: "Cidade",
-    background: "city_doc.png",
+    background: "sewer2.png",
     music: "Epic imaginary Ballad.mp3",
   },
   {
