@@ -164,7 +164,7 @@ export const battleEncounters: BattleEncounter[] = [
   {
     id: "taverna-dos-ratos",
     title: "Taverna dos Ratos",
-    difficulty: "Avançado",
+    difficulty: "Moderado",
     description: "A tentativa de conseguir informações termina numa luta contra os guardas da taverna e seus aliados.",
     opponentIds: ["rato-guarda-costas", "rato-guarda-costas", "rato-batedor", "rato-capanga", "rato-capanga", "bartholomew", "rato-esfomeado", "rato-madeira", "rato-celeiro"],
     chapter: "Cidade",
@@ -174,7 +174,7 @@ export const battleEncounters: BattleEncounter[] = [
   {
     id: "invasao-veterinaria",
     title: "Invasão Veterinária",
-    difficulty: "Moderado",
+    difficulty: "Avançado",
     description: "A equipe invade a veterinária para encontrar um remedio para um aliado, mas os animais visitantes servem a Serpente.",
     opponentIds: ["coelho-marcado", "cao-marcado", "coelho-marcado", "cao-marcado", "papagaio-falante"],
     chapter: "Cidade",
