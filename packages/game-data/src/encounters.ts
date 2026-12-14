@@ -98,7 +98,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "Invadir o território do Castor Patriarca é uma tarefa perigosa, mas a expedição precisa de informações sobre o que ele está tramando.",
     opponentIds: ["castor-serrador", "castor-engenheiro", "castor-serrador", "castor-engenheiro", "castor-serrador", "castor-engenheiro", "rato-madeira", "rato-madeira", "rato-madeira", "passaro-imitador"],
     chapter: "Floresta",
-    background: "forest1.png",
+    background: "madereira1.png",
     music: "O Castor Patriarca.mp3",
   },
   {
@@ -108,7 +108,7 @@ export const battleEncounters: BattleEncounter[] = [
     description: "O líder dos castores protege a madeireira ao lado dos operários e chama reforços quando pressionado.",
     opponentIds: ["castor-patriarca", "castor-serrador", "castor-engenheiro", "castor-serrador", "castor-engenheiro", "castor-serrador", "castor-engenheiro"],
     chapter: "Floresta",
-    background: "forest1.png",
+    background: "madereira1.png",
     music: "O Castor Patriarca.mp3",
   },
   {

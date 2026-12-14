@@ -31,7 +31,7 @@ const dailyChallenges: BattleEncounter[] = [
     description: "Um Cenário inusitado acaba de ocorrer!",
     opponentIds: ["castor-patriarca", "serpente-chefe", "castor-serrador", "sapo-peculiar", "cao-raivoso", "cao-marcado", "cao-guarda"],
     chapter: "Floresta",
-    background: "hunterscabin1.png",
+    background: "madereira1.png",
     music: "O Castor Patriarca.mp3",
     statusMultipliers: { hp: 1.5, attack: 1.8 },
     dailyChallenge: true,
