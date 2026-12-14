@@ -44,7 +44,7 @@ const dailyChallenges: BattleEncounter[] = [
     opponentIds: ["besta-chefe", "sophie", "henrietta", "hazard-chefe", "lobo-cinzento", "morcego-vampiro", "chirp"],
     chapter: "Floresta",
     background: "forestriver.png",
-    music: "Raccoon quest (The Beast).mp3",
+    music: "Raccoon Quest (The Beast).mp3",
     statusMultipliers: { attack: 1.8 },
     dailyChallenge: true,
   },

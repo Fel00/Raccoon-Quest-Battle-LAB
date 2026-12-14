@@ -2329,7 +2329,7 @@ function App() {
       "Raccoon Quest (Forest).mp3",
       "Raccoon Quest (The Serpent).mp3",
       "Raccoon Quest (The False Prophet).mp3",
-      "Raccoon quest (The Beast).mp3",
+      "Raccoon Quest (The Beast).mp3",
       "Epic imaginary Ballad.mp3",
       "Festival of the Brave.mp3",
       "O Castor Patriarca.mp3",
@@ -5061,27 +5061,27 @@ function CombatScreen({
                 {(inspectedPassives.length > 0
                   || inspectedCopiedPassives.length > 0
                   || inspectedEquipmentPassives.length > 0) && (
-                  <div className="active-passives" aria-label={`Passivas de ${inspectedCombatant.name}`}>
-                    <strong>Passivas</strong>
-                    <ul>
-                      {inspectedEquipmentPassives.map((equipment) => (
-                        <li key={equipment.id} title={equipment.passiveOrActive}>
-                          <b>{equipment.mundaneName}</b>
-                        </li>
-                      ))}
-                      {inspectedPassives.map((passive) => (
-                        <li key={passive.id} title={passive.description}>
-                          <b>{passive.name}</b>
-                        </li>
-                      ))}
-                      {inspectedCopiedPassives.map((passive) => (
-                        <li key={`copied-${passive!.id}`} title={passive!.description}>
-                          <b>Copiada — {passive!.name}</b>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                    <div className="active-passives" aria-label={`Passivas de ${inspectedCombatant.name}`}>
+                      <strong>Passivas</strong>
+                      <ul>
+                        {inspectedEquipmentPassives.map((equipment) => (
+                          <li key={equipment.id} title={equipment.passiveOrActive}>
+                            <b>{equipment.mundaneName}</b>
+                          </li>
+                        ))}
+                        {inspectedPassives.map((passive) => (
+                          <li key={passive.id} title={passive.description}>
+                            <b>{passive.name}</b>
+                          </li>
+                        ))}
+                        {inspectedCopiedPassives.map((passive) => (
+                          <li key={`copied-${passive!.id}`} title={passive!.description}>
+                            <b>Copiada — {passive!.name}</b>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
               </aside>
             )}
             <div className="combat-command-controls">

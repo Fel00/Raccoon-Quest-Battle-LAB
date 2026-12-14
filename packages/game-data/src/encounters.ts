@@ -119,7 +119,7 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["besta-chefe", "morcego-vampiro", "morcego-vampiro"],
     chapter: "Floresta",
     background: "cave1.png",
-    music: "Raccoon quest (The Beast).mp3",
+    music: "Raccoon Quest (The Beast).mp3",
   },
   {
     id: "escola-de-magia",

@@ -30,7 +30,7 @@ export const siegeBosses: SiegeBoss[] = [
     combatantId: "besta-chefe",
     opponentIds: ["besta-chefe"],
     background: "cave1.png",
-    music: "Raccoon quest (The Beast).mp3",
+    music: "Raccoon Quest (The Beast).mp3",
     ascensions: [
       { level: 1, description: "Invoca dois Morcegos Vampiro a cada três rodadas, no máximo dois vivos." },
       { level: 2, description: "Garra da Fera causa +50% de dano." },

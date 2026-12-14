@@ -25,7 +25,7 @@ export type PvpBattlePresentation = {
 export const PVP_COMBAT_TRACKS = [
   "Raccoon Quest.mp3",
   "O Castor Patriarca.mp3",
-  "Raccoon quest (The Beast).mp3",
+  "Raccoon Quest (The Beast).mp3",
   "Epic imaginary Ballad.mp3",
   "Epic imaginary Ballad (Rat King).mp3",
   "Raccoon Quest (The Serpent).mp3",
