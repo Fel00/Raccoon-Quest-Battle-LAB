@@ -442,6 +442,15 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     heal: { stat: "imagination", multiplier: 1 },
     selfEffects: [{ kind: "stat", stat: "imagination", amount: -15, turns: 2 }],
   },
+  "canto-coral": {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.5,
+    classConditionalEffects: {
+      targetClass: "Demônio",
+      effects: [{ kind: "stun", chance: 0.5, turns: 1 }],
+    },
+  },
   "manifestar-sonho": {
     target: "self",
   },

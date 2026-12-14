@@ -296,7 +296,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "O Pedido do Lago",
     difficulty: "Chefe",
     description: "Pip e seu grupo precisará da benção do lago para conseguir deter o Falso Profeta. Mas ferir a Guardiã não trará vitória. A batalha se torna uma disputa de cura.",
-    opponentIds: ["guardia-lago", "pato-bravo", "pato-bravo", "pato-bravo"],
+    opponentIds: ["guardia-lago", "pato-bravo", "pato-bravo", "pato-bravo", "pato-bravo", "pato-bravo", "pato-bravo"],
     chapter: "Fazenda",
     background: "lake.png",
     music: "Festival of the Brave.mp3",

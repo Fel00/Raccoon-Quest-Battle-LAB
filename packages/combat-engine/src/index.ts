@@ -3529,6 +3529,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             * (actorStartedHidden && hasPassive(actor, "ataque-surpresa") ? 1.5 : 1)
             * (hasPassive(actor, "predador-roedores")
               && (target.combatClass === "Aventureiro" || target.combatClass === "Ladino") ? 1.5 : 1)
+            * (hasPassive(actor, "cacador-demonios") && target.combatClass === "Demônio" ? 2 : 1)
             * (hasPassive(actor, "siege-fanatic-damage") ? 1.5 : 1)
             * (hasEquipment(actor, "rolo-macarrao")
               && actor.effects.some((effect) => effect.kind === "threat") ? 1.5 : 1);
@@ -3984,6 +3985,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               && target.effects.some((effect) => effect.kind === ability.conditionalEffects?.targetEffect)
               ? ability.conditionalEffects.effects
               : []),
+            ...(ability.classConditionalEffects
+              && ability.classConditionalEffects.targetClass === target.combatClass
+              ? ability.classConditionalEffects.effects
+              : []),
           ];
           for (const effect of effects) {
             const applied = applyAbilityEffect(state, actor, target, effect, ability.id);
@@ -4093,6 +4098,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         ...(ability.conditionalEffects
           && target.effects.some((activeEffect) => activeEffect.kind === ability.conditionalEffects?.targetEffect)
           ? ability.conditionalEffects.effects
+          : []),
+        ...(ability.classConditionalEffects
+          && ability.classConditionalEffects.targetClass === target.combatClass
+          ? ability.classConditionalEffects.effects
           : []),
       ];
       for (const effect of targetEffects) {

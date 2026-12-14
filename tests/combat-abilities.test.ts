@@ -52,6 +52,18 @@ describe("catalog combat ability mapping", () => {
       conditionalCritBonus: { actorEffect: "egg-strategy", amount: 40 },
       consumeActorEffect: "egg-strategy",
     });
+    expect(mapped("clare", "canto-coral")).toMatchObject({
+      target: "enemies",
+      power: "imaginary",
+      multiplier: 0.5,
+      classConditionalEffects: {
+        targetClass: "Demônio",
+        effects: [{ kind: "stun", chance: 0.5, turns: 1 }],
+      },
+    });
+    expect(companions.find((entry) => entry.id === "rufus")?.abilities).toContainEqual(
+      expect.objectContaining({ id: "cacador-demonios", kind: "passive" }),
+    );
     expect(toEquipmentCombatAbility("megafone", "Clamor Amplificado")?.effects)
       .toEqual(expect.arrayContaining([
         { kind: "stat", stat: "attack", amount: 20, rounds: 2 },
@@ -62,6 +74,103 @@ describe("catalog combat ability mapping", () => {
         { kind: "stat", stat: "defense", amount: 20, turns: 2 },
         { kind: "critical-immunity", turns: 2 },
       ]));
+  });
+
+  it("gives Clare a 50% chance to stun Demons and doubles Rufus's damage against them", () => {
+    const clare = companions.find((entry) => entry.id === "clare")!;
+    const coral = toCombatAbility(clare.abilities.find((ability) => ability.id === "canto-coral")!)!;
+    const hasStun = (seed: number, targetClass: string) => {
+      const state = createBattle({
+        seed,
+        combatants: [
+          {
+            id: "clare",
+            name: clare.name,
+            side: "a",
+            combatClass: clare.class,
+            maxHp: 500,
+            attack: 10,
+            imagination: 60,
+            defense: 20,
+            speed: 4,
+            abilities: [coral],
+          },
+          {
+            id: "target",
+            name: "Target",
+            side: "b",
+            combatClass: targetClass,
+            maxHp: 10000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            abilities: [],
+          },
+        ],
+      });
+      const actor = state.combatants[0]!;
+      actor.pa = 10;
+      state.queue = [actor.id];
+      state.activeId = actor.id;
+      applyAction(state, { combatantId: actor.id, kind: "ability", abilityId: coral.id });
+      return state.combatants[1]!.effects.some((effect) => effect.kind === "stun");
+    };
+
+    const stunnedDemonCount = Array.from({ length: 100 }, (_, index) =>
+      hasStun(index + 1, "Demônio"),
+    ).filter(Boolean).length;
+    expect(stunnedDemonCount).toBeGreaterThanOrEqual(35);
+    expect(stunnedDemonCount).toBeLessThanOrEqual(65);
+    expect(Array.from({ length: 20 }, (_, index) => hasStun(index + 1, "Guerreiro")).some(Boolean)).toBe(false);
+
+    const rufus = companions.find((entry) => entry.id === "rufus")!;
+    const bite = toCombatAbility(rufus.abilities.find((ability) => ability.id === "mordida-sagrada")!)!;
+    const damageAgainst = (targetClass: string) => {
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "rufus",
+            name: rufus.name,
+            side: "a",
+            combatClass: rufus.class,
+            maxHp: rufus.stats.hp,
+            attack: rufus.stats.attack,
+            imagination: rufus.stats.imagination,
+            defense: rufus.stats.defense,
+            speed: rufus.stats.speed,
+            abilities: [bite],
+            passives: ["cacador-demonios"],
+          },
+          {
+            id: "target",
+            name: "Target",
+            side: "b",
+            combatClass: targetClass,
+            maxHp: 10000,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            abilities: [],
+          },
+        ],
+      });
+      const actor = state.combatants[0]!;
+      actor.pa = 10;
+      state.queue = [actor.id];
+      state.activeId = actor.id;
+      applyAction(state, {
+        combatantId: actor.id,
+        kind: "ability",
+        abilityId: bite.id,
+        targetId: "target",
+      });
+      return state.events.find((event) => event.type === "damage" && event.attackerId === actor.id)?.amount;
+    };
+
+    expect(damageAgainst("Demônio")).toBe(damageAgainst("Guerreiro")! * 2);
   });
 
   it("reduces defense with Farejar and applies its extra reduction to Hidden targets", () => {

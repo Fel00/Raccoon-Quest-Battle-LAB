@@ -1,8 +1,8 @@
 /** Versão do motor. Muda quando a resolução de uma regra muda. */
-export const ENGINE_VERSION = "0.2.0";
+export const ENGINE_VERSION = "0.2.1";
 
 /** Conjunto de decisões do registro usadas por este motor. */
-export const RULES_VERSION = "2026-11-27";
+export const RULES_VERSION = "2026-12-14";
 
 export type SideId = "a" | "b";
 
@@ -98,6 +98,7 @@ export interface AbilityDef {
   selfEffects?: EffectDef[];
   conditionalMultiplier?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
   conditionalEffects?: { targetEffect: EffectKind; effects: EffectDef[] };
+  classConditionalEffects?: { targetClass: string; effects: EffectDef[] };
   conditionalHit?: {
     targetEffect?: EffectKind;
     targetHealthBelowFraction?: number;

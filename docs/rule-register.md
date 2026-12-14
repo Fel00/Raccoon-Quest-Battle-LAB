@@ -51,6 +51,7 @@ Regras do laboratório que não estão no GDD, ou que a especificação do proje
 | R-L24 | Um personagem atordoado em uma rodada não pode ser atordoado novamente na rodada seguinte; pode voltar a receber Atordoamento após essa rodada de intervalo. | Usuário, 28/11/2026. |
 | R-L25 | Prova é um contador compartilhado pela batalha: após a primeira rodada, aumenta uma vez por rodada enquanto houver ao menos um combatente vivo com uma passiva que usa Prova. Múltiplos usuários não aceleram a contagem. | Usuário, 28/11/2026. |
 | R-L26 | Provação Menor triplica permanentemente o dano ao chegar a 5; Provação Média concede +5 Ataque e Defesa por acúmulo até 5 e cura totalmente nesse limite; Proteção do Profeta reduz Ataque e Imaginação dos oponentes em 13 ao chegar a 5; Profecia Inevitável derrota os oponentes no próximo turno do profeta após chegar a 13. | Descrições das passivas NPC e jogável no catálogo. |
+| R-L27 | Canto do Coral de Clare tem 50% de chance de atordoar cada alvo da classe Demônio atingido. Caçador de Demônios de Rufus dobra o dano dele contra alvos da classe Demônio. | Usuário, 14/12/2026. |
 
 ---
 

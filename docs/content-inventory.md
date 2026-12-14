@@ -51,8 +51,8 @@ Dezenove. Os quatro últimos entram por desbloqueio de cerco, mas a ficha jogáv
 | Bass | Bassariscus | Ladino | 400 | 40 | 20 | 30 | 5 | Batedor de Carteiras; Bomba de Fumaça; Fuga Tática | Trabalho nas Sombras |
 | Toby | Cachorro (Salsicha) | Bardo | 400 | 10 | 30 | 40 | 4 | Farejar (−20 Defesa; remove Escondido e aplica −20 Defesa adicional); Latido Motivacional; Avanço Rápido | Dançinha |
 | Henrietta | Galinha | Aventureira | 800 | 20 | 40 | 30 | 3 | Ovo Explosivo; Estilhaços de Casca; Chocar Estratégia (Ovo ×2 e +40% crítico) | Mãe Furiosa (+20% Taxa Crítica) |
-| Rufus | Cachorro (Golden Retriever) | Guerreiro | 800 | 30 | 40 | 50 | 2 | Mordida Sagrada; Aura de Inspiração; Guardião Fiel (Ameaça e contra-ataque por 3 turnos) | Luz Guia |
-| Clare | Ovelha | Bardo | 500 | 10 | 60 | 20 | 4 | Canção de Cura; Hino de Proteção; Canto do Coral | Voz Divina; Fé Transbordante |
+| Rufus | Cachorro (Golden Retriever) | Guerreiro | 800 | 30 | 40 | 50 | 2 | Mordida Sagrada; Aura de Inspiração; Guardião Fiel (Ameaça e contra-ataque por 3 turnos) | Luz Guia; Caçador de Demônios (dano ×2 contra Demônios) |
+| Clare | Ovelha | Bardo | 500 | 10 | 60 | 20 | 4 | Canção de Cura; Hino de Proteção; Canto do Coral (50% de chance de atordoar Demônios) | Voz Divina; Fé Transbordante |
 | Skunk | Gambá | Mago | 450 | 20 | 40 | 20 | 4 | Frasco de Solvente; Catalisador Instável; Reação Explosiva | Alquimia Avançada; Setup de Laboratório |
 | A Besta | Urso | Demônio | 1200 | 80 | 0 | 30 | 2 | Ronco; Garra da fera; Abocanhar | O sono eterno; Sangue para o Deus do sangue; Competição por domínio. Desbloqueio: ascensão 4 da Besta. O jogador não controla as ações. |
 | O Falso Profeta | Bode | Demônio | 1000 | 10 | 10 | 50 | 2 | Barreira do Destino; Sopro do Vazio; Oração Sombria | Profecia Inevitável; Competição por domínio. Desbloqueio: ascensão 4. |
