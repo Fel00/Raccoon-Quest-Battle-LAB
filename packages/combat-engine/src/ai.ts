@@ -678,6 +678,111 @@ function chooseCorvusEconomyAction(state: BattleState, enemy: CombatantState): P
   return actions[0]?.action ?? null;
 }
 
+function chooseSpecialEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  const opponents = state.combatants.filter((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const allies = state.combatants.filter((combatant) =>
+    combatant.side === enemy.side && combatant.alive && combatant.hp > 0,
+  );
+  const findAbility = (id: string) => enemy.abilities.find((ability) => ability.id === id);
+  const useAbility = (id: string, target?: CombatantState) => {
+    const ability = findAbility(id);
+    if (!ability) return null;
+    const action = actionFor(enemy, ability, target);
+    return isLegalAction(state, action) ? action : null;
+  };
+
+  if (enemy.spriteId === "morte") {
+    const marked = opponents.find((target) =>
+      target.effects.some((effect) => effect.kind === "death-omen" && effect.sourceId === "morte"),
+    );
+    if (!marked) {
+      for (const target of opponents) {
+        const action = useAbility("pressagio", target);
+        if (action) return action;
+      }
+    } else {
+      const action = useAbility("corte-do-ceifador", marked);
+      if (action) return action;
+    }
+  }
+
+  if (enemy.spriteId === "guerra") {
+    const fury = enemy.effects.find((effect) => effect.kind === "fury")?.amount ?? 0;
+    const preferred = fury >= 5
+      ? ["arte-guerra", "golpe-furia", "corte-lendario"]
+      : fury >= 2
+        ? ["golpe-furia", "corte-lendario"]
+        : ["corte-lendario"];
+    for (const abilityId of preferred) {
+      const action = useAbility(abilityId, pickTarget(state, enemy, opponents));
+      if (action) return action;
+    }
+  }
+
+  if (enemy.spriteId === "peste") {
+    if (opponents.some((target) => target.effects.some((effect) => effect.kind === "plague"))) {
+      const swarm = findAbility("enxame");
+      if (swarm) {
+        const action = actionFor(enemy, swarm);
+        if (isLegalAction(state, action)) return action;
+      }
+    }
+    const uninfected = opponents.filter((target) =>
+      !target.effects.some((effect) => effect.kind === "plague"),
+    );
+    for (const target of uninfected) {
+      const action = useAbility("plantar-praga", target);
+      if (action) return action;
+    }
+    const swarm = findAbility("enxame");
+    if (swarm) {
+      const action = actionFor(enemy, swarm);
+      if (isLegalAction(state, action)) return action;
+    }
+  }
+
+  if (enemy.spriteId === "fome") {
+    const share = findAbility("dar-parte");
+    const needyAlly = allies
+      .filter((ally) => ally.id !== enemy.id && ally.maxHp - ally.hp >= enemy.maxHp * 0.2)
+      .sort((left, right) => left.hp / left.maxHp - right.hp / right.maxHp)[0];
+    if (share && needyAlly && enemy.hp > enemy.maxHp * 0.2) {
+      const action = actionFor(enemy, share, needyAlly);
+      if (isLegalAction(state, action)) return action;
+    }
+    const target = opponents.find((opponent) =>
+      opponent.effects.some((effect) => effect.kind === "stat" && (effect.amount ?? 0) > 0),
+    ) ?? pickTarget(state, enemy, opponents);
+    if (target) {
+      const action = useAbility("grito-vazio", target);
+      if (action) return action;
+    }
+  }
+
+  if (enemy.spriteId === "guardia-lago") {
+    const wholeTeamHeal = findAbility("fruto-compaixao");
+    if (wholeTeamHeal) {
+      const action = actionFor(enemy, wholeTeamHeal);
+      if (isLegalAction(state, action)) return action;
+    }
+    const singleHeal = findAbility("beijo-amor");
+    const target = [...allies].sort((left, right) =>
+      left.hp / left.maxHp - right.hp / right.maxHp,
+    )[0];
+    if (singleHeal && target) {
+      const action = actionFor(enemy, singleHeal, target);
+      if (isLegalAction(state, action)) return action;
+    }
+  }
+
+  return null;
+}
+
 export function chooseEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction {
   if (enemy.passives.includes("maple-bully")
     && !enemy.effects.some((effect) => effect.kind === "hidden")
@@ -797,6 +902,8 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     const finisherAction = chooseJusticeiroFinisher(state, enemy);
     if (finisherAction) return finisherAction;
   }
+  const specialEnemyAction = chooseSpecialEnemyAction(state, enemy);
+  if (specialEnemyAction) return specialEnemyAction;
   const corvusAction = chooseCorvusEconomyAction(state, enemy);
   if (corvusAction) return corvusAction;
   const serpentAction = chooseSerpentCombo(state, enemy);

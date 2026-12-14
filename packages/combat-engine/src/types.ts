@@ -39,6 +39,9 @@ export type EffectKind =
   | "witness"
   | "scene-swap-tragedy"
   | "scene-swap-comedy"
+  | "death-omen"
+  | "plague"
+  | "fury"
 
 /**
  * Duração em turnos cai na ação seguinte do portador (não na ação que aplicou).
@@ -95,7 +98,15 @@ export interface AbilityDef {
   selfEffects?: EffectDef[];
   conditionalMultiplier?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
   conditionalEffects?: { targetEffect: EffectKind; effects: EffectDef[] };
-  conditionalHit?: { targetEffect: EffectKind; multiplier: number };
+  conditionalHit?: {
+    targetEffect?: EffectKind;
+    targetHealthBelowFraction?: number;
+    multiplier: number;
+    power?: "physical" | "imaginary";
+    guaranteeCriticalBelowHealthFraction?: number;
+    gainPAOnHit?: number;
+  };
+  healingHits?: number;
   conditionalCritBonus?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
   onHiddenSelfEffects?: EffectDef[];
   instabilityReaction?: {
@@ -244,6 +255,7 @@ export interface CombatantState {
   maxHp: number;
   hp: number;
   alive: boolean;
+  defeatHandled: boolean;
   base: {
     attack: number;
     imagination: number;
@@ -317,6 +329,8 @@ export interface BattleState {
   /** Shared, once-per-round count while a living Prova user is present. */
   proof: number;
   proofVictoryThreshold: number;
+  loveProof: Record<SideId, number> | null;
+  horsemenRotationIndex: number;
   lastAbility: AbilityDef | null;
   effectSequence: number;
   events: BattleEvent[];

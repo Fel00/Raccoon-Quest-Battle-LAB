@@ -4,6 +4,63 @@ import type { CatalogAbility } from "@raccoon/game-data";
 type AbilityTarget = AbilityDef["target"];
 
 const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
+  pressagio: {
+    target: "enemy",
+    effects: [{ kind: "death-omen", rounds: 3, sourceId: "morte" }],
+  },
+  "corte-do-ceifador": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    conditionalHit: {
+      targetEffect: "death-omen",
+      multiplier: 2,
+      power: "imaginary",
+      guaranteeCriticalBelowHealthFraction: 0.5,
+      gainPAOnHit: 4,
+    },
+  },
+  "corte-lendario": { target: "enemy", power: "physical", multiplier: 0.5 },
+  "golpe-furia": { target: "enemy", power: "physical", multiplier: 2 },
+  "arte-guerra": { target: "enemy", power: "physical", multiplier: 0.4 },
+  enxame: {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.5,
+    conditionalHit: { targetEffect: "plague", multiplier: 0.5, power: "imaginary" },
+  },
+  "plantar-praga": {
+    target: "enemy",
+    effects: [{ kind: "plague", amount: 1 }],
+  },
+  "dar-parte": { target: "ally", heal: { flat: 200 } },
+  "grito-vazio": { target: "enemy", power: "imaginary", multiplier: 1 },
+  "beijo-amor": {
+    target: "ally",
+    heal: { stat: "imagination", multiplier: 1 },
+    healingHits: 4,
+  },
+  "fruto-compaixao": {
+    target: "allies",
+    heal: { stat: "imagination", multiplier: 0.5 },
+    healingHits: 2,
+  },
+  "golpe-rapido-raposa": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "stun", turns: 1 }],
+  },
+  "avancar-predar": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    conditionalHit: {
+      targetHealthBelowFraction: 0.25,
+      multiplier: 2,
+      power: "physical",
+    },
+  },
   "maple-esconder": {
     target: "self",
     passTurn: true,

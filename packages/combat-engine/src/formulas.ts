@@ -17,6 +17,14 @@ export function stat(combatant: CombatantState, name: StatName): number {
   const percent = modifiers
     .filter((effect) => effect.percentage)
     .reduce((sum, effect) => sum + (effect.amount ?? 0), 0);
+  const plaguePercent = combatant.effects
+    .filter((effect) => effect.kind === "plague")
+    .reduce((sum, effect) => sum - 20 * (effect.amount ?? 1), 0);
+  const furyBonus = name === "attack"
+    ? combatant.effects
+      .filter((effect) => effect.kind === "fury")
+      .reduce((sum, effect) => sum + 10 * (effect.amount ?? 0), 0)
+    : 0;
   const hasBeaverCrown = combatant.passives.includes("equipment-elmo-rei-castor")
     || combatant.borrowedPassives.includes("equipment-elmo-rei-castor");
   const beaverCrownBonus = hasBeaverCrown
@@ -35,7 +43,8 @@ export function stat(combatant: CombatantState, name: StatName): number {
     && combatant.effects.some((effect) => effect.kind === "threat")
     ? 10
     : 0;
-  const result = base + flat + base * percent / 100 + beaverCrownBonus + speedScaling + threatCritBonus;
+  const result = base + flat + base * (percent + plaguePercent) / 100
+    + furyBonus + beaverCrownBonus + speedScaling + threatCritBonus;
   return name === "speed" ? Math.floor(result) : result;
 }
 

@@ -19,7 +19,7 @@ describe("game data catalog", () => {
     expect(weapons).toHaveLength(16);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
-    expect(enemies).toHaveLength(49);
+    expect(enemies).toHaveLength(55);
   });
 
   it("keeps all documented siege bosses at 13 ascensions", () => {
@@ -85,6 +85,12 @@ describe("game data catalog", () => {
       boss: "area",
       spriteId: "maple",
     });
+    expect(battleEncounters.find((encounter) => encounter.id === "fim-do-mundo")?.opponentIds)
+      .toEqual(["morte", "guerra", "peste", "fome"]);
+    expect(battleEncounters.find((encounter) => encounter.id === "pedido-do-lago")?.opponentIds)
+      .toContain("guardia-lago");
+    expect(battleEncounters.find((encounter) => encounter.id === "invasão ao galinheiro")?.opponentIds)
+      .toContain("raposa-sorrateira");
   });
 
   it("orders encounters by Forest, City, Farm, and ends with the three demons", () => {
