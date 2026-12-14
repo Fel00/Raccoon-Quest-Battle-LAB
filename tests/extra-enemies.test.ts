@@ -139,11 +139,13 @@ describe("extra enemy implementations", () => {
     });
     expect(ability("guardia-lago", "beijo-amor")).toMatchObject({
       target: "ally",
+      heal: { stat: "imagination", multiplier: 0.5 },
       healingHits: 4,
     });
     expect(ability("guardia-lago", "fruto-compaixao")).toMatchObject({
       target: "allies",
-      healingHits: 2,
+      heal: { stat: "imagination", multiplier: 0.25 },
+      healingHits: 1,
     });
     expect(ability("raposa-sorrateira", "golpe-rapido-raposa")).toMatchObject({
       power: "physical",
@@ -386,6 +388,80 @@ describe("extra enemy implementations", () => {
     expect(stat(hero, "attack")).toBeCloseTo(hero.base.attack * 0.6);
   });
 
+  it("uses a fixed 30% contagion chance on both plague level-ups", () => {
+    const contagionHits = (level: number, rng: number) => {
+      const carrier = combatant("pato-bravo", "a", {
+        passives: [],
+        startingEffects: [{ kind: "plague", amount: level }],
+      });
+      carrier.abilities = [{ id: "wait", name: "Wait", target: "self" }];
+      const ally = combatant("guardia-lago", "a", { passives: [] });
+      const state = startRound(createBattle({
+        seed: 1,
+        combatants: [carrier, ally, combatant("guerra", "b")],
+      }));
+      makeActive(state, carrier.id);
+      state.rng = rng;
+      applyAction(state, {
+        combatantId: carrier.id,
+        kind: "ability",
+        abilityId: "wait",
+        targetId: carrier.id,
+      });
+      return state.combatants.find((candidate) => candidate.id === ally.id)!
+        .effects.some((effect) => effect.kind === "plague");
+    };
+
+    expect(contagionHits(1, 0)).toBe(true);
+    expect(contagionHits(2, 18)).toBe(false);
+  });
+
+  it("removes Plague with a 50% chance on each healing instance", () => {
+    const healer: CombatantSetup = {
+      id: "healer",
+      spriteId: "pato-bravo",
+      name: "Curandeiro",
+      side: "a",
+      maxHp: 100,
+      hp: 100,
+      attack: 10,
+      imagination: 10,
+      defense: 10,
+      speed: 5,
+      abilities: [{
+        id: "heal",
+        name: "Cura",
+        target: "ally",
+        heal: { flat: 20 },
+      }],
+    };
+    const target = combatant("pato-bravo", "a", {
+      hp: 80,
+      passives: [],
+      startingEffects: [{ kind: "plague", amount: 1 }],
+    });
+    const state = startRound(createBattle({
+      seed: 2,
+      combatants: [healer, target, combatant("guerra", "b")],
+    }));
+    makeActive(state, healer.id);
+    state.rng = 0;
+    applyAction(state, {
+      combatantId: healer.id,
+      kind: "ability",
+      abilityId: "heal",
+      targetId: target.id,
+    });
+
+    expect(state.combatants.find((candidate) => candidate.id === target.id)?.effects)
+      .not.toContainEqual(expect.objectContaining({ kind: "plague" }));
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "effect-ended",
+      combatantId: target.id,
+      effect: "plague",
+    }));
+  });
+
   it("grants the Fox its hidden status and PA when an opponent passes", () => {
     const state = startRound(createBattle({
       seed: 9,
@@ -438,39 +514,113 @@ describe("extra enemy implementations", () => {
     expect(famine.effects.some((effect) => effect.kind === "threat")).toBe(false);
   });
 
-  it("tracks separate Love Proof totals and ends the battle at 50", () => {
+  it("eliminates all opposing Guardians at 50 Provas without activating Amor Puro", () => {
+    const healer: CombatantSetup = {
+      id: "healer",
+      spriteId: "pato-bravo",
+      name: "Curandeiro",
+      side: "a",
+      maxHp: 100,
+      hp: 50,
+      attack: 10,
+      imagination: 10,
+      defense: 10,
+      speed: 5,
+      abilities: [{ id: "heal", name: "Cura", target: "ally", heal: { flat: 1 } }],
+      passives: [],
+    };
+    const secondGuardian = combatant("guardia-lago", "b");
+    secondGuardian.id = "guardia-lago-2";
+    const survivingOpponent = combatant("pato-bravo", "b");
+    survivingOpponent.id = "opponent";
     const state = startRound(createBattle({
       seed: 8,
       combatants: [
-        combatant("morte", "a"),
-        combatant("guardia-lago", "b", { hp: 500 }),
-        combatant("pato-bravo", "b", { hp: 100 }),
+        healer,
+        combatant("guardia-lago", "b"),
+        secondGuardian,
+        survivingOpponent,
       ],
     }));
-    makeActive(state, "guardia-lago");
-
+    state.loveProof!.a = 49;
+    makeActive(state, healer.id);
     applyAction(state, {
-      combatantId: "guardia-lago",
+      combatantId: healer.id,
       kind: "ability",
-      abilityId: "fruto-compaixao",
+      abilityId: "heal",
+      targetId: healer.id,
     });
 
-    expect(state.loveProof).toEqual({ a: 0, b: 4 });
-    state.loveProof!.b = 49;
-    makeActive(state, "guardia-lago");
-    applyAction(state, {
-      combatantId: "guardia-lago",
-      kind: "ability",
-      abilityId: "beijo-amor",
-      targetId: "pato-bravo",
-    });
-
-    expect(state).toMatchObject({ phase: "ended", winner: "b", endReason: "love-proof-completed" });
+    expect(state.loveProof).toEqual({ a: 50, b: 0 });
+    expect(state.winner).toBeNull();
+    expect(state.phase).not.toBe("ended");
+    expect(state.combatants.filter((candidate) =>
+      candidate.side === "b" && candidate.id.startsWith("guardia-lago"),
+    ).every((guardian) => !guardian.alive)).toBe(true);
+    expect(state.combatants.find((candidate) => candidate.id === "opponent")?.alive).toBe(true);
     expect(state.events).toContainEqual(expect.objectContaining({
-      type: "love-proof-increased",
+      type: "combatant-defeated",
+      combatantId: "guardia-lago",
+      sourceId: "love-proof-limit",
+    }));
+    expect(state.events).not.toContainEqual(expect.objectContaining({
+      type: "battle-ended",
+      endReason: "guardian-eliminated",
+    }));
+  });
+
+  it("eliminates one random opponent and resets a Guardian team's counter at 50", () => {
+    const playerMember = (id: string, name: string): CombatantSetup => ({
+      id,
+      spriteId: "pato-bravo",
+      name,
+      side: "a",
+      maxHp: 100,
+      hp: 100,
+      attack: 10,
+      imagination: 10,
+      defense: 10,
+      speed: 5,
+      abilities: [],
+      passives: [],
+    });
+    const guardian = combatant("guardia-lago", "b");
+    guardian.abilities = [{
+      id: "single-heal",
+      name: "Cura única",
+      target: "ally",
+      heal: { flat: 1 },
+    }];
+    const state = startRound(createBattle({
+      seed: 9,
+      combatants: [
+        playerMember("player-1", "Jogador 1"),
+        playerMember("player-2", "Jogador 2"),
+        guardian,
+        combatant("pato-bravo", "b"),
+      ],
+    }));
+    state.loveProof!.b = 49;
+    makeActive(state, guardian.id);
+    applyAction(state, {
+      combatantId: guardian.id,
+      kind: "ability",
+      abilityId: "single-heal",
+      targetId: guardian.id,
+    });
+
+    expect(state.loveProof!.b).toBe(0);
+    expect(state.combatants.filter((candidate) =>
+      candidate.side === "a" && !candidate.alive,
+    )).toHaveLength(1);
+    expect(state.combatants.some((candidate) =>
+      candidate.side === "a" && candidate.alive,
+    )).toBe(true);
+    expect(state.winner).toBeNull();
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "love-proof-reset",
       side: "b",
-      amount: 50,
-      threshold: 50,
+      amount: 0,
     }));
   });
 });

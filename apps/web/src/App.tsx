@@ -374,6 +374,8 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
       return entry(`Prova aumentou para ${String(event.amount)}.`);
     case "love-proof-increased":
       return entry(`Provas de Amor da equipe ${String(event.side).toUpperCase()}: ${String(event.amount)}/${String(event.threshold)}.`);
+    case "love-proof-reset":
+      return entry(`Provas de Amor da equipe ${String(event.side).toUpperCase()} foram zeradas após o efeito do limite.`);
     case "resource-gained":
     case "resource-spent": {
       const gained = event.type === "resource-gained";
@@ -393,7 +395,11 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
       return null;
     case "combatant-defeated":
       return entry(
-        event.sourceId === "pressagio" ? "foi eliminado por Presságio." : "foi derrotado.",
+        event.sourceId === "pressagio"
+          ? "foi eliminado por Presságio."
+          : event.sourceId === "love-proof-limit"
+            ? "foi eliminado pelo limite de Provas de Amor."
+            : "foi derrotado.",
         event.combatantId,
       );
     case "attack-missed":

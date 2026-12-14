@@ -37,13 +37,13 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "grito-vazio": { target: "enemy", power: "imaginary", multiplier: 1 },
   "beijo-amor": {
     target: "ally",
-    heal: { stat: "imagination", multiplier: 1 },
+    heal: { stat: "imagination", multiplier: 0.5 },
     healingHits: 4,
   },
   "fruto-compaixao": {
     target: "allies",
-    heal: { stat: "imagination", multiplier: 0.5 },
-    healingHits: 2,
+    heal: { stat: "imagination", multiplier: 0.25 },
+    healingHits: 1,
   },
   "golpe-rapido-raposa": {
     target: "enemy",

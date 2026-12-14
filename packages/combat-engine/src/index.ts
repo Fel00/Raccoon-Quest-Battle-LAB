@@ -365,7 +365,10 @@ function endFieldEffectsOnKnockout(state: BattleState, knockoutOccurred: boolean
   state.fieldEffects = [];
 }
 
-function removeKOs(state: BattleState): void {
+function removeKOs(
+  state: BattleState,
+  suppressedGuardianPassiveIds: Set<string> = new Set(),
+): void {
   const newlyDefeated: CombatantState[] = [];
   for (const combatant of state.combatants) {
     if (!combatant.rigido && combatant.hp <= 0) {
@@ -389,6 +392,9 @@ function removeKOs(state: BattleState): void {
       marked.pa = 0;
       marked.defeatHandled = true;
       newlyDefeated.push(marked);
+      if (suppressedGuardianPassiveIds.has(defeated.id)) {
+        suppressedGuardianPassiveIds.add(marked.id);
+      }
       addEvent(state, "passive-triggered", {
         combatantId: defeated.id,
         passiveId: "pressagio",
@@ -410,7 +416,9 @@ function removeKOs(state: BattleState): void {
         changeFury(state, war, 5, "progressao-conflito");
       }
     }
-    if (hasPassive(defeated, "amor-puro") && state.winner === null) {
+    if (hasPassive(defeated, "amor-puro")
+      && !suppressedGuardianPassiveIds.has(defeated.id)
+      && state.winner === null) {
       state.winner = defeated.side;
       state.phase = "ended";
       state.activeId = null;
@@ -1906,7 +1914,7 @@ function advancePlague(state: BattleState, carrier: CombatantState): void {
     );
     if (allies.length === 0) continue;
 
-    const infection = roll(state.rng, level * 0.2);
+    const infection = roll(state.rng, 0.3);
     state.rng = infection.state;
     if (!infection.hit) continue;
     const random = nextRandom(state.rng);
@@ -2158,6 +2166,8 @@ function clearSerpentMark(combatant: CombatantState): void {
 
 function recordLoveProof(state: BattleState, healer: CombatantState): void {
   if (!state.loveProof || state.phase === "ended") return;
+  const previous = state.loveProof[healer.side];
+  if (previous >= 50) return;
   const next = Math.min(50, state.loveProof[healer.side] + 1);
   state.loveProof[healer.side] = next;
   addEvent(state, "love-proof-increased", {
@@ -2165,16 +2175,63 @@ function recordLoveProof(state: BattleState, healer: CombatantState): void {
     amount: next,
     threshold: 50,
   });
-  if (next >= 50 && state.winner === null) {
-    state.winner = healer.side;
-    state.phase = "ended";
-    state.activeId = null;
-    state.endReason = "love-proof-completed";
-    addEvent(state, "battle-ended", {
-      winner: state.winner,
-      endReason: state.endReason,
+  if (previous < 50 && next >= 50) resolveLoveProofLimit(state, healer.side);
+}
+
+function resolveLoveProofLimit(state: BattleState, scoringSide: SideId): void {
+  const opposingSide: SideId = scoringSide === "a" ? "b" : "a";
+  const guardians = state.combatants.filter((combatant) =>
+    combatant.side === scoringSide
+    && alive(combatant)
+    && !combatant.rigido
+    && hasPassive(combatant, "amor-puro"),
+  );
+  if (guardians.length > 0) {
+    const targets = state.combatants.filter((combatant) =>
+      combatant.side === opposingSide && alive(combatant) && !combatant.rigido,
+    );
+    if (targets.length === 0 || !state.loveProof) return;
+
+    const random = nextRandom(state.rng);
+    state.rng = random.state;
+    const target = targets[Math.floor(random.value * targets.length)];
+    if (!target) return;
+
+    target.hp = 0;
+    target.alive = false;
+    target.pa = 0;
+    state.loveProof[scoringSide] = 0;
+    addEvent(state, "combatant-defeated", {
+      combatantId: target.id,
+      sourceId: "love-proof-limit",
+    });
+    addEvent(state, "love-proof-reset", {
+      side: scoringSide,
+      amount: 0,
+      reason: "guardian-limit",
+    });
+    removeKOs(state, new Set([target.id]));
+    return;
+  }
+
+  const opposingGuardians = state.combatants.filter((combatant) =>
+    combatant.side === opposingSide
+    && alive(combatant)
+    && !combatant.rigido
+    && hasPassive(combatant, "amor-puro"),
+  );
+  if (opposingGuardians.length === 0) return;
+
+  for (const guardian of opposingGuardians) {
+    guardian.hp = 0;
+    guardian.alive = false;
+    guardian.pa = 0;
+    addEvent(state, "combatant-defeated", {
+      combatantId: guardian.id,
+      sourceId: "love-proof-limit",
     });
   }
+  removeKOs(state, new Set(opposingGuardians.map((guardian) => guardian.id)));
 }
 
 function heal(
@@ -2273,7 +2330,7 @@ function heal(
   }
   if (amount > 0) recordLoveProof(state, healer);
   if (amount > 0 && combatant.effects.some((effect) => effect.kind === "plague")) {
-    const plagueCure = roll(state.rng, 0.2);
+    const plagueCure = roll(state.rng, 0.5);
     state.rng = plagueCure.state;
     if (plagueCure.hit) {
       combatant.effects = combatant.effects.filter((effect) => effect.kind !== "plague");
