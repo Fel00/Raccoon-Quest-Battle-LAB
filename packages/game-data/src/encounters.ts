@@ -131,7 +131,6 @@ export const battleEncounters: BattleEncounter[] = [
     background: "cave1.png",
     music: "Raccoon Quest (The Beast).mp3",
   },
-
   {
     id: "disputa-pelo-lixo",
     title: "Disputa pelo Lixo",
@@ -140,6 +139,16 @@ export const battleEncounters: BattleEncounter[] = [
     opponentIds: ["rato-esfomeado", "rato-esfomeado", "cao-raivoso", "pombo-sujo", "gato-vadio"],
     chapter: "Cidade",
     background: "city1.png",
+    music: "Epic imaginary Ballad.mp3",
+  },
+  {
+    id: "conhecendo-submundo",
+    title: "Conhecendo o Submundo",
+    difficulty: "Moderado",
+    description: "Buscando o paradeiro de seu primo Bass, Pip e seus aliados acabam se envolvendo em mais conflito.",
+    opponentIds: ["rato-esfomeado", "rato-esfomeado", "rato-esfomeado", "rato-guarda-costas", "rato-capanga", "rato-capanga", "gato-vadio"],
+    chapter: "Cidade",
+    background: "city_shoping.png",
     music: "Epic imaginary Ballad.mp3",
   },
   {
