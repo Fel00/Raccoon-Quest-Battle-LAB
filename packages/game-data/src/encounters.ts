@@ -255,7 +255,7 @@ export const battleEncounters: BattleEncounter[] = [
     id: "invasão ao galinheiro",
     title: "Invasão ao Galinheiro",
     difficulty: "Moderado",
-    description: "Precisamos de pistas sobre o estado do fazendeiro e talvez possamos encontrar algo no galinheiro.",
+    description: "Precisando de pistas sobre o estado do fazendeiro, Pip e seus aliados buscam encontrar algo no galinheiro.",
     opponentIds: ["galinha-frenetica", "galinha-frenetica", "galinha-frenetica", "galinha-frenetica", "galinha-frenetica", "galinha-frenetica", "cao-guarda"],
     chapter: "Fazenda",
     background: "farm3.png",
