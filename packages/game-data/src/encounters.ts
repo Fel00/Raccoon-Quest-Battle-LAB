@@ -156,7 +156,7 @@ export const battleEncounters: BattleEncounter[] = [
     id: "revanche-dos-domesticos",
     title: "Revanche dos Domésticos",
     difficulty: "Avançado",
-    description: "Convencidos pela Serpente de que o grupo serve ao Rei Rato, animais domésticos bloqueiam as ruas.",
+    description: "Convencidos pela Serpente de que o grupo serve ao Rei Rato, animais domésticos atacam.",
     opponentIds: ["sophie", "oswaldo", "toby", "ourico-espinhoso", "ourico-espinhoso", "ourico-espinhoso", "oliver", "papagaio-falante", "coelho-domestico"],
     chapter: "Cidade",
     background: "city_house.png",
