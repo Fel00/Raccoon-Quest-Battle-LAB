@@ -566,6 +566,16 @@ export const enemies: Enemy[] = [
   enemy("esquilo-voador", "Esquilo Voador", "Esquilo", "Aventureiro", "Ataques à distância e esquiva.", 360, 26, 18, 20, 9, "Floresta",
     [ability("planar", "Planar", "1x físico; 30% esquiva."),
     ability("noz-explosiva", "Noz Explosiva", "0.5x imaginário em área.")], 32),
+  {
+    ...enemy("maple", "Maple", "Esquilo", "Ladino", "O esquilo Bully de Pip lidera a Tropa dos Esquilos das sombras. Maple se esconde entre as copas e fortalece os esquilos aliados.", 700, 70, 45, 50, 8, "Floresta",
+      [
+        ability("maple-esconder", "Sumir nas Copas", "Fica Escondido por 1 turno."),
+        ability("maple-golpe-sorrateiro", "Golpe Sorrateiro", "1.5x dano físico."),
+        ability("maple-chuva-nozes", "Chuva de Nozes", "0.8x dano imaginário em área."),
+        ability("maple-bully", "Bully da Tropa", "Enquanto Maple estiver em combate, todos os esquilos aliados recebem +55 Ataque e +55 Imaginação.", "passive"),
+      ], 32, "chapter"),
+    spriteId: "maple",
+  },
   enemy("passaro-tempestade", "Pássaro da Tempestade", "Pássaro Grande", "Mago", "Chefe de área.", 400, 20, 160, 20, 5, "Floresta",
     [ability("garra-eletrica", "Garra Elétrica", "1.5x imaginário; 20% atordoar."),
     ability("chuva-penas", "Chuva de Penas", "0.8x imaginário em área."),

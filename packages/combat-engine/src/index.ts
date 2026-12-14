@@ -319,6 +319,12 @@ function removeKOs(state: BattleState): void {
 function setupCombatant(setup: CombatantSetup): CombatantState {
   const statusMultiplier = setup.marketCrown ? 2 : 1;
   const maxHp = setup.maxHp * statusMultiplier;
+  const startingEffects = [
+    ...(setup.startingEffects ?? []),
+    ...(setup.passives?.includes("maple-bully")
+      ? [{ kind: "hidden" as const, sourceId: "maple-bully" }]
+      : []),
+  ];
   return {
     id: setup.id,
     spriteId: setup.spriteId ?? setup.id,
@@ -344,7 +350,7 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     proofDamageUnlocked: false,
     extraFlasks: setup.extraFlasks ?? (setup.passives?.includes("setup-laboratorio") ? 2 : 0),
     items: setup.items ?? [],
-    effects: (setup.startingEffects ?? []).map((effect, index) => ({
+    effects: startingEffects.map((effect, index) => ({
       id: `${setup.id}-starting-${index}`,
       kind: effect.kind,
       turnsLeft: effect.turns,
@@ -682,6 +688,29 @@ export function createBattle(setup: BattleSetup): BattleState {
   }
   for (const combatant of combatants) {
     applyMarkedCombatantPassives(state, combatant);
+  }
+  for (const maple of combatants.filter((combatant) =>
+    alive(combatant) && hasPassive(combatant, "maple-bully"),
+  )) {
+    for (const squirrel of combatants.filter((combatant) =>
+      combatant.side === maple.side
+      && alive(combatant)
+      && (combatant.spriteId.startsWith("esquilo-") || hasPassive(combatant, "maple-bully")),
+    )) {
+      for (const statName of ["attack", "imagination"] as const) {
+        const applied = applyEffect(
+          squirrel,
+          { kind: "stat", stat: statName, amount: 55 },
+          state.round,
+          `maple-bully-${maple.id}`,
+        );
+        if (applied) addEvent(state, "effect-applied", { targetId: squirrel.id, effect: "stat" });
+      }
+    }
+    addEvent(state, "passive-triggered", {
+      combatantId: maple.id,
+      passiveId: "maple-bully",
+    });
   }
   refreshClassSynergies(state);
   refreshThreatPassives(state);

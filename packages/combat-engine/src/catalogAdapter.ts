@@ -4,6 +4,11 @@ import type { CatalogAbility } from "@raccoon/game-data";
 type AbilityTarget = AbilityDef["target"];
 
 const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
+  "maple-esconder": {
+    target: "self",
+    passTurn: true,
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+  },
   "arranhao-explorador": {
     target: "enemy",
     power: "physical",

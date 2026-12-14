@@ -47,6 +47,7 @@ export type CharacterSummon = {
 
 export type CharacterRecord = {
   id: string;
+  spriteId?: string;
   name: string;
   race: string;
   class: CharacterClass;

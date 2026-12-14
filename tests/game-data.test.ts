@@ -19,7 +19,7 @@ describe("game data catalog", () => {
     expect(weapons).toHaveLength(16);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
-    expect(enemies).toHaveLength(48);
+    expect(enemies).toHaveLength(49);
   });
 
   it("keeps all documented siege bosses at 13 ascensions", () => {
@@ -77,6 +77,14 @@ describe("game data catalog", () => {
     )).toBe(true);
     expect(battleEncounters.some((encounter) => encounter.opponentIds.length > 4)).toBe(true);
     expect(battleEncounters.some((encounter) => encounter.difficulty === "Lendário")).toBe(true);
+    expect(battleEncounters.find((encounter) => encounter.id === "tropa-dos-esquilos")?.opponentIds)
+      .toContain("maple");
+    expect(enemies.find((enemy) => enemy.id === "maple")).toMatchObject({
+      name: "Maple",
+      race: "Esquilo",
+      boss: "area",
+      spriteId: "maple",
+    });
   });
 
   it("orders encounters by Forest, City, Farm, and ends with the three demons", () => {

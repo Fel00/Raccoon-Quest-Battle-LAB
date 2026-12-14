@@ -191,6 +191,11 @@ const bossEnemySpriteIds = new Set([
   "falso-profeta-fazenda",
 ]);
 
+function isBossEnemy(combatant: CombatantState): boolean {
+  return combatant.passives.includes("maple-bully")
+    || bossEnemySpriteIds.has(combatantSpriteId(combatant));
+}
+
 function findCharacterRecord(id: string): CharacterRecord | undefined {
   return [...pipVariations, ...companions, ...enemies].find((character) => character.id === id);
 }
@@ -631,7 +636,7 @@ function buildCombatantSetup(
     .map((ability) => ability.id);
   return {
     id: instanceId,
-    spriteId: character.id,
+    spriteId: character.spriteId ?? character.id,
     spriteFolder: isEnemy ? "enemies" : "characters",
     name: character.name,
     side,
@@ -2814,7 +2819,7 @@ function App() {
                 {enemies.map((enemy) => (
                   <section className="guide-character-card" key={enemy.id}>
                     <header>
-                      <Sprite id={enemy.id} name={enemy.name} folder="enemies" />
+                      <Sprite id={enemy.spriteId ?? enemy.id} name={enemy.name} folder="enemies" />
                       <div>
                         <strong>{enemy.name}</strong>
                         <span>{enemy.race} · {enemy.class}</span>
@@ -4814,7 +4819,7 @@ function CombatScreen({
             >
               {renderFloatingNumbers(enemy.id)}
               <div
-                className={`fighter enemy-fighter${bossEnemySpriteIds.has(combatantSpriteId(enemy)) ? " boss-fighter" : ""}${battle.activeId === enemy.id ? " active" : ""}${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${inspectedCombatant?.id === enemy.id ? " inspected" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? ` target-valid ${enemy.side === active?.side ? "target-ally" : "target-enemy"}` : ""}${!enemy.alive ? " defeated" : ""}`}
+                className={`fighter enemy-fighter${isBossEnemy(enemy) ? " boss-fighter" : ""}${battle.activeId === enemy.id ? " active" : ""}${enemy.effects.some((effect) => effect.kind === "hidden") ? " hidden" : ""}${inspectedCombatant?.id === enemy.id ? " inspected" : ""}${pendingTargets.some((target) => target.id === enemy.id) ? ` target-valid ${enemy.side === active?.side ? "target-ally" : "target-enemy"}` : ""}${!enemy.alive ? " defeated" : ""}`}
                 role="button"
                 tabIndex={0}
                 aria-pressed={inspectedCombatant?.id === enemy.id}

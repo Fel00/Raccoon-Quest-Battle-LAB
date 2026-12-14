@@ -46,7 +46,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "Tropa dos Esquilos",
     difficulty: "Avançado",
     description: "Uma tropa de esquilos se une para tentar fazer Pip desistir de seus sonhos em meio às árvores.",
-    opponentIds: ["esquilo-voador", "esquilo-coletor", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor"],
+    opponentIds: ["maple", "esquilo-voador", "esquilo-coletor", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor", "esquilo-voador", "esquilo-coletor"],
     chapter: "Floresta",
     background: "forest2.png",
     music: "Raccoon Quest.mp3",

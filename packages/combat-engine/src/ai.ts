@@ -679,6 +679,20 @@ function chooseCorvusEconomyAction(state: BattleState, enemy: CombatantState): P
 }
 
 export function chooseEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction {
+  if (enemy.passives.includes("maple-bully")
+    && !enemy.effects.some((effect) => effect.kind === "hidden")
+    && enemy.lastHiddenExitRound !== state.round) {
+    const hide = enemy.abilities.find((ability) => ability.id === "maple-esconder");
+    if (hide) {
+      const action: PlayerAction = {
+        combatantId: enemy.id,
+        kind: "ability",
+        abilityId: hide.id,
+        targetId: enemy.id,
+      };
+      if (isLegalAction(state, action)) return action;
+    }
+  }
   if (enemy.passives.includes("sono-eterno") || enemy.passives.includes("sono-eterno-chefe")) {
     const previousTurns = state.actions.filter((action) => action.combatantId === enemy.id).length;
     if ((enemy.passives.includes("sono-eterno") || enemy.passives.includes("sono-eterno-chefe"))
