@@ -36,6 +36,15 @@ describe("daily expeditions", () => {
     expect(getDailyExpedition(dates[0])).toEqual(expeditions[0]);
   });
 
+  it("does not generate featured modifiers that round to zero percent", () => {
+    const dates = Array.from({ length: 7 }, (_, weekday) => new Date(2026, 11, 6 + weekday));
+    const multipliers = dates.flatMap((date) =>
+      getDailyExpedition(date).featuredEncounters.flatMap((featured) => Object.values(featured.multipliers)),
+    );
+
+    expect(multipliers.every((multiplier) => Math.round((multiplier - 1) * 100) !== 0)).toBe(true);
+  });
+
   it("uses the enemy Corvus in the Friday daily encounter", () => {
     const friday = getDailyExpedition(new Date(2026, 11, 11));
     const encounter = friday.challenges.find((challenge) => challenge.id === "desafio-diario-sexta");

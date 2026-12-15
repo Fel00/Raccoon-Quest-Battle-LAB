@@ -134,9 +134,9 @@ export const battleEncounters: BattleEncounter[] = [
   {
     id: "disputa-pelo-lixo",
     title: "Disputa pelo Lixo",
-    difficulty: "Moderado",
+    difficulty: "Iniciante",
     description: "Ratos, aves e animais de rua disputam os restos deixados no coração da cidade.",
-    opponentIds: ["rato-esfomeado", "rato-esfomeado", "cao-raivoso", "pombo-sujo", "gato-vadio"],
+    opponentIds: ["rato-esfomeado", "rato-esfomeado", "pombo-sujo", "gato-vadio"],
     chapter: "Cidade",
     background: "city1.png",
     music: "Epic imaginary Ballad.mp3",

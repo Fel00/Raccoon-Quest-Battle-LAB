@@ -99,7 +99,7 @@ const dailyChallenges: BattleEncounter[] = [
 ];
 
 const featuredStats = ["hp", "attack", "imagination", "defense", "speed"] as const;
-const featuredEncounterCount = 8;
+const featuredEncounterCount = 10;
 
 function dateHash(date: Date): number {
   const dateKey = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
@@ -150,7 +150,10 @@ export function getDailyExpedition(date: Date): DailyExpedition {
       const stat = featuredStats[random % featuredStats.length];
       if (multipliers[stat] !== undefined) continue;
       random = (random * 1664525 + 1013904223) >>> 0;
-      multipliers[stat] = 0.8 + (random % 9) / 10;
+      const multiplierRoll = random % 8;
+      multipliers[stat] = multiplierRoll < 2
+        ? 0.8 + multiplierRoll / 10
+        : 1 + (multiplierRoll - 1) / 10;
     }
     const encounter = battleEncounters[encounterIndex];
     if (!encounter) throw new Error(`Missing daily featured encounter at index ${encounterIndex}.`);

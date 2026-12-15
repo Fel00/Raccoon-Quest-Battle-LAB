@@ -750,6 +750,7 @@ function encounterMultiplierLabel(multipliers?: EncounterStatMultipliers): strin
     speed: "Velocidade",
   };
   return Object.entries(multipliers)
+    .filter(([, multiplier]) => Math.round((multiplier - 1) * 100) !== 0)
     .map(([stat, multiplier]) => {
       const difference = Math.round((multiplier - 1) * 100);
       return `${labels[stat as keyof EncounterStatMultipliers]} ${difference >= 0 ? "+" : ""}${difference}%`;
@@ -1597,6 +1598,12 @@ function App() {
   const selectedEncounter = visibleEncounters.find((encounter) => encounter.id === selectedEncounterId)
     ?? visibleEncounters[0]
     ?? null;
+  const selectedEncounterModifierLabel = selectedEncounter
+    ? encounterMultiplierLabel(mergeEncounterMultipliers(
+      selectedEncounter.statusMultipliers,
+      dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id),
+    ))
+    : "";
   const editorTeam = teamEditorContext === "pvp" ? pvpTeam : team;
   const editorMode: BattleMode = teamEditorContext === "pvp" ? "pvp" : mode;
   const editorResolved = useMemo(
@@ -3598,6 +3605,7 @@ function App() {
                     const isSelected = selectedEncounter?.id === encounter.id;
                     const isBoss = isBossEncounter(encounter);
                     const dailyMultipliers = dailyModifiersForEncounter(dailyExpedition, encounter.id);
+                    const dailyModifierLabel = encounterMultiplierLabel(dailyMultipliers);
                     return (
                       <li key={encounter.id}>
                         <article
@@ -3624,9 +3632,9 @@ function App() {
                           </div>
                           {encounter.chapter && <span className="expedition-chapter">{encounter.chapter}</span>}
                           {isBoss && <span className="expedition-boss-mark">Chefe</span>}
-                          {dailyMultipliers && (
+                          {dailyModifierLabel && (
                             <span className="expedition-daily-bonus">
-                              Destaque de hoje · {encounterMultiplierLabel(dailyMultipliers)}
+                              Destaque de hoje · {dailyModifierLabel}
                             </span>
                           )}
                           <h3>{encounter.title}</h3>
@@ -3695,15 +3703,11 @@ function App() {
                     {!selectedEncounter.background && <span>Sem arte de cenário</span>}
                   </div>
                   <p className="expedition-inspector-description">{selectedEncounter.description}</p>
-                  {(selectedEncounter.statusMultipliers
-                    || dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id)) && (
-                      <p className="expedition-modifier-note">
-                        Modificadores de hoje: {encounterMultiplierLabel(mergeEncounterMultipliers(
-                          selectedEncounter.statusMultipliers,
-                          dailyModifiersForEncounter(dailyExpedition, selectedEncounter.id),
-                        ))}
-                      </p>
-                    )}
+                  {selectedEncounterModifierLabel && (
+                    <p className="expedition-modifier-note">
+                      Modificadores de hoje: {selectedEncounterModifierLabel}
+                    </p>
+                  )}
                   <div className="expedition-enemy-heading">
                     <h3>Criaturas avistadas</h3>
                     <span>{selectedEncounter.opponentIds.length} no total</span>
