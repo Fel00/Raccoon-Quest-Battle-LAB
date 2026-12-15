@@ -516,7 +516,7 @@ const enemy = (
   abilities,
   sourcePage,
   boss,
-  notes: ["Precisão e Taxa Crítica seguem pendência P-21."],
+  notes: [""],
 });
 
 export const enemies: Enemy[] = [

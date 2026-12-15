@@ -94,6 +94,7 @@ import {
   type SiegeProgress,
   type SiegeReward,
 } from "./siegeProgress.js";
+import { GuidePage } from "./GuidePage.js";
 
 type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "combat";
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
@@ -237,11 +238,6 @@ function equipmentStatRows(equipment: (typeof weapons)[number]): { label: string
       label: labels[key] ?? key,
       value: `${value > 0 ? "+" : ""}${value}`,
     }));
-}
-
-function equipmentStatsLabel(equipment: (typeof weapons)[number]): string {
-  const stats = equipmentStatRows(equipment).map(({ label, value }) => `${value} ${label}`);
-  return stats.length > 0 ? stats.join(" · ") : "Nenhum bônus de atributo";
 }
 
 function teamMemberCharacter(
@@ -2743,194 +2739,6 @@ function App() {
     }
   }
 
-  function LegacyGuidePage({ active, onChange }: { active: GuideSection; onChange: (section: GuideSection) => void }) {
-    const effectDescriptions: Array<{ name: string; description: string }> = [
-      { name: "Sangramento", description: "Após a ação do portador, causa dano contínuo proporcional à Vida máxima, reduzido pela Defesa." },
-      { name: "Atordoamento", description: "O personagem perde o turno automaticamente. A passagem ainda ativa passivas e efeitos ligados a passar." },
-      { name: "Escondido", description: "Impede mira direta na maioria dos ataques e termina ao usar uma habilidade; certas habilidades podem ignorar ou remover o efeito." },
-      { name: "Ameaça", description: "Obriga ataques diretos a mirar o personagem ameaçador, exceto habilidades que ignoram Ameaça." },
-      { name: "Proteção", description: "Reduz dano ou concede barreiras conforme a habilidade que criou o efeito." },
-      { name: "Corrosão", description: "Reduz progressivamente a Defesa do alvo a cada turno afetado." },
-      { name: "Instabilidade", description: "Marca o alvo para reação; certas habilidades gastam ou detonam essa condição." },
-      { name: "Camuflagem", description: "Reduz a Precisão dos ataques feitos contra o destinatário por uma porcentagem definida." },
-      { name: "Barreira Imaginária", description: "Reduz o dano recebido de ataques imaginários." },
-      { name: "Maldição", description: "Marca o alvo e aumenta o dano de Sangramento recebido por acúmulo." },
-      { name: "Marca da Serpente", description: "Concede Ataque e Imaginação adicionais; cura remove a marca." },
-      { name: "Imunidade a Atordoamento", description: "Impede que o personagem receba atordoamento enquanto o efeito estiver ativo." },
-    ];
-
-    const sections: Array<{ id: GuideSection; label: string }> = [
-      { id: "fundamentos", label: "Fundamentos" },
-      { id: "efeitos", label: "Efeitos" },
-      { id: "personagens", label: "Personagens" },
-      { id: "inimigos", label: "Inimigos" },
-      { id: "equipamentos", label: "Equipamentos" },
-    ];
-
-    return (
-      <div className="guide-layout">
-        <nav className="guide-nav" aria-label="Seções do Guia">
-          {sections.map((section) => (
-            <button type="button" key={section.id} className={active === section.id ? "active" : ""} onClick={() => onChange(section.id)}>
-              {section.label}
-            </button>
-          ))}
-        </nav>
-
-        <article className="guide-content">
-          {active === "fundamentos" && (
-            <div className="guide-fundamentos">
-              <section>
-                <p className="eyebrow">Como jogar</p>
-                <h2>Montagem e turno</h2>
-                <div className="guide-steps">
-                  <div><strong>1 · Monte</strong><p>Escolha Pip, três companheiros e equipamentos compatíveis.</p></div>
-                  <div><strong>2 · Aja</strong><p>Personagens entram na fila com 10 PA ou mais. Habilidades podem exigir alvos específicos.</p></div>
-                  <div><strong>3 · Passe</strong><p>Passar ativa passivas ligadas à passagem e avança automaticamente personagens atordoados.</p></div>
-                </div>
-              </section>
-
-              <section>
-                <p className="eyebrow">Regras</p>
-                <h2>Regras principais</h2>
-                <div className="guide-rule-grid">
-                  <div><strong>Fila e PA</strong><p>No inicio de cada rodada, os personagens ganham 4 + sua Velocidade em PA. Caso possua ao menos 10, o personagem pode agir nessa rodada.</p></div>
-                  <div><strong>Alvos</strong><p>Personagens derrotados não podem receber ações. Ameaça força ataques diretos ao personagem ameaçador.</p></div>
-                  <div><strong>Taxa Critica</strong><p>Determina a chance de ignorar a defesa oponente</p></div>
-                  <div><strong>Precisão</strong><p>Deternmina a chance de acertar um alvo.</p></div>
-                </div>
-              </section>
-
-              <section>
-                <p className="eyebrow">Fórmulas</p>
-                <h2>Dano e Defesa</h2>
-                <div className="guide-rule-grid formulas">
-                  <div><strong>Dano físico</strong><p>Ataque × multiplicador da habilidade × multiplicador da Defesa do alvo.</p></div>
-                  <div><strong>Dano imaginário</strong><p>Imaginação × multiplicador da habilidade × multiplicador da Defesa ou Imaginação usada pela defesa ativa.</p></div>
-                  <div><strong>Defesa 0–100</strong><p>0,5% de redução por ponto.</p></div>
-                  <div><strong>Defesa 101–200</strong><p>50% na faixa inicial + 0,25% por ponto adicional.</p></div>
-                  <div><strong>Defesa acima de 200</strong><p>75% na faixa inicial + 0,1% por ponto adicional até o cap de 100%.</p></div>
-                  <div><strong>Defesa negativa</strong><p>Adiciona 0,5% de dano recebido por ponto negativo.</p></div>
-                </div>
-              </section>
-            </div>
-          )}
-
-          {active === "efeitos" && (
-            <>
-              <p className="eyebrow">Status e durações</p>
-              <h2>Efeitos de combate</h2>
-              <div className="effect-guide-grid">
-                {effectDescriptions.map((effect) => (
-                  <section key={effect.name}><strong>{effect.name}</strong><p>{effect.description}</p></section>
-                ))}
-              </div>
-            </>
-          )}
-
-          {active === "personagens" && (
-            <>
-              <p className="eyebrow">Catálogo completo</p>
-              <h2>Personagens jogáveis</h2>
-              <div className="guide-character-grid">
-                {[...pipVariations, ...companions].map((character) => (
-                  <section className="guide-character-card" key={character.id}>
-                    <header>
-                      <Sprite id={character.id} name={character.name} />
-                      <div><strong>{character.name}</strong><span>{character.race} · {character.class}</span></div>
-                    </header>
-                    <p className="guide-character-profile">{character.profile}</p>
-                    <div className="guide-character-stats">
-                      <span>Vida <b>{character.stats.hp}</b></span>
-                      <span>Ataque <b>{character.stats.attack}</b></span>
-                      <span>Imaginação <b>{character.stats.imagination}</b></span>
-                      <span>Defesa <b>{character.stats.defense}</b></span>
-                    </div>
-                    <div className="guide-ability-list">
-                      {character.abilities.map((ability) => (
-                        <article key={ability.id} className={ability.kind}>
-                          <strong>{ability.name}</strong>
-                          {ability.kind === "passive" ? <small>Passiva</small> : ability.paCost ? <small>{ability.paCost} PA</small> : null}
-                          <p>{ability.description}</p>
-                        </article>
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            </>
-          )}
-
-          {active === "inimigos" && (
-            <>
-              <p className="eyebrow">Catálogo completo</p>
-              <h2>Inimigos</h2>
-              <div className="guide-character-grid">
-                {enemies.map((enemy) => (
-                  <section className="guide-character-card" key={enemy.id}>
-                    <header>
-                      <Sprite id={enemy.spriteId ?? enemy.id} name={enemy.name} folder="enemies" />
-                      <div>
-                        <strong>{enemy.name}</strong>
-                        <span>{enemy.race} · {enemy.class}</span>
-                        <span>{enemy.chapter}{enemy.boss ? ` · Chefe ${enemy.boss === "area" ? "de área" : enemy.boss === "chapter" ? "de capítulo" : "secreto"}` : ""}</span>
-                      </div>
-                    </header>
-                    <p className="guide-character-profile">{enemy.profile}</p>
-                    <div className="guide-character-stats">
-                      <span>Vida <b>{enemy.stats.hp}</b></span>
-                      <span>Ataque <b>{enemy.stats.attack}</b></span>
-                      <span>Imaginação <b>{enemy.stats.imagination}</b></span>
-                      <span>Defesa <b>{enemy.stats.defense}</b></span>
-                      <span>Velocidade <b>{enemy.stats.speed}</b></span>
-                    </div>
-                    <div className="guide-ability-list">
-                      {enemy.abilities.map((ability) => (
-                        <article key={ability.id} className={ability.kind}>
-                          <strong>{ability.name}</strong>
-                          {ability.kind === "passive" ? <small>Passiva</small> : ability.paCost ? <small>{ability.paCost} PA</small> : null}
-                          <p>{ability.description}</p>
-                        </article>
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            </>
-          )}
-
-          {active === "equipamentos" && (
-            <>
-              <p className="eyebrow">Armas e chapéus</p>
-              <h2>Equipamentos</h2>
-              <div className="guide-equipment-grid">
-                {[...weapons, ...hats].map((equipment) => (
-                  <section className="guide-equipment-card" key={equipment.id}>
-                    <Sprite id={equipment.id} name={equipment.mundaneName} folder={equipment.kind === "weapon" ? "weapons" : "hats"} />
-                    <div>
-                      <strong>{equipment.mundaneName}</strong>
-                      <small className="equipment-real-name">({equipment.name})</small>
-                      <span>{equipment.kind === "weapon" ? "Arma" : "Chapéu"} · Tier {equipment.tier}</span>
-                      <small>Atributos: {equipmentStatsLabel(equipment)}</small>
-                      <small>Classes permitidas: {equipment.restrictions?.join(", ") ?? "Todas"}</small>
-                      {equipment.kind === "hat" && equipment.enablesPipVariation && (
-                        <small>
-                          Pip ativado: {pipVariations.find((pip) => pip.id === equipment.enablesPipVariation)?.name
-                            ?? equipment.enablesPipVariation}
-                        </small>
-                      )}
-                      <p>{equipment.passiveOrActive}</p>
-                    </div>
-                  </section>
-                ))}
-              </div>
-            </>
-          )}
-        </article>
-      </div>
-    );
-  }
-
   return (
     <main
       className="app-shell"
@@ -4135,13 +3943,14 @@ function App() {
         <section className="guide-screen">
           <header className="topbar">
             <button className="back" type="button" onClick={() => setScreen("menu")}>← Voltar</button>
-            <div>
-              <p className="eyebrow">Documentação</p>
-              <h1>Guia de Raccoon Quest</h1>
+            <div className="field-guide-heading">
+              <p className="eyebrow">Raccoon Workshop · Volume I</p>
+              <h1>Compêndio de Campo</h1>
+              <p className="field-guide-header-subtitle">Conhecimento e descobertas da aventura</p>
             </div>
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
           </header>
-          <LegacyGuidePage active={guideSection} onChange={setGuideSection} />
+          <GuidePage active={guideSection} onChange={setGuideSection} Sprite={Sprite} />
         </section>
       )}
     </main>
