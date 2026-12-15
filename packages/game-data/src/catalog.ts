@@ -713,7 +713,7 @@ export const enemies: Enemy[] = [
     [ability("investida-violenta", "Investida Violenta", "2x dano físico."),
     ability("chifrada", "Chifrada", "1x físico e -10 Defesa."),
     ability("furia-incontida", "Fúria Incontida", "Cada golpe recebido concede +10 Ataque, até +50.", "passive")], 45, "chapter"),
-  enemy("falso-profeta-fazenda", "Falso Profeta", "Bode", "Demônio", "Boss da fazenda.", 1666, 10, 10, 66, 2, "Fazenda",
+  enemy("falso-profeta-fazenda", "O Falso Profeta", "Bode", "Demônio", "Boss da fazenda.", 1666, 10, 10, 66, 2, "Fazenda",
     [ability("barreira-destino-chefe", "Barreira do Destino", "+20 Defesa e imunidade a críticos por 2 turnos."),
     ability("sopro-vazio-chefe", "Sopro do Vazio", "0.5x imaginário e atordoamento."),
     ability("oracao-sombria-chefe", "Oração Sombria", "Cura 1.5x a Defesa."),

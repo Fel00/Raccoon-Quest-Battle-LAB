@@ -370,6 +370,7 @@ function removeKOs(
   suppressedGuardianPassiveIds: Set<string> = new Set(),
 ): void {
   const newlyDefeated: CombatantState[] = [];
+  const pressagioDefeats = new Set<string>();
   for (const combatant of state.combatants) {
     if (combatant.hp <= 0) {
       if (!combatant.defeatHandled) {
@@ -392,6 +393,7 @@ function removeKOs(
       marked.pa = 0;
       marked.defeatHandled = true;
       newlyDefeated.push(marked);
+      pressagioDefeats.add(marked.id);
       if (suppressedGuardianPassiveIds.has(defeated.id)) {
         suppressedGuardianPassiveIds.add(marked.id);
       }
@@ -403,8 +405,28 @@ function removeKOs(
       addEvent(state, "combatant-defeated", {
         combatantId: marked.id,
         sourceId: "pressagio",
+        killerId: defeated.id,
       });
     }
+  }
+  for (const defeated of newlyDefeated) {
+    if (pressagioDefeats.has(defeated.id)) continue;
+    let lastImpact: BattleState["events"][number] | undefined;
+    for (let index = state.events.length - 1; index >= 0; index -= 1) {
+      const event = state.events[index];
+      if ((event?.type === "damage" && event.targetId === defeated.id)
+        || (event?.type === "bleed-damage" && event.combatantId === defeated.id)) {
+        lastImpact = event;
+        break;
+      }
+    }
+    const killerId = lastImpact?.type === "damage" && typeof lastImpact.attackerId === "string"
+      ? lastImpact.attackerId
+      : undefined;
+    addEvent(state, "combatant-defeated", {
+      combatantId: defeated.id,
+      ...(killerId ? { killerId } : {}),
+    });
   }
   for (const defeated of newlyDefeated) {
     if (horsemanIndex(defeated) >= 0) {

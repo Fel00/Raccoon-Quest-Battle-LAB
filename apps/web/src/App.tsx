@@ -80,6 +80,7 @@ import {
   readBrowserPreferences,
   writeBrowserPreferences,
 } from "./browserPreferences.js";
+import { buildCombatHighlights } from "./combatHighlights.js";
 import {
   clearSiegeProgress,
   createDefaultSiegeProgress,
@@ -4003,6 +4004,22 @@ function CombatScreen({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectedCombatantId, setInspectedCombatantId] = useState<string | null>(battle.activeId);
   const [showLiveStatusChanges, setShowLiveStatusChanges] = useState(false);
+  const shouldRevealHighlights = battle.phase === "ended"
+    && battle.winner !== null
+    && battle.winner !== "draw"
+    && (battle.winner === playerSide || isSpectator);
+  const [revealedVictorySeed, setRevealedVictorySeed] = useState<number | null>(null);
+  useEffect(() => {
+    setRevealedVictorySeed(null);
+    if (!shouldRevealHighlights) return;
+    const timer = window.setTimeout(() => setRevealedVictorySeed(battle.seed), 3000);
+    return () => window.clearTimeout(timer);
+  }, [battle.phase, battle.seed, shouldRevealHighlights]);
+  const showCombatHighlights = shouldRevealHighlights && revealedVictorySeed === battle.seed;
+  const combatHighlights = useMemo(
+    () => shouldRevealHighlights ? buildCombatHighlights(battle) : [],
+    [battle, shouldRevealHighlights],
+  );
   const combatantsOnField = battle.combatants.filter((combatant) =>
     combatant.summonOwnerId === undefined || combatant.alive,
   );
@@ -4695,7 +4712,42 @@ function CombatScreen({
         )}
       </section>
 
-      <div className={`battlefield${loveProof ? " has-love-proof" : ""}`}>
+      <div className={`battlefield${loveProof ? " has-love-proof" : ""}${showCombatHighlights ? " is-showing-highlights" : ""}`}>
+        {showCombatHighlights && (
+          <section className="combat-highlights" aria-label="Destaques do combate">
+            <h2>Destaques do combate</h2>
+            <div className="combat-highlights-grid" role="list">
+              {combatHighlights.map((highlight) => {
+                const performer = highlight.performer
+                  ? battle.combatants.find((combatant) => combatant.id === highlight.performer?.id)
+                  : undefined;
+                return (
+                  <article
+                    className={`combat-highlight-card${performer ? "" : " no-performer"}`}
+                    key={highlight.id}
+                    role="listitem"
+                    aria-label={`${highlight.title}: ${performer?.name ?? "sem destaque"}, ${highlight.value}`}
+                  >
+                    {performer ? (
+                      <Sprite
+                        id={combatantSpriteId(performer)}
+                        name={performer.name}
+                        folder={performer.spriteFolder ?? (performer.side === "b" ? "enemies" : "characters")}
+                      />
+                    ) : (
+                      <span className="combat-highlight-empty-sprite" aria-hidden="true">—</span>
+                    )}
+                    <span className="combat-highlight-copy">
+                      <strong>{highlight.title}</strong>
+                      <span className="combat-highlight-name">{performer?.name ?? "Sem destaque"}</span>
+                      <span className="combat-highlight-value">{highlight.value}</span>
+                    </span>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
         {loveProof && (
           <div
             className="love-proof-indicator allied"
