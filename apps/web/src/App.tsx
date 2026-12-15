@@ -702,7 +702,6 @@ function buildCombatantSetup(
     abilities,
     passives: passiveIds,
     transformation: transformationSetup(character),
-    rigido: passiveIds.includes("rigido"),
     extraFlasks: passiveIds.includes("setup-laboratorio") ? 2 : 0,
   };
 }

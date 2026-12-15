@@ -38,7 +38,7 @@ const dailyChallenges: BattleEncounter[] = [
   },
   {
     id: "desafio-diario-terca",
-    title: "Caçada no Dossel",
+    title: "Rastros de sangue na Floresta",
     difficulty: "Chefe",
     description: "Um Cenário inusitado acaba de ocorrer!",
     opponentIds: ["besta-chefe", "sophie", "henrietta", "hazard-chefe", "lobo-cinzento", "morcego-vampiro"],

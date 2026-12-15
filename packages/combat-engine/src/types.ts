@@ -1,8 +1,8 @@
 /** Versão do motor. Muda quando a resolução de uma regra muda. */
-export const ENGINE_VERSION = "0.2.1";
+export const ENGINE_VERSION = "0.2.2";
 
 /** Conjunto de decisões do registro usadas por este motor. */
-export const RULES_VERSION = "2026-12-14";
+export const RULES_VERSION = "2026-12-15";
 
 export type SideId = "a" | "b";
 
@@ -209,8 +209,6 @@ export interface CombatantSetup {
   passives?: string[];
   extraFlasks?: number;
   items?: ItemDef[];
-  /** Permanece com 0 de vida e cai no fim do próximo turno. R-L23, Rígido. */
-  rigido?: boolean;
   /** Uma vez por batalha, dano letal deixa com 1 de vida e Escondido por 1 rodada. */
   surviveLethalOnce?: boolean;
   transformation?: CombatantTransformationSetup;
@@ -273,9 +271,7 @@ export interface CombatantState {
   items: ItemDef[];
   effects: ActiveEffect[];
   borrowedPassives: string[];
-  rigido: boolean;
-  /** Verdadeiro no início do turno em que Rígido deve cair. */
-  fallsAfterNextAction: boolean;
+  louiseLastStandUsed: boolean;
   surviveLethalOnce: boolean;
   surviveLethalUsed: boolean;
   transformation?: CombatantTransformationSetup;

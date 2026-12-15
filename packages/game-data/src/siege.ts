@@ -21,7 +21,7 @@ export const siegeBosses: SiegeBoss[] = [
       { level: 10, description: "Barricada destruída: +5 de Ataque permanente, até +50." },
       { level: 11, description: "+10 de Ataque por castor em campo e +30% de Taxa Crítica." },
       { level: 12, description: "Vida dos castores aliados +100%." },
-      { level: 13, description: "Limiares em 75%, 50% e 25%: o dano para no limiar, cada um concede 10 PA e invoca uma barricada." },
+      { level: 13, description: "Limiares em 75%, 50% e 25%: o dano para no limiar, cada um concede 10 PA e invoca uma Muralha de Troncos com 100 HP e Ameaça." },
     ],
   },
   {

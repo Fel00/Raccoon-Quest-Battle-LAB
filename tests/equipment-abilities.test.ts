@@ -36,6 +36,27 @@ function combatant(
 }
 
 describe("equipment combat abilities", () => {
+  it("does not remove or expire Hidden when passing a turn", () => {
+    const state = battleWith(
+      combatant("sneaky", "a", {
+        startingEffects: [{ kind: "hidden", turns: 1 }],
+      }),
+      combatant("opponent", "b"),
+    );
+    const sneaky = state.combatants.find((member) => member.id === "sneaky")!;
+    sneaky.pa = 10;
+    state.queue = [sneaky.id];
+    state.queueIndex = 0;
+    state.activeId = sneaky.id;
+
+    applyAction(state, { combatantId: sneaky.id, kind: "pass" });
+
+    expect(sneaky.effects).toContainEqual(expect.objectContaining({
+      kind: "hidden",
+      turnsLeft: 1,
+    }));
+  });
+
   it("keeps Pip's Supply Backpack buffs at +10 with the General's Beret, adding critical chance and healing", () => {
     const team = createDefaultTeam("Pip com Boina");
     team.members[0] = { characterId: "pip-adventure", hatId: "boina-vovo" };
@@ -1145,6 +1166,122 @@ describe("equipment combat abilities", () => {
 
     expect(owner.hp).toBe(0);
     expect(owner.alive).toBe(false);
+  });
+
+  it("lets Louise survive a fatal hit once and remain immune through the end of her next turn", () => {
+    const state = battleWith(
+      combatant("louise", "a", {
+        maxHp: 500,
+        hp: 50,
+        speed: 0,
+        passives: ["rigido"],
+      }),
+      combatant("attacker", "b", {
+        speed: 6,
+        abilities: [{
+          id: "finisher",
+          name: "Finisher",
+          target: "enemy",
+          power: "physical",
+          multiplier: 100,
+          cannotMiss: true,
+        }],
+      }),
+    );
+    const louise = state.combatants.find((member) => member.id === "louise")!;
+    const attacker = state.combatants.find((member) => member.id === "attacker")!;
+
+    applyAction(state, {
+      combatantId: attacker.id,
+      kind: "ability",
+      abilityId: "finisher",
+      targetId: louise.id,
+    });
+
+    expect(louise.hp).toBe(100);
+    expect(louise.alive).toBe(true);
+    expect(louise.louiseLastStandUsed).toBe(true);
+    expect(louise.effects).toContainEqual(expect.objectContaining({
+      kind: "damage-immunity",
+      turnsLeft: 1,
+    }));
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "healed",
+      targetId: louise.id,
+      amount: 50,
+    }));
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, {
+      combatantId: attacker.id,
+      kind: "ability",
+      abilityId: "finisher",
+      targetId: louise.id,
+    });
+    expect(louise.hp).toBe(100);
+
+    louise.pa = 10;
+    state.queue = [louise.id];
+    state.queueIndex = 0;
+    state.activeId = louise.id;
+    applyAction(state, { combatantId: louise.id, kind: "pass" });
+    expect(louise.effects.some((effect) => effect.kind === "damage-immunity")).toBe(false);
+
+    attacker.pa = 10;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+    state.activeId = attacker.id;
+    applyAction(state, {
+      combatantId: attacker.id,
+      kind: "ability",
+      abilityId: "finisher",
+      targetId: louise.id,
+    });
+    expect(louise.alive).toBe(false);
+  });
+
+  it("triggers Louise's last stand before the fast-food crown on the same fatal hit", () => {
+    const state = battleWith(
+      combatant("louise", "a", {
+        maxHp: 500,
+        speed: 0,
+        passives: ["rigido"],
+        surviveLethalOnce: true,
+      }),
+      combatant("attacker", "b", {
+        speed: 6,
+        abilities: [{
+          id: "finisher",
+          name: "Finisher",
+          target: "enemy",
+          power: "physical",
+          multiplier: 100,
+          cannotMiss: true,
+        }],
+      }),
+    );
+    const louise = state.combatants.find((member) => member.id === "louise")!;
+    const attacker = state.combatants.find((member) => member.id === "attacker")!;
+
+    applyAction(state, {
+      combatantId: attacker.id,
+      kind: "ability",
+      abilityId: "finisher",
+      targetId: louise.id,
+    });
+
+    expect(louise.louiseLastStandUsed).toBe(true);
+    expect(louise.surviveLethalUsed).toBe(true);
+    expect(louise.hp).toBe(1);
+    expect(louise.alive).toBe(true);
+    expect(louise.effects).toContainEqual(expect.objectContaining({ kind: "damage-immunity" }));
+    expect(louise.effects).toContainEqual(expect.objectContaining({
+      kind: "hidden",
+      roundsLeft: 1,
+    }));
   });
 
   it("applies the King Beaver crown and Cartola's conditional combat stats", () => {

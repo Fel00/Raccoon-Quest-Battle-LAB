@@ -21,12 +21,19 @@ describe("catalog combat ability mapping", () => {
     expect(mapped("louise", "grito-guerra")).toMatchObject({
       effects: [{ kind: "threat", turns: 4 }],
     });
+    expect(mapped("hazard", "perseguidor")).toMatchObject({
+      target: "enemy",
+      power: "physical",
+      multiplier: 1.5,
+      ignoreThreat: true,
+    });
     expect(mapped("rufus", "guardian-fiel")).toMatchObject({
       selfEffects: [
         { kind: "threat", turns: 3 },
         { kind: "guardian-counter", turns: 3 },
       ],
     });
+
     expect(companions.find((entry) => entry.id === "dazy")?.abilities.some((ability) =>
       ability.id === "acao-imediata",
     )).toBe(false);
@@ -74,6 +81,63 @@ describe("catalog combat ability mapping", () => {
         { kind: "stat", stat: "defense", amount: 20, turns: 2 },
         { kind: "critical-immunity", turns: 2 },
       ]));
+  });
+
+  it("allows Hazard to target a non-threatened opponent with Perseguidor", () => {
+      const hazard = companions.find((character) => character.id === "hazard")!;
+      const ability = toCombatAbility(hazard.abilities.find((entry) => entry.id === "perseguidor")!)!;
+      const state = createBattle({
+        seed: 1,
+        combatants: [
+          {
+            id: "hazard",
+            side: "a",
+            maxHp: 600,
+            attack: 40,
+            imagination: 20,
+            defense: 40,
+            speed: 4,
+            abilities: [ability],
+          },
+          {
+            id: "threatened",
+            side: "b",
+            maxHp: 500,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+            startingEffects: [{ kind: "threat" }],
+          },
+          {
+            id: "other",
+            side: "b",
+            maxHp: 500,
+            attack: 10,
+            imagination: 10,
+            defense: 0,
+            speed: 1,
+          },
+        ],
+      });
+      state.activeId = "hazard";
+      state.queue = ["hazard"];
+      state.combatants[0]!.pa = 10;
+
+      applyAction(state, {
+        combatantId: "hazard",
+        kind: "ability",
+        abilityId: "perseguidor",
+        targetId: "other",
+      });
+
+      expect(state.events).toContainEqual(expect.objectContaining({
+        type: "damage",
+        attackerId: "hazard",
+        targetId: "other",
+        abilityId: "perseguidor",
+      }));
+      expect(state.combatants.find((character) => character.id === "threatened")!.hp).toBe(500);
   });
 
   it("gives Clare a 50% chance to stun Demons and doubles Rufus's damage against them", () => {

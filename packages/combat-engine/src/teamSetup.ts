@@ -185,7 +185,6 @@ export function buildPlayerCombatant(
     abilities,
     passives,
     transformation: character ? transformationSetup(character) : undefined,
-    rigido: characterPassives.includes("rigido"),
     extraFlasks: characterPassives.includes("setup-laboratorio") ? 2 : 0,
     surviveLethalOnce: member.hatId === "coroa-fast-food",
   };

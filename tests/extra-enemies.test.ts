@@ -68,6 +68,49 @@ describe("extra enemy implementations", () => {
       .toEqual(["Fim do Mundo", "Fim do Mundo", "Fim do Mundo", "Fim do Mundo"]);
   });
 
+  it("summons the A13 Patriarch barricade with 100 HP and Threat", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "attacker",
+          name: "Attacker",
+          side: "a",
+          maxHp: 1000,
+          attack: 1000,
+          imagination: 0,
+          defense: 0,
+          speed: 5,
+          abilities: [{
+            id: "hit",
+            name: "Hit",
+            target: "enemy",
+            power: "physical",
+            multiplier: 100,
+            cannotMiss: true,
+          }],
+        },
+        combatant("castor-patriarca", "b", {
+          passives: ["siege-beaver-threshold", "siege-beaver-threshold-barricade"],
+        }),
+      ],
+    });
+    makeActive(state, "attacker");
+
+    applyAction(state, {
+      combatantId: "attacker",
+      kind: "ability",
+      abilityId: "hit",
+      targetId: "castor-patriarca",
+    });
+
+    const barricade = state.combatants.find((candidate) =>
+      candidate.spriteId === "barricada-troncos",
+    );
+    expect(barricade).toMatchObject({ maxHp: 100, hp: 100, alive: true });
+    expect(barricade?.effects).toContainEqual(expect.objectContaining({ kind: "threat" }));
+  });
+
   it("keeps the document's identity and base stats for the new opponents", () => {
     expect(enemyRecord("morte")).toMatchObject({
       race: "Abutre",

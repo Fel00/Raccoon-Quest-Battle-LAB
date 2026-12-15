@@ -371,7 +371,7 @@ function removeKOs(
 ): void {
   const newlyDefeated: CombatantState[] = [];
   for (const combatant of state.combatants) {
-    if (!combatant.rigido && combatant.hp <= 0) {
+    if (combatant.hp <= 0) {
       if (!combatant.defeatHandled) {
         newlyDefeated.push(combatant);
         combatant.defeatHandled = true;
@@ -492,8 +492,7 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
       abilityId: effect.abilityId,
       sourceId: effect.sourceId ?? "siege-start",
     })),
-    rigido: setup.rigido ?? (setup.passives?.includes("rigido") ?? false),
-    fallsAfterNextAction: false,
+    louiseLastStandUsed: false,
     surviveLethalOnce: setup.surviveLethalOnce ?? false,
     surviveLethalUsed: false,
     underworldReviveUsed: false,
@@ -1243,7 +1242,6 @@ function transformCombatant(state: BattleState, combatant: CombatantState): bool
     ...combatant.passives.filter((passive) => passive !== "identidade-secreta"),
     ...transformation.passives.filter((passive) => !combatant.passives.includes(passive)),
   ];
-  combatant.fallsAfterNextAction = false;
   const hidden = applyEffect(
     combatant,
     { kind: "hidden", turns: 1 },
@@ -1266,9 +1264,6 @@ function transformCombatant(state: BattleState, combatant: CombatantState): bool
 }
 
 function applyDefenses(state: BattleState, combatant: CombatantState, amount: number): number {
-  if (combatant.rigido && combatant.hp <= 0) {
-    return 0;
-  }
   if (amount > 0 && combatant.effects.some((effect) => effect.kind === "damage-immunity")) {
     return 0;
   }
@@ -1284,6 +1279,7 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
     addEvent(state, "effect-ended", { combatantId: combatant.id, effect: "next-damage-reduction" });
   }
   const oldHp = combatant.hp;
+  let rescuedHp: number | undefined;
   let applied = amount;
   let thresholdBarricadeAbility: AbilityDef | null = null;
   const beaverSurvivalThreshold = hasPassive(combatant, "estrutura-reforcada")
@@ -1368,22 +1364,46 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
               spriteFolder: "enemies",
               name: "Muralha de Troncos",
               side: combatant.side,
-              maxHp: 400,
+              maxHp: 100,
               attack: 0,
               imagination: 0,
               defense: 80,
               speed: 0,
               abilities: [],
             }],
+            initialEffects: [{ kind: "threat" }],
           },
         };
       }
     }
   }
-  if (oldHp > 0 && oldHp - applied <= 0 && transformCombatant(state, combatant)) {
+  const lethalHit = oldHp > 0 && oldHp - applied <= 0;
+  if (lethalHit && transformCombatant(state, combatant)) {
     return oldHp;
   }
-  if (combatant.surviveLethalOnce && !combatant.surviveLethalUsed && oldHp - applied <= 0) {
+  if (hasPassive(combatant, "rigido") && !combatant.louiseLastStandUsed && lethalHit) {
+    combatant.louiseLastStandUsed = true;
+    rescuedHp = Math.ceil(combatant.maxHp * 0.2);
+    applied = Math.max(0, oldHp - rescuedHp);
+    addEvent(state, "passive-triggered", { combatantId: combatant.id, passiveId: "rigido" });
+    if (rescuedHp > oldHp) {
+      addEvent(state, "healed", {
+        targetId: combatant.id,
+        healerId: combatant.id,
+        amount: rescuedHp - oldHp,
+        critical: false,
+        overflow: 0,
+      });
+    }
+    const immunity = applyEffect(
+      combatant,
+      { kind: "damage-immunity", turns: 1 },
+      state.round,
+      "rigido",
+    );
+    if (immunity) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "damage-immunity" });
+  }
+  if (combatant.surviveLethalOnce && !combatant.surviveLethalUsed && lethalHit) {
     combatant.surviveLethalUsed = true;
     applied = oldHp - 1;
     combatant.hp = 1;
@@ -1401,12 +1421,11 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
     }
     return applied;
   }
-  combatant.hp = Math.max(combatant.rigido && oldHp === 0 ? 0 : 0, oldHp - applied);
+  combatant.hp = rescuedHp ?? Math.max(0, oldHp - applied);
   if (oldHp > combatant.hp && hasPassive(combatant, "progressao-conflito")) {
     changeFury(state, combatant, 1, "progressao-conflito");
   }
-  if (combatant.hp <= 0 && !combatant.rigido) combatant.alive = false;
-  if (combatant.hp <= 0 && combatant.rigido) combatant.fallsAfterNextAction = true;
+  if (combatant.hp <= 0) combatant.alive = false;
   if (thresholdBarricadeAbility) {
     addSummonedCombatants(state, combatant, thresholdBarricadeAbility);
   }
@@ -1484,7 +1503,7 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
       });
     }
   }
-  endFieldEffectsOnKnockout(state, oldHp > 0 && combatant.hp <= 0 && !combatant.rigido);
+  endFieldEffectsOnKnockout(state, oldHp > 0 && combatant.hp <= 0);
   return applied;
 }
 
@@ -2183,12 +2202,11 @@ function resolveLoveProofLimit(state: BattleState, scoringSide: SideId): void {
   const guardians = state.combatants.filter((combatant) =>
     combatant.side === scoringSide
     && alive(combatant)
-    && !combatant.rigido
     && hasPassive(combatant, "amor-puro"),
   );
   if (guardians.length > 0) {
     const targets = state.combatants.filter((combatant) =>
-      combatant.side === opposingSide && alive(combatant) && !combatant.rigido,
+      combatant.side === opposingSide && alive(combatant),
     );
     if (targets.length === 0 || !state.loveProof) return;
 
@@ -2217,7 +2235,6 @@ function resolveLoveProofLimit(state: BattleState, scoringSide: SideId): void {
   const opposingGuardians = state.combatants.filter((combatant) =>
     combatant.side === opposingSide
     && alive(combatant)
-    && !combatant.rigido
     && hasPassive(combatant, "amor-puro"),
   );
   if (opposingGuardians.length === 0) return;
@@ -2388,6 +2405,7 @@ function endOfActorAction(
   state: BattleState,
   actor: CombatantState,
   effectsAtActionStart: ReadonlySet<ActiveEffect>,
+  preserveHidden: boolean,
 ): void {
   if (actor.effects.some((effect) => effect.kind === "bleed")) {
     const bleedBonus = actor.effects
@@ -2403,13 +2421,16 @@ function endOfActorAction(
   removeKOs(state);
   for (const effect of actor.effects) {
     if (!effectsAtActionStart.has(effect)) continue;
+    if (preserveHidden && effect.kind === "hidden") continue;
     if (effect.kind === "corrosion" && (effect.amount ?? 0) > -20) {
       effect.amount = Math.max(-20, (effect.amount ?? 0) - 10);
     }
     if (effect.turnsLeft !== undefined) effect.turnsLeft -= 1;
   }
   actor.effects = actor.effects.filter((effect) =>
-    effect.turnsLeft === undefined || effect.turnsLeft > 0,
+    (preserveHidden && effect.kind === "hidden")
+    || effect.turnsLeft === undefined
+    || effect.turnsLeft > 0,
   );
   if (actor.summonTurnsRemaining !== undefined) {
     actor.summonTurnsRemaining -= 1;
@@ -3233,7 +3254,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       ability.conditionalMultiplier?.actorEffect
       && actor.effects.some((effect) => effect.kind === ability.conditionalMultiplier?.actorEffect),
     );
-    if (actorStartedHidden && actor.effects.some((effect) => effect.kind === "hidden")) {
+    if (!passesTurn && actorStartedHidden && actor.effects.some((effect) => effect.kind === "hidden")) {
       actor.effects = actor.effects.filter((effect) => effect.kind !== "hidden");
       actor.lastHiddenExitRound = state.round;
       addEvent(state, "effect-ended", { combatantId: actor.id, effect: "hidden" });
@@ -4434,7 +4455,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     addEvent(state, "passive-triggered", { combatantId: actor.id, passiveId: "acao-suporte" });
   }
   if (!passesTurn && !forcedStunnedPass) advancePlague(state, actor);
-  endOfActorAction(state, actor, effectsAtActionStart);
+  endOfActorAction(state, actor, effectsAtActionStart, passesTurn);
   if (action.kind === "ability" && actionAbility?.power) {
     const ratKing = state.combatants.find((combatant) =>
       combatant.side === actor.side
@@ -4456,13 +4477,6 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       beast.pa += 1;
       addEvent(state, "pa-gained", { targetId: beast.id, amount: 1, sourceId: "siege-below-half-pa" });
     }
-  }
-
-  if (actor.rigido && actor.fallsAfterNextAction) {
-    actor.hp = 0;
-    actor.alive = false;
-    endFieldEffectsOnKnockout(state, true);
-    removeKOs(state);
   }
 
   refreshThreatPassives(state);

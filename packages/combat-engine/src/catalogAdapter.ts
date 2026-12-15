@@ -224,6 +224,12 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     selfDamagePerHitFraction: 0.05,
   },
   "grito-guerra": { target: "self", effects: [{ kind: "threat", turns: 4 }] },
+  perseguidor: {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1.5,
+    ignoreThreat: true,
+  },
   "guardian-fiel": {
     target: "self",
     selfEffects: [

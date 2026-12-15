@@ -47,7 +47,7 @@ Regras do laboratório que não estão no GDD, ou que a especificação do proje
 | R-L20 | Defesa usada no dano: somam-se os pontos, aplicam-se as reduções percentuais e o resultado positivo usa faixas progressivas: até 100 pontos, 0,5% por ponto; de 101 a 200, 0,25% por ponto adicional; acima de 200, 0,1% por ponto adicional até o cap de 100%. Defesa negativa continua aumentando o dano em 0,5% por ponto. Crítico ignora esse resultado por completo. | Usuário, 27/11/2026 (P-27), atualização da fórmula progressiva. |
 | R-L21 | Penalidades de precisão no mesmo personagem somam. O resultado usado na rolagem de erro fica entre 0% e 100%. Habilidade que “não pode errar” ou cuja precisão “não pode ser reduzida” segue o texto dela, não este limite. | Usuário, 26/11/2026 (P-07a). |
 | R-L22 | Cura remove sangramento com 30% + 1 ponto percentual por ponto de taxa crítica + 1 ponto percentual por ponto de velocidade do curador. Taxa 10% conta como 10. Velocidade 4 conta como 4. O exemplo dá 44%. A chance não passa de 100%. | Usuário, 26/11/2026 (P-08), junto com R-027. |
-| R-L23 | Vida 0 tira a pessoa na hora: sai da fila e deixa de ganhar PA, sangramento e atordoamento. Louise com Rígido e o portador da Coroa de Fast-Food seguem as exceções escritas. Invocação conta para a derrota do lado dela. Sinergia de classe só conta quem está em pé. O lado sem ninguém em pé perde. A Prova do Falso Profeta continua como vitória especial. | Usuário, 26/11/2026 (P-23). |
+| R-L23 | Vida 0 tira a pessoa na hora: sai da fila e deixa de ganhar PA, sangramento e atordoamento. Uma vez por combate, Rígido de Louise evita o golpe fatal, restaura sua Vida até 20% e concede imunidade a dano até o fim do próximo turno; a Coroa de Fast-Food também pode ser acionada pelo mesmo golpe, depois de Rígido. Invocação conta para a derrota do lado dela. Sinergia de classe só conta quem está em pé. O lado sem ninguém em pé perde. A Prova do Falso Profeta continua como vitória especial. | Usuário, 26/11/2026 (P-23); atualização do efeito de Louise, 15/12/2026. |
 | R-L24 | Um personagem atordoado em uma rodada não pode ser atordoado novamente na rodada seguinte; pode voltar a receber Atordoamento após essa rodada de intervalo. | Usuário, 28/11/2026. |
 | R-L25 | Prova é um contador compartilhado pela batalha: após a primeira rodada, aumenta uma vez por rodada enquanto houver ao menos um combatente vivo com uma passiva que usa Prova. Múltiplos usuários não aceleram a contagem. | Usuário, 28/11/2026. |
 | R-L26 | Provação Menor triplica permanentemente o dano ao chegar a 5; Provação Média concede +5 Ataque e Defesa por acúmulo até 5 e cura totalmente nesse limite; Proteção do Profeta reduz Ataque e Imaginação dos oponentes em 13 ao chegar a 5; Profecia Inevitável derrota os oponentes no próximo turno do profeta após chegar a 13. | Descrições das passivas NPC e jogável no catálogo. |
@@ -101,8 +101,8 @@ Aplicação por habilidades e passivas ocorre sempre após o dano (p. 2).
 
 | ID | Regra | Onde |
 | --- | --- | --- |
-| R-024 | Ameaça: os oponentes são obrigados a atacar esse herói. Se houver mais de um, o oponente escolhe entre eles. Ataque em área ignora ameaça. | p. 2 |
-| R-025 | Escondido: não pode ser alvo e ignora ataque em área. Termina quando o portador usa uma habilidade. Não pode ser adquirido em duas rodadas seguidas. Não impede efeitos e passivas de atingirem o usuário. | p. 2 |
+| R-024 | Ameaça: os oponentes são obrigados a atacar esse herói. Se houver mais de um, o oponente escolhe entre eles. Ataque em área ignora ameaça; habilidades que declaram ignorar Ameaça também podem escolher outros alvos. | p. 2 |
+| R-025 | Escondido: não pode ser alvo e ignora ataque em área. Termina quando o portador usa uma habilidade, mas passar o turno não o remove. Não pode ser adquirido em duas rodadas seguidas. Não impede efeitos e passivas de atingirem o usuário. | p. 2 |
 | R-026 | Sangramento: perda de 5% da vida depois da ação de quem está sangrando. Atordoamento conta como essa ação. Falta de PA não provoca o dano (R-L16). | p. 2 e R-L16. |
 | R-027 | Cura pode remover sangramento. A chance é 30% mais a taxa crítica e a velocidade do curador, em pontos, com teto de 100% (R-L22). | p. 2 e R-L22. |
 | R-028 | Atordoado: o herói pula o próximo turno e perde os PA necessários para essa ação. | p. 2 |
@@ -264,7 +264,7 @@ O PDF lista fichas, não grupos de batalha (quantos esquilos, qual a ordem dos c
 
 ### P-23 — Morte, incapacitação e fim da batalha
 
-Resolvida em 26/11/2026. Ver R-L23. Vida 0 remove na hora, com as exceções de Rígido e da Coroa de Fast-Food. Nocauteado sai da fila e não recebe PA, sangramento nem atordoamento. Invocação conta para a derrota do lado dela. Sinergia só conta quem está em pé. Lado sem ninguém em pé perde, fora a Prova.
+Resolvida em 26/11/2026. Ver R-L23. Vida 0 remove na hora, com as exceções de Rígido e da Coroa de Fast-Food. Nocauteado sai da fila e não recebe PA, sangramento nem atordoamento. Atualização de Louise em 15/12/2026: Rígido agora restaura 20% da Vida e concede imunidade a dano até o fim do próximo turno, podendo ser seguido pela Coroa no mesmo golpe fatal. Invocação conta para a derrota do lado dela. Sinergia só conta quem está em pé. Lado sem ninguém em pé perde, fora a Prova.
 
 ### P-24 — Esquiva não é um atributo
 
