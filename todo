@@ -8,19 +8,25 @@ buffer/debuffer 2 + 1
 
 # Planos Futuros #
 
-() ## Tradução ##
+## Tradução ##
 Ideia:
     Traduzir todo o jogo e ter opção no menu para Ingles.
 Problemas:
     Esperando os token do copilot resetar.
 
-() ## Pvp Ranqueado ##
+## Efeitos sonoros e visuais dos ataques ##
+Ideia: 
+    Adcionar flavor com efeitos visuais e sonodos dos ataques e habilidades
+Problema:
+    Procurar Assets Gratuitos ou ter que fazer...
+
+## Pvp Ranqueado ##
 Ideia: 
     Ranking de Pvp com machmaking baseado na quantidade de Honra, perfis e Top jogadores
 Problemas:
     Precisará de contas, e isso requer autentificação, segurança, gestão de conta e um monte de parada chata. Alem de precisar de uma estrutura de banco de dados que não temos hoje.
 
-() ## Modo Historia ##
+## Modo Historia ##
 Ideia: 
     Criar um verdadeiro modo historia para o jogo com progressão de itens e encontros dos mais simples para os mais complexos. Iremos substituir o menu de cenários por uma progressão em um mapa com uma pequena historia onde Pip começará sozinho e sem intens e irá progredindo até os conflitos finais. Isso virá com uma nova moeda universal do jogo para compra de consumiveis e equipamentos e lojas pelo mapa. A progressão não será mundo aberto e sim uma grande sequencia de encontros progressivos em um mapa (tres mapas no caso)
 Problemas:
@@ -28,7 +34,7 @@ Problemas:
 Outra proposta:
     A não ser que o Pvp esteja atrelado ao inventario do modo historia, trazendo aos jogadores a sensação de um endgame e de trazer as coisas que conqusitaram para desafiar outros jogadores... mas ai com certeza teremos que fazer a progressão do modo historia atrelado a conta do usuário para salvarmos seu iventario de itens e personagens no Pvp, isso ja faria o trabalho da conta para o Ranking Pvp no futuro... Essa é a opção mais ambiciosa de todas até então...
 
-() ## Loja ##
+## Loja ##
 Ideia: 
     Tirar dinheiro de otário
 Problemas:
