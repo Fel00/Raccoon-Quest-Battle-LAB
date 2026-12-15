@@ -191,9 +191,9 @@ function applyMarketCrown(state: BattleState, corvus: CombatantState): void {
   corvus.maxHp *= 1.5;
   corvus.hp *= 1.5;
   corvus.base.attack *= 1.5;
-  corvus.base.imagination *= 1.5;
+  corvus.base.imagination *= 2;
   corvus.base.defense *= 1.5;
-  corvus.base.speed *= 1.5;
+  corvus.base.speed *= 2;
   addEvent(state, "passive-triggered", {
     combatantId: corvus.id,
     passiveId: "asa-invisivel-mercado",
@@ -3437,7 +3437,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           }
           const alchemyBonus = hasPassive(actor, "alquimia-avancada")
             ? (target.effects.some((effect) => effect.kind === "corrosion") ? 20 : 0)
-              + (target.effects.some((effect) => effect.kind === "instability") ? 20 : 0)
+            + (target.effects.some((effect) => effect.kind === "instability") ? 20 : 0)
             : 0;
           const critChance = pipRulesReady ? 100 : Math.min(100, Math.max(0, critForHit(
             actor,

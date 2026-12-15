@@ -3988,7 +3988,6 @@ function App() {
           <header className="topbar">
             <button className="back" type="button" onClick={() => setScreen("menu")}>← Voltar</button>
             <div className="field-guide-heading">
-              <p className="eyebrow">Raccoon Workshop · Volume I</p>
               <h1>Compêndio de Campo</h1>
               <p className="field-guide-header-subtitle">Conhecimento e descobertas da aventura</p>
             </div>
