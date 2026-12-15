@@ -1,6 +1,29 @@
-idps 3 + 1
+idps 4 + 1
 fdps 5 + 1
 tank 5 + 1
 heal 4 + 1
 buffer/debuffer 2 + 1
-flex 1
+
+() Fazer Toby um healer futuramente
+
+# Planos Futuros #
+
+() ## Tradução ##
+Ideia:
+    Traduzir todo o jogo e ter opção no menu para Ingles.
+Problemas:
+    Esperando os token do copilot resetar.
+
+() ## Pvp Ranqueado ##
+Ideia: 
+    Ranking de Pvp com machmaking baseado na quantidade de Honra, perfis e Top jogadores
+Problemas:
+    Precisará de contas, e isso requer autentificação, segurança, gestão de conta e um monte de parada chata. Alem de precisar de uma estrutura de banco de dados que não temos hoje.
+
+() ## Modo Historia ##
+Ideia: 
+    Criar um verdadeiro modo historia para o jogo com progressão de itens e encontros dos mais simples para os mais complexos. Iremos substituir o menu de cenários por uma progressão em um mapa com uma pequena historia onde Pip começará sozinho e sem intens e irá progredindo até os conflitos finais. Isso virá com uma nova moeda universal do jogo para compra de consumiveis e equipamentos e lojas pelo mapa. A progressão não será mundo aberto e sim uma grande sequencia de encontros progressivos em um mapa (tres mapas no caso)
+Problemas:
+    ... Mta coisa pra fazer, muitas coisas precisam ser feitas antes, como os sprites dos itens para começo de conversa. Precisamos de um sistema de inventário, decidir onde o progresso será salvo (conta, salvo no navegador, salvo no computador...) alem de decidir se o modo historia deve ser uma aplicação separada pois ainda quero o combatlab para testar todas as combinações de builds. Tambem precisarei colocar o modo do Cerco dentro do modo historia pois ele ja possui uma progressão para liberar certos itens e personagens. Obviamente possuir os dois separadamente, o Cerco para liberar coisas no combatlab e o modo historia para liberar coisas nele mesmo inclusive os itens do Cerco é confuso. Logo, o combatlab caso continue a existir na mesma aplicação, deve possuir todos os itens e personagens ja liberados (diferente de como funciona na versão atual), enquanto o Cerco Existirá no final do modo historia para liberar esses itens e personagens especiais. Logo, existirá o combatlab com todos os recursos para teste e Pvp e o modo historia para uma aventura e progressão... a não ser que!
+Outra proposta:
+    A não ser que o Pvp esteja atrelado ao inventario do modo historia, trazendo aos jogadores a sensação de um endgame e de trazer as coisas que conqusitaram para desafiar outros jogadores... mas ai com certeza teremos que fazer a progressão do modo historia atrelado a conta do usuário para salvarmos seu iventario de itens e personagens no Pvp, isso ja faria o trabalho da conta para o Ranking Pvp no futuro... Essa é a opção mais ambiciosa de todas até então...
