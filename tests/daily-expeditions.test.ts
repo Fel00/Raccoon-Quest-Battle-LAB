@@ -36,6 +36,14 @@ describe("daily expeditions", () => {
     expect(getDailyExpedition(dates[0])).toEqual(expeditions[0]);
   });
 
+  it("uses the enemy Corvus in the Friday daily encounter", () => {
+    const friday = getDailyExpedition(new Date(2026, 11, 11));
+    const encounter = friday.challenges.find((challenge) => challenge.id === "desafio-diario-sexta");
+
+    expect(encounter?.opponentIds).toContain("corvus-chefe");
+    expect(encounter?.opponentIds).not.toContain("corvus");
+  });
+
   it("makes the guard dog bark first, then use its empowered bite", () => {
     const record = enemies.find((enemy) => enemy.id === "cao-guarda")!;
     const abilities = record.abilities

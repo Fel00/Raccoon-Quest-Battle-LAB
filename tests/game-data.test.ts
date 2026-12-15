@@ -19,7 +19,36 @@ describe("game data catalog", () => {
     expect(weapons).toHaveLength(16);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
-    expect(enemies).toHaveLength(55);
+    expect(enemies).toHaveLength(56);
+  });
+
+  it("adds a stronger enemy Corvus between the investor crow and the patriarch", () => {
+    const playableCorvus = companions.find((character) => character.id === "corvus")!;
+    const enemyCorvus = enemies.find((enemy) => enemy.id === "corvus-chefe")!;
+    const investorIndex = enemies.findIndex((enemy) => enemy.id === "corvo-investidor");
+    const corvusIndex = enemies.findIndex((enemy) => enemy.id === "corvus-chefe");
+    const patriarchIndex = enemies.findIndex((enemy) => enemy.id === "castor-patriarca");
+    const boostedStats = ["hp", "attack", "imagination", "defense", "speed"] as const;
+    const mercantileEncounters = battleEncounters.filter((encounter) =>
+      encounter.opponentIds.includes(enemyCorvus.id),
+    );
+
+    expect(enemyCorvus).toMatchObject({
+      name: "Corvus, Príncipe Mercador",
+      profile: playableCorvus.profile,
+      spriteId: "corvus-chefe",
+    });
+    expect(enemyCorvus.abilities).toEqual(playableCorvus.abilities);
+    expect(boostedStats.every((name) =>
+      enemyCorvus.stats[name] > playableCorvus.stats[name],
+    )).toBe(true);
+    expect(corvusIndex).toBe(investorIndex + 1);
+    expect(patriarchIndex).toBe(corvusIndex + 1);
+    expect(mercantileEncounters.map((encounter) => encounter.id)).toEqual([
+      "compahia-transportadora",
+      "abrigo-do-cacador",
+    ]);
+    expect(battleEncounters.some((encounter) => encounter.opponentIds.includes("corvus"))).toBe(false);
   });
 
   it("keeps all documented siege bosses at 13 ascensions", () => {

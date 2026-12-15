@@ -77,7 +77,7 @@ const dailyChallenges: BattleEncounter[] = [
     title: "A Última Colheita",
     difficulty: "Chefe",
     description: "Um Cenário inusitado acaba de ocorrer!",
-    opponentIds: ["falso-profeta-fazenda", "corvus", "cervo-guardiao", "cao-guarda", "morte", "fome"],
+    opponentIds: ["falso-profeta-fazenda", "corvus-chefe", "cervo-guardiao", "cao-guarda", "morte", "fome"],
     chapter: "Fazenda",
     background: "vulcan1.png",
     music: "Raccoon Quest (The False Prophet).mp3",

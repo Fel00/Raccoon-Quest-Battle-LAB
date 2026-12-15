@@ -166,7 +166,7 @@ Nomeados depois, sem uma seção própria de regras:
 
 ## 9. Oponentes
 
-Quarenta e oito fichas. Chefes e secretos estão no fim de cada capítulo. Várias habilidades de oponente são mais curtas que as dos heróis; o inventário não completa o que o PDF omitiu.
+Quarenta e oito fichas documentadas na fonte. Corvus, Príncipe Mercador é uma variante de implementação adicionada ao catálogo. Chefes e secretos estão no fim de cada capítulo. Várias habilidades de oponente são mais curtas que as dos heróis; o inventário não completa o que o PDF omitiu.
 
 ### Floresta — capítulo 1
 
@@ -189,6 +189,7 @@ Quarenta e oito fichas. Chefes e secretos estão no fim de cada capítulo. Vári
 | Pássaro da Tempestade | Mago | 400 | 20 | 40 | 20 | 5 | Garra Elétrica; Chuva de Penas; Refúgio na Altura. Chefe de área. |
 | Corvo Cobrador | Ladino | 440 | 72 | 18 | 51 | 4 | Cobrança Fracionada: cinco instâncias físicas que geram Gemas para a economia de Corvus. |
 | Corvo Investidor | Mago | 420 | 18 | 68 | 30 | 5 | Juros Compostos: cinco instâncias imaginárias que geram Moedas para a economia de Corvus. |
+| Corvus, Príncipe Mercador | Aventureiro | 900 | 45 | 90 | 45 | 6 | Kit e IA da versão jogável; sprite de inimigo. |
 | Castor Patriarca | Guerreiro | 700 | 30 | 10 | 35 | 2 | Machado Gigante; Chamar Reforços; Barricada de Troncos. Chefe final. |
 | A Besta | Demônio | 1200 | 80 | 0 | 50 | 3 | Ronco; Garra da fera; Abocanhar. Passivas: O sono eterno; Sangue para o Deus do sangue. Chefe secreto. |
 

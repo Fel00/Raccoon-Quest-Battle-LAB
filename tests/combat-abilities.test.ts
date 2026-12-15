@@ -3,6 +3,7 @@ import { applyAction, createBattle, startRound, stat } from "../packages/combat-
 import { battleEncounters, companions, enemies, pipVariations, weapons } from "../packages/game-data/src/index.js";
 import { chooseEnemyAction } from "../apps/web/src/combatAI.js";
 import { toCombatAbility, toEquipmentCombatAbility } from "../apps/web/src/combatAbilities.js";
+import { corvusHiringSummon } from "../packages/combat-engine/src/teamSetup.js";
 
 describe("catalog combat ability mapping", () => {
   it("maps the updated abilities and equipment effects", () => {
@@ -84,60 +85,60 @@ describe("catalog combat ability mapping", () => {
   });
 
   it("allows Hazard to target a non-threatened opponent with Perseguidor", () => {
-      const hazard = companions.find((character) => character.id === "hazard")!;
-      const ability = toCombatAbility(hazard.abilities.find((entry) => entry.id === "perseguidor")!)!;
-      const state = createBattle({
-        seed: 1,
-        combatants: [
-          {
-            id: "hazard",
-            side: "a",
-            maxHp: 600,
-            attack: 40,
-            imagination: 20,
-            defense: 40,
-            speed: 4,
-            abilities: [ability],
-          },
-          {
-            id: "threatened",
-            side: "b",
-            maxHp: 500,
-            attack: 10,
-            imagination: 10,
-            defense: 0,
-            speed: 1,
-            startingEffects: [{ kind: "threat" }],
-          },
-          {
-            id: "other",
-            side: "b",
-            maxHp: 500,
-            attack: 10,
-            imagination: 10,
-            defense: 0,
-            speed: 1,
-          },
-        ],
-      });
-      state.activeId = "hazard";
-      state.queue = ["hazard"];
-      state.combatants[0]!.pa = 10;
+    const hazard = companions.find((character) => character.id === "hazard")!;
+    const ability = toCombatAbility(hazard.abilities.find((entry) => entry.id === "perseguidor")!)!;
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "hazard",
+          side: "a",
+          maxHp: 600,
+          attack: 40,
+          imagination: 20,
+          defense: 40,
+          speed: 4,
+          abilities: [ability],
+        },
+        {
+          id: "threatened",
+          side: "b",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+          startingEffects: [{ kind: "threat" }],
+        },
+        {
+          id: "other",
+          side: "b",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+    state.activeId = "hazard";
+    state.queue = ["hazard"];
+    state.combatants[0]!.pa = 10;
 
-      applyAction(state, {
-        combatantId: "hazard",
-        kind: "ability",
-        abilityId: "perseguidor",
-        targetId: "other",
-      });
+    applyAction(state, {
+      combatantId: "hazard",
+      kind: "ability",
+      abilityId: "perseguidor",
+      targetId: "other",
+    });
 
-      expect(state.events).toContainEqual(expect.objectContaining({
-        type: "damage",
-        attackerId: "hazard",
-        targetId: "other",
-        abilityId: "perseguidor",
-      }));
-      expect(state.combatants.find((character) => character.id === "threatened")!.hp).toBe(500);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      attackerId: "hazard",
+      targetId: "other",
+      abilityId: "perseguidor",
+    }));
+    expect(state.combatants.find((character) => character.id === "threatened")!.hp).toBe(500);
   });
 
   it("gives Clare a 50% chance to stun Demons and doubles Rufus's damage against them", () => {
@@ -1593,6 +1594,69 @@ describe("catalog combat ability mapping", () => {
     expect(corvusState.marketGems).toBe(5);
     attackWith(investor.id, investmentAttack.id);
     expect(corvusState.marketCoins).toBe(5);
+  });
+
+  it("uses Corvus's market AI and hires both employees as an enemy", () => {
+    const record = enemies.find((enemy) => enemy.id === "corvus-chefe")!;
+    const abilities = record.abilities.flatMap((source) => {
+      const combatAbility = toCombatAbility(source);
+      if (!combatAbility) return [];
+      if (source.id === "contratacao") combatAbility.summon = corvusHiringSummon("b");
+      return [combatAbility];
+    });
+    const state = createBattle({
+      seed: 101,
+      combatants: [
+        {
+          id: "target",
+          name: "Target",
+          side: "a",
+          maxHp: 2000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+        {
+          id: record.id,
+          spriteId: record.spriteId,
+          name: record.name,
+          side: "b",
+          maxHp: record.stats.hp,
+          attack: record.stats.attack,
+          imagination: record.stats.imagination,
+          defense: record.stats.defense,
+          speed: record.stats.speed,
+          abilities,
+          passives: record.abilities.filter((ability) => ability.kind === "passive").map((ability) => ability.id),
+          marketGems: 10,
+          marketCoins: 10,
+        },
+      ],
+    });
+    const corvus = state.combatants.find((combatant) => combatant.id === record.id)!;
+    const action = chooseEnemyAction(state, corvus);
+
+    expect(action).toMatchObject({
+      combatantId: corvus.id,
+      kind: "ability",
+      abilityId: "contratacao",
+      targetId: corvus.id,
+    });
+    corvus.pa = 10;
+    state.queue = [corvus.id];
+    state.queueIndex = 0;
+    state.activeId = corvus.id;
+    applyAction(state, action);
+
+    expect(state.combatants.filter((combatant) => combatant.summonOwnerId === corvus.id))
+      .toHaveLength(2);
+    expect(state.events.filter((event) =>
+      event.type === "resource-spent" && event.combatantId === corvus.id,
+    )).toEqual(expect.arrayContaining([
+      expect.objectContaining({ resource: "gemas-preciosas", amount: 10 }),
+      expect.objectContaining({ resource: "moedas-valiosas", amount: 10 }),
+    ]));
   });
 
   it("applies the Rat King's pressure and shares his attack bonus with allied Rogues", () => {

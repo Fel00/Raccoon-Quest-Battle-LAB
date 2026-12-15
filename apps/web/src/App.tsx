@@ -183,9 +183,10 @@ function displayCombatStat(base: number, modifier: number, percent = false, roun
 }
 
 function combatantSpriteId(combatant: CombatantState): string {
-  return combatant.spriteId === "corvus" && combatant.marketCrown
-    ? "corvus-coroa"
-    : combatant.spriteId;
+  if (!combatant.marketCrown) return combatant.spriteId;
+  if (combatant.spriteId === "corvus") return "corvus-coroa";
+  if (combatant.spriteId === "corvus-chefe") return "corvus-coroa-chefe";
+  return combatant.spriteId;
 }
 
 const bossEnemySpriteIds = new Set([
@@ -2644,7 +2645,7 @@ function App() {
       const actionTargetId = requestedTargetId
         ?? (ability.target === "self" ? active.id : undefined);
       const crownedOfferSpearSelfAim = ability.id === "lanca-da-oferta"
-        && active.spriteId === "corvus"
+        && active.passives.includes("asa-invisivel-mercado")
         && active.marketCrown
         && active.marketGems >= 50
         && active.marketCoins >= 50
@@ -4088,7 +4089,7 @@ function CombatScreen({
   const pendingTargetAbility = active?.abilities.find((ability) => ability.id === pendingTargetAbilityId);
   const inspectedCombatant = battle.combatants.find((combatant) => combatant.id === inspectedCombatantId) ?? active;
   const crownedOfferSpearSelfAim = Boolean(
-    active?.spriteId === "corvus"
+    active?.passives.includes("asa-invisivel-mercado")
     && active.marketCrown
     && active.marketGems >= 50
     && active.marketCoins >= 50
@@ -4430,7 +4431,7 @@ function CombatScreen({
         compactText: `${passive.icon}${level}`,
       });
     }
-    if (options.compact && combatant.spriteId === "corvus") {
+    if (options.compact && combatant.passives.includes("asa-invisivel-mercado")) {
       statuses.push({
         key: "corvus-gems",
         text: `💎 Gemas Preciosas ${combatant.marketGems}/100`,
@@ -4646,7 +4647,7 @@ function CombatScreen({
   }
 
   function renderCorvusResources(combatant: CombatantState) {
-    if (combatant.spriteId !== "corvus") return null;
+    if (!combatant.passives.includes("asa-invisivel-mercado")) return null;
     return (
       <div
         className="fighter-resource"

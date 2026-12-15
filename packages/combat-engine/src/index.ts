@@ -182,7 +182,7 @@ function advanceHorsemenRotation(state: BattleState): void {
 }
 
 function isCorvus(combatant: CombatantState): boolean {
-  return combatant.spriteId === "corvus" && hasPassive(combatant, "asa-invisivel-mercado");
+  return hasPassive(combatant, "asa-invisivel-mercado");
 }
 
 function applyMarketCrown(state: BattleState, corvus: CombatantState): void {

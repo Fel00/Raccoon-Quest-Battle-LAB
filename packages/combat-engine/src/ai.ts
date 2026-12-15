@@ -555,7 +555,7 @@ function chooseJusticeiroFinisher(state: BattleState, enemy: CombatantState): Pl
 }
 
 function isMarketCorvus(enemy: CombatantState): boolean {
-  return enemy.spriteId === "corvus" && enemy.passives.includes("asa-invisivel-mercado");
+  return enemy.passives.includes("asa-invisivel-mercado");
 }
 
 function hasRoomForCorvusEmployees(
