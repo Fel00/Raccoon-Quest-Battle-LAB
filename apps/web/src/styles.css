@@ -7163,13 +7163,31 @@ button:disabled {
   gap: 8px;
 }
 
-.action-bar .siege-result>strong {
+.action-bar .siege-result-expanded-content {
+  display: grid;
+  justify-items: stretch;
+  gap: 8px;
+}
+
+.action-bar .siege-result-expanded-content>strong {
   color: #e8d39b;
   font-size: 15px;
 }
 
-.action-bar .siege-result>span {
+.action-bar .siege-result-expanded-content>span {
   color: #c9c1ab;
+}
+
+.action-bar .siege-result-toggle {
+  justify-self: end;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid rgba(226, 195, 132, .48);
+  border-radius: 8px;
+  color: #f0dfb0;
+  background: rgba(15, 24, 18, .8);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .action-bar .siege-result-details {
@@ -12260,6 +12278,45 @@ button:disabled {
   font-size: clamp(11px, 1vw, 13px);
   font-weight: 800;
   line-height: 1.2;
+}
+
+.combat-screen .action-bar.is-result.is-siege-result-collapsed {
+  width: auto;
+  max-width: calc(100vw - 24px);
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.combat-screen .action-bar.is-result.is-siege-result-collapsed .result {
+  width: auto;
+  gap: 0;
+  padding: 0;
+}
+
+.combat-screen .action-bar.is-result.is-siege-result-collapsed .siege-result {
+  display: flex;
+  gap: 0;
+}
+
+.combat-screen .action-bar.is-result.is-siege-result-collapsed .siege-result-toggle {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(35, 50, 39, .96);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+
+@media (max-width: 900px) {
+  .combat-screen .action-bar.is-result.is-siege-result-collapsed {
+    right: 12px;
+    bottom: 12px;
+    left: auto;
+    width: auto;
+    transform: none;
+  }
 }
 
 .combat-highlight-card.no-performer .combat-highlight-value {

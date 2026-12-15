@@ -177,6 +177,14 @@ export function validatePvpStart(
   );
 }
 
+export function validatePvpRematch(isHost: boolean, phase: string, battlePhase: string | null): string | null {
+  if (!isHost) return "Somente o HOST pode preparar uma nova batalha.";
+  if (phase !== "combat" || battlePhase !== "ended") {
+    return "Uma nova batalha só pode ser preparada após o combate terminar.";
+  }
+  return null;
+}
+
 export function validatePvpRoleChange(
   isHost: boolean,
   phase: string,
@@ -670,6 +678,29 @@ export class PvpRoom extends Room {
         this.sendBattleState();
       };
       this.clock.setTimeout(tick, 1000);
+    });
+
+    this.onMessage("pvp:rematch", (client) => {
+      const initiator = this.participantsBySession.get(client.sessionId);
+      const rematchError = validatePvpRematch(
+        Boolean(initiator?.isHost),
+        this.lobbyState().phase,
+        this.battleState?.phase ?? null,
+      );
+      if (rematchError) {
+        client.send("pvp:error", { message: rematchError });
+        return;
+      }
+
+      for (const participant of this.lobbyState().participants) {
+        participant.ready = false;
+      }
+      this.lobbyState().countdown = 0;
+      this.lobbyState().phase = "preparation";
+      this.battleState = null;
+      this.battlePresentation = null;
+      this.clients.forEach((roomClient) => roomClient.send("pvp:rematch"));
+      this.updateStateCounts();
     });
 
     await this.setPrivate(true);

@@ -1569,6 +1569,7 @@ function App() {
   );
   const [siegeRun, setSiegeRun] = useState<SiegeRun | null>(null);
   const [battleMusic, setBattleMusic] = useState<HTMLAudioElement | null>(null);
+  const [battleMusicNeedsGesture, setBattleMusicNeedsGesture] = useState(false);
   const [musicVolume, setMusicVolume] = useState(initialPreferences.musicVolume);
   const [picker, setPicker] = useState<{
     index: number;
@@ -1577,6 +1578,7 @@ function App() {
   const [guideSection, setGuideSection] = useState<GuideSection>("fundamentos");
   const ambientMusicRef = useRef<HTMLAudioElement | null>(null);
   const ambientTrackRef = useRef<string | null>(null);
+  const battleMusicRef = useRef<HTMLAudioElement | null>(null);
 
   const resolved = useMemo(() => resolveTeam({ ...team, mode }), [team, mode]);
   const dailyExpedition = getDailyExpedition(new Date());
@@ -1906,6 +1908,15 @@ function App() {
         setScreen("combat");
       }
     });
+    room.onMessage("pvp:rematch", () => {
+      stopBattleMusic();
+      setPvpBattle(null);
+      setPvpBattlePresentation(null);
+      pvpBattleStartedRef.current = false;
+      setPvpError("");
+      setPvpNotice("A sala voltou à preparação. O HOST pode ajustar os jogadores e iniciar outra batalha.");
+      setScreen("pvp");
+    });
     room.onMessage("pvp:role", (payload: { role?: string; isHost?: boolean }) => {
       if (payload.role !== "host" && payload.role !== "guest" && payload.role !== "spectator") return;
       setPvpMyRole(payload.role);
@@ -2106,6 +2117,12 @@ function App() {
       return;
     }
     pvpRoom.send("pvp:start");
+    setPvpError("");
+  }
+
+  function handlePvpRematch() {
+    if (pvpStatus !== "connected" || !pvpRoom || !isPvpHost) return;
+    pvpRoom.send("pvp:rematch");
     setPvpError("");
   }
 
@@ -2323,6 +2340,8 @@ function App() {
     const audio = new Audio(`${import.meta.env.BASE_URL}music/${encodeURIComponent(track)}`);
     audio.loop = true;
     audio.volume = musicVolume;
+    battleMusicRef.current = audio;
+    setBattleMusicNeedsGesture(false);
     setBattleMusic((current) => {
       if (current) {
         current.pause();
@@ -2330,10 +2349,30 @@ function App() {
       }
       return audio;
     });
-    void audio.play().catch(() => undefined);
+    requestBattleMusicPlayback(audio);
+  }
+
+  function requestBattleMusicPlayback(audio: HTMLAudioElement) {
+    void audio.play().then(() => {
+      if (battleMusicRef.current === audio) setBattleMusicNeedsGesture(false);
+    }).catch((error: unknown) => {
+      if (battleMusicRef.current !== audio) return;
+      if (error instanceof DOMException && error.name === "NotAllowedError") {
+        setBattleMusicNeedsGesture(true);
+        return;
+      }
+      console.error("Não foi possível reproduzir a música da batalha.", error);
+    });
+  }
+
+  function resumeBattleMusic() {
+    const audio = battleMusicRef.current;
+    if (audio) requestBattleMusicPlayback(audio);
   }
 
   function stopBattleMusic() {
+    battleMusicRef.current = null;
+    setBattleMusicNeedsGesture(false);
     setBattleMusic((current) => {
       if (current) {
         current.pause();
@@ -3920,11 +3959,15 @@ function App() {
           musicVolume={musicVolume}
           setMusicVolume={setMusicVolume}
           isPvp={Boolean(isPvpCombat)}
+          isPvpHost={isPvpHost}
           canAct={canActInPvp}
           isSpectator={pvpMyRole === "spectator"}
           playerSide={pvpPlayerSide}
           pvpStatus={pvpStatus}
           pvpError={isPvpCombat ? pvpError : undefined}
+          battleMusicNeedsGesture={battleMusicNeedsGesture}
+          onEnableBattleMusic={resumeBattleMusic}
+          onPvpRematch={handlePvpRematch}
           siegeRun={siegeRun ? {
             bossName: combatSiegeBoss?.name ?? "Chefe do Cerco",
             ascension: siegeRun.ascension,
@@ -3967,11 +4010,15 @@ function CombatScreen({
   musicVolume,
   setMusicVolume,
   isPvp,
+  isPvpHost,
   canAct,
   isSpectator,
   playerSide,
   pvpStatus,
   pvpError,
+  battleMusicNeedsGesture,
+  onEnableBattleMusic,
+  onPvpRematch,
   siegeRun,
   onContinueSiege,
 }: {
@@ -3983,11 +4030,15 @@ function CombatScreen({
   musicVolume: number;
   setMusicVolume: (volume: number) => void;
   isPvp: boolean;
+  isPvpHost: boolean;
   canAct: boolean;
   isSpectator: boolean;
   playerSide: SideId;
   pvpStatus: MultiplayerStatus;
   pvpError?: string;
+  battleMusicNeedsGesture: boolean;
+  onEnableBattleMusic: () => void;
+  onPvpRematch: () => void;
   siegeRun?: {
     bossName: string;
     ascension: number;
@@ -4004,10 +4055,9 @@ function CombatScreen({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectedCombatantId, setInspectedCombatantId] = useState<string | null>(battle.activeId);
   const [showLiveStatusChanges, setShowLiveStatusChanges] = useState(false);
+  const [siegeProgressCollapsed, setSiegeProgressCollapsed] = useState(false);
   const shouldRevealHighlights = battle.phase === "ended"
-    && battle.winner !== null
-    && battle.winner !== "draw"
-    && (battle.winner === playerSide || isSpectator);
+    && battle.winner !== null;
   const [revealedVictorySeed, setRevealedVictorySeed] = useState<number | null>(null);
   useEffect(() => {
     setRevealedVictorySeed(null);
@@ -4016,6 +4066,13 @@ function CombatScreen({
     return () => window.clearTimeout(timer);
   }, [battle.phase, battle.seed, shouldRevealHighlights]);
   const showCombatHighlights = shouldRevealHighlights && revealedVictorySeed === battle.seed;
+  const hasSiegeRun = Boolean(siegeRun);
+  useEffect(() => {
+    if (battle.phase !== "ended") setSiegeProgressCollapsed(false);
+  }, [battle.phase, battle.seed]);
+  useEffect(() => {
+    if (showCombatHighlights && hasSiegeRun) setSiegeProgressCollapsed(true);
+  }, [showCombatHighlights, hasSiegeRun]);
   const combatHighlights = useMemo(
     () => shouldRevealHighlights ? buildCombatHighlights(battle) : [],
     [battle, shouldRevealHighlights],
@@ -4626,6 +4683,11 @@ function CombatScreen({
           <h1>{battle.phase === "ended" ? "Combate encerrado" : encounterTitle}</h1>
         </div>
         {isPvp && <PvpConnectionStatus status={pvpStatus} />}
+        {battleMusicNeedsGesture && (
+          <button className="back" type="button" onClick={onEnableBattleMusic}>
+            Ativar música
+          </button>
+        )}
         <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
       </header>
 
@@ -4875,69 +4937,84 @@ function CombatScreen({
           ))}
         </div>
       </div>
-      <footer className={`action-bar${battle.phase === "ended" ? " is-result" : " is-command-deck"}`}>
+      <footer className={`action-bar${battle.phase === "ended" ? " is-result" : " is-command-deck"}${siegeRun && siegeProgressCollapsed ? " is-siege-result-collapsed" : ""}`}>
         {battle.phase === "ended" ? (
           <div className={`result${siegeRun ? " siege-result" : ""}`}>
             {siegeRun ? (
               <>
-                <strong>
-                  {battle.winner === "a"
-                    ? siegeRun.ascension === 13 ? "Cerco concluído · Vitória!" : `Ascensão ${siegeRun.ascension} superada`
-                    : `Sequência encerrada na Ascensão ${siegeRun.ascension}`}
-                </strong>
-                <span>{siegeRun.bossName}</span>
-                {battle.winner === "a" && (
-                  <div className="siege-result-details">
-                    <section aria-label="Recompensas adquiridas">
-                      <h2>Recompensas adquiridas</h2>
-                      <ul>
-                        {siegeRun.nextAscension
-                          ? <li>Ascensão {siegeRun.nextAscension} desbloqueada.</li>
-                          : <li>Todas as ascensões deste Cerco foram concluídas.</li>}
-                        {siegeRun.reward ? (
-                          <li className="siege-result-reward">
-                            <Sprite
-                              id={siegeRun.reward.id}
-                              name={siegeRun.reward.name}
-                              folder={siegeRun.reward.kind === "character"
-                                ? "characters"
-                                : siegeRun.reward.kind === "hat" ? "hats" : "weapons"}
-                            />
-                            <span>
-                              {siegeRun.reward.kind === "character" ? "Personagem desbloqueado"
-                                : siegeRun.reward.kind === "hat" ? "Chapéu desbloqueado"
-                                  : "Arma desbloqueada"}: {siegeRun.reward.name}
-                            </span>
-                          </li>
-                        ) : (
-                          <li>Nenhum personagem ou equipamento especial nesta ascensão.</li>
-                        )}
-                      </ul>
-                    </section>
-                    <section aria-label="Modificador adicionado na próxima Ascensão">
-                      {siegeRun.nextAscension ? (
-                        <ol>
-                          {siegeRun.nextAscensionModifiers.map((modifier) => (
-                            <li key={modifier.level}>
-                              <span>Ascensão {modifier.level}</span>
-                              <p>{modifier.description}</p>
-                            </li>
-                          ))}
-                        </ol>
-                      ) : (
-                        <p>Não há outra Ascensão para este chefe.</p>
-                      )}
-                    </section>
+                <button
+                  className="siege-result-toggle"
+                  type="button"
+                  aria-expanded={!siegeProgressCollapsed}
+                  aria-label={siegeProgressCollapsed
+                    ? "Expandir painel de progresso do Cerco"
+                    : "Recolher painel de progresso do Cerco"}
+                  onClick={() => setSiegeProgressCollapsed((collapsed) => !collapsed)}
+                >
+                  {siegeProgressCollapsed ? `Ver Ascensão ${siegeRun.ascension}` : "Recolher progresso"}
+                </button>
+                {!siegeProgressCollapsed && (
+                  <div className="siege-result-expanded-content">
+                    <strong>
+                      {battle.winner === "a"
+                        ? siegeRun.ascension === 13 ? "Cerco concluído · Vitória!" : `Ascensão ${siegeRun.ascension} superada`
+                        : `Sequência encerrada na Ascensão ${siegeRun.ascension}`}
+                    </strong>
+                    <span>{siegeRun.bossName}</span>
+                    {battle.winner === "a" && (
+                      <div className="siege-result-details">
+                        <section aria-label="Recompensas adquiridas">
+                          <h2>Recompensas adquiridas</h2>
+                          <ul>
+                            {siegeRun.nextAscension
+                              ? <li>Ascensão {siegeRun.nextAscension} desbloqueada.</li>
+                              : <li>Todas as ascensões deste Cerco foram concluídas.</li>}
+                            {siegeRun.reward ? (
+                              <li className="siege-result-reward">
+                                <Sprite
+                                  id={siegeRun.reward.id}
+                                  name={siegeRun.reward.name}
+                                  folder={siegeRun.reward.kind === "character"
+                                    ? "characters"
+                                    : siegeRun.reward.kind === "hat" ? "hats" : "weapons"}
+                                />
+                                <span>
+                                  {siegeRun.reward.kind === "character" ? "Personagem desbloqueado"
+                                    : siegeRun.reward.kind === "hat" ? "Chapéu desbloqueado"
+                                      : "Arma desbloqueada"}: {siegeRun.reward.name}
+                                </span>
+                              </li>
+                            ) : (
+                              <li>Nenhum personagem ou equipamento especial nesta ascensão.</li>
+                            )}
+                          </ul>
+                        </section>
+                        <section aria-label="Modificador adicionado na próxima Ascensão">
+                          {siegeRun.nextAscension ? (
+                            <ol>
+                              {siegeRun.nextAscensionModifiers.map((modifier) => (
+                                <li key={modifier.level}>
+                                  <span>Ascensão {modifier.level}</span>
+                                  <p>{modifier.description}</p>
+                                </li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <p>Não há outra Ascensão para este chefe.</p>
+                          )}
+                        </section>
+                      </div>
+                    )}
+                    {onContinueSiege && battle.winner === "a" ? (
+                      <button className="primary" type="button" onClick={onContinueSiege}>
+                        Avançar para Ascensão {siegeRun.ascension + 1}
+                      </button>
+                    ) : (
+                      <button className="primary" type="button" onClick={onExit}>
+                        {battle.winner === "a" ? "Voltar ao Cerco" : "Escolher outra Ascensão"}
+                      </button>
+                    )}
                   </div>
-                )}
-                {onContinueSiege && battle.winner === "a" ? (
-                  <button className="primary" type="button" onClick={onContinueSiege}>
-                    Avançar para Ascensão {siegeRun.ascension + 1}
-                  </button>
-                ) : (
-                  <button className="primary" type="button" onClick={onExit}>
-                    {battle.winner === "a" ? "Voltar ao Cerco" : "Escolher outra Ascensão"}
-                  </button>
                 )}
               </>
             ) : (
@@ -4950,9 +5027,15 @@ function CombatScreen({
                       : battle.winner === playerSide ? "Vitória"
                         : battle.endReason === "forfeit" ? "Vitória por desistência" : "Derrota"}
                 </strong>
-                <button className="primary" type="button" onClick={onExit}>
-                  {isPvp ? "Voltar à sala" : "Voltar"}
-                </button>
+                {isPvp && isPvpHost ? (
+                  <button className="primary" type="button" onClick={onPvpRematch}>
+                    Preparar revanche
+                  </button>
+                ) : (
+                  <button className="primary" type="button" onClick={onExit}>
+                    {isPvp ? "Voltar à sala" : "Voltar"}
+                  </button>
+                )}
               </>
             )}
           </div>

@@ -8,6 +8,7 @@ import {
   validateAnonymousIdentity,
   validatePvpJoin,
   validatePvpKick,
+  validatePvpRematch,
   validatePvpRoleChange,
   validatePvpStart,
   validatePvpStartRequirements,
@@ -68,6 +69,17 @@ describe("private PvP room rules", () => {
       .toBe("Os papéis só podem ser alterados durante a preparação.");
     expect(validatePvpRoleChange(false, "preparation", true, "spectator", "guest", true, false))
       .toBe("Somente o HOST pode alterar os papéis.");
+  });
+
+  it("allows the HOST to return an ended match to preparation for a rematch", () => {
+    expect(validatePvpRematch(true, "combat", "ended")).toBeNull();
+    expect(validatePvpRematch(false, "combat", "ended"))
+      .toBe("Somente o HOST pode preparar uma nova batalha.");
+    expect(validatePvpRematch(true, "combat", "active"))
+      .toBe("Uma nova batalha só pode ser preparada após o combate terminar.");
+    expect(validatePvpRematch(true, "preparation", "ended"))
+      .toBe("Uma nova batalha só pode ser preparada após o combate terminar.");
+    expect(validatePvpRoleChange(true, "preparation", true, "spectator", "guest", true, false)).toBeNull();
   });
 
   it("allows only the HOST to expel another participant", () => {
