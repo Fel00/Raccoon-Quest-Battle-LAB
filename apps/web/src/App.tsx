@@ -630,12 +630,28 @@ function ModeCard({
   );
 }
 
+// Performance cache for buildCombatantSetup
+const combatantSetupCache = new Map<string, CombatantSetup>();
+
+function buildCombatantSetupCacheKey(
+  character: CharacterRecord,
+  side: "a" | "b",
+  instanceId: string,
+  enableSummons: boolean,
+): string {
+  return `${character.id}|${side}|${instanceId}|${enableSummons}`;
+}
+
 function buildCombatantSetup(
   character: CharacterRecord,
   side: "a" | "b",
   instanceId = character.id,
   enableSummons = true,
 ): CombatantSetup {
+  const cacheKey = buildCombatantSetupCacheKey(character, side, instanceId, enableSummons);
+  const cached = combatantSetupCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
   const abilities = character.abilities.flatMap((source): AbilityDef[] => {
     if (!enableSummons && source.id === "reproducao-acelerada") return [];
     const combatAbility = toCombatAbility(source);
@@ -683,7 +699,7 @@ function buildCombatantSetup(
   const passiveIds = character.abilities
     .filter((ability) => ability.kind === "passive")
     .map((ability) => ability.id);
-  return {
+  const result: CombatantSetup = {
     id: instanceId,
     spriteId: character.spriteId ?? character.id,
     spriteFolder: isEnemy ? "enemies" : "characters",
@@ -702,6 +718,8 @@ function buildCombatantSetup(
     transformation: transformationSetup(character),
     extraFlasks: passiveIds.includes("setup-laboratorio") ? 2 : 0,
   };
+  combatantSetupCache.set(cacheKey, result);
+  return result;
 }
 
 function encounterOpponents(encounter: BattleEncounter): CharacterRecord[] {

@@ -8,16 +8,130 @@ import {
   type PlayerAction,
 } from "./index.js";
 
+/**
+ * Lightweight action legality check for AI - avoids expensive structuredClone.
+ * Checks the most common illegal action conditions without full simulation.
+ */
 function isLegalAction(state: BattleState, action: PlayerAction): boolean {
-  const simulation = structuredClone(state);
-  simulation.activeId = action.combatantId;
-  try {
-    applyAction(simulation, action);
+  const actor = state.combatants.find((c) => c.id === action.combatantId);
+  if (!actor || !actor.alive || actor.hp <= 0) return false;
+
+  // Must be the active combatant's turn
+  if (state.activeId !== action.combatantId) return false;
+
+  if (action.kind === "pass") {
+    // Passing is always legal if it's your turn and you're alive
     return true;
-  } catch (error) {
-    if (error instanceof IllegalActionError) return false;
-    throw error;
   }
+
+  if (action.kind === "item") {
+    // Item usage: check actor has the item and PA (or extra flask)
+    const item = actor.items.find((i) => i.id === action.itemId);
+    if (!item || item.charges <= 0) return false;
+    const cost = 10; // Items always cost 10 PA
+    if (actor.pa < cost && !(actor.extraFlasks > 0 && actor.pa < cost)) return false;
+    // Target validation
+    if (action.targetId) {
+      const target = state.combatants.find((c) => c.id === action.targetId);
+      if (!target || !target.alive || target.hp <= 0) return false;
+      if (item.target !== "any" && item.target !== "self" && target.side !== actor.side && item.target === "ally") return false;
+      if (item.target !== "any" && item.target !== "self" && target.side === actor.side && item.target === "enemy") return false;
+      if (target.effects.some((e) => e.kind === "hidden") && !item.target.includes("hidden")) return false;
+    }
+    return true;
+  }
+
+  // Ability usage
+  if (action.kind === "ability") {
+    const ability = actor.abilities.find((a) => a.id === action.abilityId);
+    if (!ability) return false;
+
+    // Check seal
+    if (isSealed(actor, ability)) return false;
+
+    // Check cooldown
+    if ((actor.abilityReadyRounds[ability.id] ?? 0) > state.round) return false;
+
+    // Check PA cost (or extra flask)
+    const cost = ability.cost ?? 10;
+    if (actor.pa < cost && !(actor.extraFlasks > 0 && actor.pa < cost)) return false;
+
+    // Check useBelowHealthFraction
+    if (ability.useBelowHealthFraction !== undefined && actor.hp / actor.maxHp >= ability.useBelowHealthFraction) {
+      return false;
+    }
+
+    // Check copyLastAbility
+    if (ability.copyLastAbility && (!state.lastAbility?.power || !state.lastAbility.multiplier)) {
+      return false;
+    }
+
+    // Check transferDebuff
+    if (ability.transferDebuff && !hasTransferableDebuff(actor)) return false;
+
+    // Validate target
+    if (action.targetId !== undefined) {
+      const target = state.combatants.find((c) => c.id === action.targetId);
+      if (!target) return false;
+      if (!target.alive || target.hp <= 0) return false;
+
+      // Hidden check
+      if (target.effects.some((e) => e.kind === "hidden") && !ability.canTargetHidden) {
+        // Exception: abilities that can target hidden
+        if (!ability.canTargetHidden && ability.target !== "self") return false;
+      }
+
+      // Target side validation
+      if (ability.target === "enemy" && target.side === actor.side) return false;
+      if (ability.target === "ally" && target.side !== actor.side) return false;
+      if (ability.target === "self" && target.id !== actor.id) return false;
+
+      // targetMustHaveClass
+      if (ability.targetMustHaveClass && target.combatClass !== ability.targetMustHaveClass) return false;
+
+      // targetSpeedGreaterThanActor
+      if (ability.targetSpeedGreaterThanActor && stat(target, "speed") <= stat(actor, "speed")) return false;
+
+      // targetMustHaveEffect
+      if (ability.targetMustHaveEffect && !target.effects.some((e) => e.kind === ability.targetMustHaveEffect)) return false;
+
+      // Enganadora protection for imaginary attacks
+      if (isProtectedFromImaginaryAttack(actor, target, ability)) return false;
+    } else if (ability.target !== "none" && ability.target !== "self") {
+      // Abilities that require a target but none provided
+      return false;
+    }
+
+    // Check summon limits
+    if (ability.summon) {
+      const summon = ability.summon;
+      const sourceId = `${actor.id}:${ability.id}`;
+      const sourceCount = state.combatants.filter((c) =>
+        c.side === actor.side && c.alive && c.summonSourceId === sourceId
+      ).length;
+      if (sourceCount >= (summon.maxAlive ?? Number.POSITIVE_INFINITY)) return false;
+
+      const templateIds = new Set(summon.templates.map((t) => t.spriteId ?? t.id));
+      const teamCount = state.combatants.filter((c) =>
+        c.side === actor.side && c.alive && templateIds.has(c.summonTemplateId ?? c.spriteId)
+      ).length;
+      if (teamCount >= (summon.teamMaxAlive ?? Number.POSITIVE_INFINITY)) return false;
+
+      if (summon.maxAlivePerTemplate !== undefined) {
+        for (const template of summon.templates) {
+          const templateId = template.spriteId ?? template.id;
+          const templateCount = state.combatants.filter((c) =>
+            c.side === actor.side && c.alive && c.summonSourceId === sourceId && c.summonTemplateId === templateId
+          ).length;
+          if (templateCount >= summon.maxAlivePerTemplate) return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  return false;
 }
 
 function isSealed(enemy: CombatantState, ability: AbilityDef): boolean {

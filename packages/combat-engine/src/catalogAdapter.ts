@@ -3,6 +3,12 @@ import type { CatalogAbility } from "@raccoon/game-data";
 
 type AbilityTarget = AbilityDef["target"];
 
+// Performance cache for toCombatAbility - WeakMap allows GC when CatalogAbility is no longer referenced
+const combatAbilityCache = new WeakMap<CatalogAbility, AbilityDef | null>();
+
+// Performance cache for equipment abilities - simple Map since equipment IDs are strings
+const equipmentAbilityCache = new Map<string, AbilityDef | null>();
+
 const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   pressagio: {
     target: "enemy",
@@ -988,13 +994,22 @@ export function toEquipmentCombatAbility(
   weaponId: string,
   description: string,
 ): AbilityDef | null {
+  const cacheKey = `${weaponId}:${description}`;
+  const cached = equipmentAbilityCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
   const definition = equipmentActiveAbilities[weaponId];
-  if (!definition) return null;
-  return {
+  if (!definition) {
+    equipmentAbilityCache.set(cacheKey, null);
+    return null;
+  }
+  const result = {
     id: `equip-${weaponId}`,
     description,
     ...definition,
   };
+  equipmentAbilityCache.set(cacheKey, result);
+  return result;
 }
 
 const statNames: Array<[RegExp, EffectDef["stat"]]> = [
@@ -1038,66 +1053,83 @@ function inferredTarget(description: string, hasDamage: boolean): AbilityTarget 
 }
 
 export function toCombatAbility(source: CatalogAbility): AbilityDef | null {
-  if (source.kind !== "active" || source.unresolved?.length) return null;
-  const explicit = explicitAbilities[source.id];
-  if (explicit === null) return null;
-  if (explicit) {
-    return {
-      id: source.id,
-      name: source.name,
-      description: source.description,
-      cost: source.paCost,
-      target: "none",
-      ...explicit,
-    };
+  // Check cache first
+  const cached = combatAbilityCache.get(source);
+  if (cached !== undefined) return cached;
+
+  let result: AbilityDef | null;
+
+  if (source.kind !== "active" || source.unresolved?.length) {
+    result = null;
+  } else {
+    const explicit = explicitAbilities[source.id];
+    if (explicit === null) {
+      result = null;
+    } else if (explicit) {
+      result = {
+        id: source.id,
+        name: source.name,
+        description: source.description,
+        cost: source.paCost,
+        target: "none",
+        ...explicit,
+      };
+    } else {
+      const description = source.description;
+      const damage = description.match(/(\d+(?:[.,]\d+)?)x(?:\s+de)?\s*(?:dano\s*)?(físico|imaginário)/i);
+      const healMultiplier = description.match(/(?:cura|curad[oa])[^.]*?(\d+(?:[.,]\d+)?)\s*(?:vez(?:es)?|x)\s*(?:a|sua)?\s*(imaginação|defesa|ataque|velocidade)/i);
+      const healFlat = description.match(/(?:cura|curad[oa])[^.]*?(\d+)\s+(?:de\s+)?vida/i);
+      const statAdjustment = description.match(/([+-]\d+)\s*(%)?\s*(?:de\s+)?(ataque|imaginação|defesa|velocidade|precisão|taxa crítica)/i);
+      const duration = description.match(/(\d+)\s+(turnos?|rodadas?)/i);
+      const effect: EffectDef | undefined = statAdjustment
+        ? {
+          kind: "stat",
+          stat: statNames.find(([pattern]) => pattern.test(statAdjustment[3]))?.[1],
+          amount: Number(statAdjustment[1]),
+          ...(duration?.[2].startsWith("rodada")
+            ? { rounds: Number(duration[1]) }
+            : duration ? { turns: Number(duration[1]) } : {}),
+        }
+        : undefined;
+      const hasDamage = Boolean(damage);
+      const definition: AbilityDef = {
+        id: source.id,
+        name: source.name,
+        description,
+        cost: source.paCost,
+        target: inferredTarget(description, hasDamage),
+        power: damage ? (/imaginário/i.test(damage[2]) ? "imaginary" : "physical") : undefined,
+        multiplier: damage ? Number(damage[1].replace(",", ".")) : undefined,
+        precisionDelta: /precis[aã]o[^.]*reduzida em (\d+)%/i.exec(description)
+          ? -Number(/precis[aã]o[^.]*reduzida em (\d+)%/i.exec(description)?.[1])
+          : /precis[aã]o[^.]*\-(\d+)%/i.exec(description)
+            ? -Number(/precis[aã]o[^.]*\-(\d+)%/i.exec(description)?.[1])
+            : undefined,
+        critBonus: /b[oô]nus de (\d+)%[^.]*taxa cr[ií]tica/i.exec(description)
+          ? Number(/b[oô]nus de (\d+)%[^.]*taxa cr[ií]tica/i.exec(description)?.[1])
+          : undefined,
+        cannotMiss: /n[aã]o pode errar/i.test(description),
+        precisionCannotBeReduced: /precis[aã]o[^.]*n[aã]o pode ser reduzida/i.test(description),
+        effects: [
+          ...descriptionEffects(description),
+          ...(effect?.stat ? [effect] : []),
+        ],
+        heal: healMultiplier
+          ? {
+            stat: statNames.find(([pattern]) => pattern.test(healMultiplier[2]))?.[1] as "attack" | "imagination" | "defense" | "speed" | undefined,
+            multiplier: Number(healMultiplier[1].replace(",", ".")),
+          }
+          : healFlat ? { flat: Number(healFlat[1]) } : undefined,
+      };
+      if (!hasDamage && !definition.heal && !effect?.stat && definition.effects?.length === 0) {
+        result = null;
+      } else {
+        result = definition;
+      }
+    }
   }
 
-  const description = source.description;
-  const damage = description.match(/(\d+(?:[.,]\d+)?)x(?:\s+de)?\s*(?:dano\s*)?(físico|imaginário)/i);
-  const healMultiplier = description.match(/(?:cura|curad[oa])[^.]*?(\d+(?:[.,]\d+)?)\s*(?:vez(?:es)?|x)\s*(?:a|sua)?\s*(imaginação|defesa|ataque|velocidade)/i);
-  const healFlat = description.match(/(?:cura|curad[oa])[^.]*?(\d+)\s+(?:de\s+)?vida/i);
-  const statAdjustment = description.match(/([+-]\d+)\s*(%)?\s*(?:de\s+)?(ataque|imaginação|defesa|velocidade|precisão|taxa crítica)/i);
-  const duration = description.match(/(\d+)\s+(turnos?|rodadas?)/i);
-  const effect: EffectDef | undefined = statAdjustment
-    ? {
-      kind: "stat",
-      stat: statNames.find(([pattern]) => pattern.test(statAdjustment[3]))?.[1],
-      amount: Number(statAdjustment[1]),
-      ...(duration?.[2].startsWith("rodada")
-        ? { rounds: Number(duration[1]) }
-        : duration ? { turns: Number(duration[1]) } : {}),
-    }
-    : undefined;
-  const hasDamage = Boolean(damage);
-  const definition: AbilityDef = {
-    id: source.id,
-    name: source.name,
-    description,
-    cost: source.paCost,
-    target: inferredTarget(description, hasDamage),
-    power: damage ? (/imaginário/i.test(damage[2]) ? "imaginary" : "physical") : undefined,
-    multiplier: damage ? Number(damage[1].replace(",", ".")) : undefined,
-    precisionDelta: /precis[aã]o[^.]*reduzida em (\d+)%/i.exec(description)
-      ? -Number(/precis[aã]o[^.]*reduzida em (\d+)%/i.exec(description)?.[1])
-      : /precis[aã]o[^.]*\-(\d+)%/i.exec(description)
-        ? -Number(/precis[aã]o[^.]*\-(\d+)%/i.exec(description)?.[1])
-        : undefined,
-    critBonus: /b[oô]nus de (\d+)%[^.]*taxa cr[ií]tica/i.exec(description)
-      ? Number(/b[oô]nus de (\d+)%[^.]*taxa cr[ií]tica/i.exec(description)?.[1])
-      : undefined,
-    cannotMiss: /n[aã]o pode errar/i.test(description),
-    precisionCannotBeReduced: /precis[aã]o[^.]*n[aã]o pode ser reduzida/i.test(description),
-    effects: [
-      ...descriptionEffects(description),
-      ...(effect?.stat ? [effect] : []),
-    ],
-    heal: healMultiplier
-      ? {
-        stat: statNames.find(([pattern]) => pattern.test(healMultiplier[2]))?.[1] as "attack" | "imagination" | "defense" | "speed" | undefined,
-        multiplier: Number(healMultiplier[1].replace(",", ".")),
-      }
-      : healFlat ? { flat: Number(healFlat[1]) } : undefined,
-  };
-  if (!hasDamage && !definition.heal && !effect?.stat && definition.effects?.length === 0) return null;
-  return definition;
+  // Cache the result
+  combatAbilityCache.set(source, result);
+  return result;
 }

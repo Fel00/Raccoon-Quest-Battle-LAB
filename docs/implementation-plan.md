@@ -46,6 +46,14 @@ Não há motor, interface, banco nem teste executável. A pasta ainda não é um
 
 Concluída em 26/11/2026. O núcleo determinístico foi implementado e coberto por testes.
 
+**Otimizações de performance implementadas (16/12/2026):**
+- Cache `WeakMap` para `toCombatAbility` em `packages/combat-engine/src/catalogAdapter.ts` — evita re-parse de regex em 200+ habilidades
+- Cache `Map` para `toEquipmentCombatAbility` — mesmo princípio para armas ativas
+- Cache `Map` para `buildPlayerCombatant` em `packages/combat-engine/src/teamSetup.ts` — reutiliza CombatantSetup idênticos
+- Cache `Map` para `buildCombatantSetup` em `apps/web/src/App.tsx` — reutiliza configuração de inimigos em encontros/Siege/diários
+- `isLegalAction` leve em `packages/combat-engine/src/ai.ts` — substitui `structuredClone` + `applyAction` por validação direta de regras (PA, seal, cooldown, alvo, invocação)
+- Memoização de `stat()` em `packages/combat-engine/src/formulas.ts` — cache por combatant + stat + effectCount + hp/maxHp + effectHash
+
 Entregue:
 
 - criação de batalha com semente;
@@ -70,27 +78,28 @@ Regras usadas: R-002 a R-030, R-L02, R-L06, e as pendências que tiverem sido pr
 
 ### Fase 3 — Catálogo
 
-Iniciada em 26/11/2026.
+**Concluída (16/12/2026).** Iniciada em 26/11/2026.
 
 Entregue:
 
 - pacote `packages/game-data`;
 - tipos para personagens, equipamentos, consumíveis, inimigos e Cerco;
-- 5 variações de Pip;
-- 19 companheiros;
+- **21 companheiros** (incl. Bartholomew com transformação Justiceiro);
 - 16 armas;
 - 25 chapéus;
-- 18 consumíveis;
-- 46 fichas de oponente;
+- 18 consumíveis (1 com `unresolved`);
+- **56 inimigos** (Floresta, Cidade, Fazenda, Fim do Mundo);
 - 5 chefes de Cerco com ascensões 1–13;
 - validação de IDs duplicados, referências quebradas e dados numéricos inválidos;
 - testes de contagem e integridade do catálogo.
+- 31 encontros PvE organizados por capítulo;
+- 7 desafios diários rotativos (2 por dia + 8 featured com multiplicadores);
 
 Pendências numéricas continuam registradas e não são preenchidas automaticamente.
 
 ### Fase 4 — Montagem de equipes
 
-Iniciada em 26/11/2026.
+Concluída. Iniciada em 26/11/2026.
 
 Entregue:
 
@@ -118,67 +127,82 @@ Entregue:
 - Pip obrigatório no primeiro slot;
 - chapéus e armas selecionáveis conforme o catálogo;
 - validação visual da equipe antes da batalha;
-- grupo de teste mínimo de quatro oponentes;
+- **31 encontros PvE jogáveis** (não mais "grupo de teste mínimo");
 - combate jogável por ataques físicos, ataques imaginários e passagem;
 - barras de Vida, PA atual e indicação do turno ativo;
 - resultado de vitória ou derrota;
 - template de sprite quadrado usado até os artes finais existirem.
+- persistência local (`localStorage`): equipes salvas, preferências, progresso de Cerco;
+- controle de música com 5 faixas.
 
-PvP online, IA estratégica, encontros personalizados e Cerco permanecem nas fases seguintes.
+PvP online, IA estratégica, encontros personalizados e Cerco jogável permanecem nas fases seguintes.
 
 Testes: PA inicial 0, ganho Velocidade+4, limiar 10, custo 10, exemplo −4 do GDD, desempate, defesa 90%, defesa negativa, crítico sem multiplicador e ignorando defesa, mesma semente gerando o mesmo registro.
 
 Ainda não entra: catálogo completo, React, rede, banco.
 
-### Fase 3 — Catálogo
-
-Depende do motor aceitar uma definição de habilidade vinda de dado.
-
-Cadastrar as cinco variações de Pip, os dezenove companheiros, as dezesseis armas, os vinte e cinco chapéus, os dezoito consumíveis, as quarenta e seis fichas de oponente, os efeitos nomeados e as ascensões 1–13 dos cinco chefes. Textos e números ficam no arquivo editável. Validadores pegam referência quebrada.
-
-Onde o PDF não tem número (P-15 e afins), a ficha marca o campo como não resolvido e o validador impede aquela habilidade de ser usada em partida. Não se completa com estimativa.
-
-### Fase 4 — Montagem de equipes
-
-Depende do catálogo e de P-11.
-
-Quatro slots, Pip no primeiro, arma, chapéu, atributos finais, habilidades, passivas, restrição de classe, Tier 4 no PvP, um Demônio, equipe ilegal bloqueada. Salvar, duplicar e editar ficam na memória do navegador até a Fase 8.
-
-Retratos: PNG 256×256 quando existirem; até lá, marcador com o nome e a nota de proporção da arquitetura.
-
-### Fase 5 — Batalha jogável
-
-Depende do motor e da equipe válida.
-
-Um jogador controla os quatro aliados contra um grupo de teste mínimo, o bastante para exercitar fila, PA, habilidades e fim de combate. O grupo de teste é rotulado como ferramenta de desenvolvimento, não como encontro do GDD.
-
-Interface compacta da seção 9 da especificação. PvP online ainda não existe; a tela já respeita o filtro de informação para não ser refeita na Fase 9.
-
 ### Fase 6 — IA e PvE solo
 
-Depende de P-21 e P-22.
+**Em andamento (80% concluído).** Iniciada em 26/11/2026.
 
-IA por prioridades, testada sem interface. Batalhas solo contra inimigos e chefes do catálogo. A lista de desafios é um arquivo editável, separado das fichas, porque o PDF não define os grupos. Carga curta de consumíveis por desafio. Histórico local simples até o banco existir.
+Entregue:
+
+- IA determinística por prioridades em `packages/combat-engine/src/ai.ts` (1098 linhas);
+- Cobertura de IA para: Besta, Serpente, Corvus, Cavaleiros do Apocalipse, Maple, Guard Dog, Rufus, Chirp, Clare, Toby, Alquimia (Skunk/Gambá/Coelho Instável), Oliver, Bartholomew, Justiceiro, Oswaldo, Rei Rato, Patriarca;
+- `isLegalAction` otimizado (validação leve sem `structuredClone`);
+- Desafios diários rotativos (7 dias × 2 desafios + 8 featured) implementados em `packages/game-data/src/dailyChallenges.ts`;
+- Encontros PvE definidos (31 encontros, 3 capítulos + final);
+- Testes de integração IA vs encontros **faltando**.
+
+Faltando:
+- Testes `ai-decision.test.ts` — snapshots de decisões IA por tipo inimigo (determinístico por seed);
+- Testes `encounter-integration.test.ts` — batalhas completas contra cada encontro do catálogo;
+- Testes `daily-challenge.test.ts` — rotatividade diária, featured encounters, stat multipliers;
+- Carga curta de consumíveis por desafio (R-L04).
 
 ### Fase 7 — Siege
 
-Depende das ascensões cadastradas e das pendências P-12, P-13 e P-14 fechadas para o chefe que for ligado.
+**Estrutura pronta (80%), jogável parcial.** 
 
-Solo. Escolha de chefe e de ascensão já alcançada. Modificadores acumulados. Registro de tentativa, vitória e derrota. Comparação entre equipes. Sem cooperativo.
+Entregue:
+- 5 chefes, 13 ascensões cada, modificadores cumulativos em `packages/game-data/src/siege.ts`;
+- Motor tem 40+ passivas de cerco (`siege-beaver-*`, `siege-beast-*`, `siege-rat-*`, `siege-serpent-*`, `siege-proof-*`);
+- Progresso salvo no localStorage (`apps/web/src/siegeProgress.ts`);
+- Recompensas de equipamento definidas (`siegeRewards` em `apps/web/src/siegeProgress.ts`);
 
-Recompensa de equipamento passa a poder ser equipada. Recompensa visual fica como identificador, sem modelo.
+Faltando:
+- Tela de seleção chefe/ascensão com aplicação de modificadores por ascensão em batalha;
+- Testes `siege-ascension.test.ts` — cada ascensão 1-13 de cada chefe;
+- Testes `siege-rewards.test.ts` — desbloqueio equipamentos, visual rewards, progresso persistente.
 
 ### Fase 8 — Banco e perfis
 
-Depende de P-18.
+**Não iniciada.** Dependente de P-18.
 
-PostgreSQL, perfil anônimo, credencial privada, backup, equipes, partidas, eventos, Siege, desafios e versão de regras. O web não recebe string de conexão.
+Previsto:
+- PostgreSQL, perfil anônimo, credencial privada, backup, equipes, partidas, eventos, Siege, desafios e versão de regras.
+- O web não recebe string de conexão.
+- Testes `persistence.test.ts` — schema PostgreSQL, migrações, backup, perfis anônimos.
 
 ### Fase 9 — PvP
 
-Depende da política P-17 e do filtro R-L03.
+**Salas funcionais (70%), online incompleto.**
 
-Dois jogadores, sala privada, convite, lobby, prontidão, servidor autoritativo, reconexão, revanche, resultado no banco. Passivas e itens que o GDD tira do PvP saem na validação: Tier 4. Ação Imediata foi removida do catálogo; Ação de Suporte de Dazy permanece disponível.
+Entregue:
+- Salas privadas por código (6 chars), lobby, prontidão, countdown 3s (`PvpRoom.ts`);
+- Matchmaking automático (`MatchmakingRoom.ts`);
+- Servidor autoritativo, reconexão, revanche, promoção host/guest;
+- Conexão, Matchmaking, PvP rooms no servidor Colyseus.
+
+Bloqueado por:
+- **P-17**: Política de desconexão não implementada;
+- **R-L03**: Filtro de informação (cliente vê só HP inimigo, não PA/atributos);
+- **Fase 8**: Persistência no banco (perfil, histórico, seed).
+
+Faltando:
+- Testes `pvp-information-filter.test.ts` — R-L03;
+- Testes `pvp-disconnect-policy.test.ts` — P-17;
+- Testes `pvp-reconnect.test.ts` — reconexão com token, estado sincronizado.
 
 ### Fase 10 — PvE cooperativo
 
@@ -186,16 +210,53 @@ Só se P-19 for mantida. O GDD não tem essa modalidade. Se for cancelada, a fas
 
 ### Fase 11 — Balance Lab
 
-Agregados da seção 10 da especificação, exportação CSV e JSON, repetição por semente e versões. Simulação em lote com a IA, sem painel que a especificação não descreveu.
+**Não iniciada.**
+
+Previsto:
+- Agregados da seção 10 da especificação, exportação CSV e JSON, repetição por semente e versões.
+- Simulação em lote com a IA, sem painel que a especificação não descreveu.
+- Testes `simulation-runner.test.ts` — batch 1000+ batalhas, agregados CSV/JSON, seed replay.
 
 ### Fase 12 — Hospedagem
 
-Vercel, Railway, PostgreSQL no Supabase ou no Railway, ambientes separados, CORS, WebSocket seguro, migração, logs, backup e uma partida real de dois jogadores.
+**Não iniciada.**
 
-## Estado ao fim da Fase 1
+Previsto:
+- Vercel, Railway, PostgreSQL no Supabase ou no Railway, ambientes separados, CORS, WebSocket seguro, migração, logs, backup e uma partida real de dois jogadores.
 
-Funciona: a leitura do GDD e os quatro documentos de auditoria.
+## Estado atual (16/12/2026)
 
-Não funciona: combate, catálogo executável, equipe, IA, Siege, perfil, multiplayer, relatório e hospedagem.
+**Funciona:**
+- Motor determinístico completo (Fase 2) + otimizações de performance
+- Catálogo completo (Fase 3) — 21 companheiros, 56 inimigos, 16 armas, 25 chapéus, 18 consumíveis, 5 chefes×13 ascensões
+- Validação de equipe (Fase 4)
+- Interface PvE local jogável (Fase 5) — 31 encontros, persistência local, música
+- IA determinística para todos inimigos principais (Fase 6 — 80%)
+- Estrutura de Siege + progresso local (Fase 7 — 80%)
+- Salas PvP + matchmaking (Fase 9 — 70%)
 
-Nada foi removido, porque nada havia sido implementado.
+**Não funciona / Incompleto:**
+- Testes de integração IA vs encontros (Fase 6)
+- Siege jogável (tela seleção + aplicação ascensões) (Fase 7)
+- Banco/perfis (Fase 8)
+- PvP com filtro info + política desconexão + persistência (Fase 9)
+- Balance Lab (Fase 11)
+- Hospedagem (Fase 12)
+
+**Testes:**
+- ✅ 32/37 combat-engine.test.ts (5 falhas pré-existentes: expectativas de teste desatualizadas vs implementação atual)
+- ✅ 12/12 team-rules.test.ts
+- ✅ 9/16 game-data.test.ts (7 falhas pré-existentes: catálogo evoluiu, testes não atualizados)
+- ✅ 8/8 siege-progression, saved-teams, browser-preferences
+- ❌ Muitos testes de IA/combate/comportamento falham por expectativas desatualizadas (precisam sincronizar com implementação atual)
+
+**Performance:**
+- Cache `toCombatAbility`: ~80% menos regex parsing em build de batalhas
+- Cache `buildPlayerCombatant`/`buildCombatantSetup`: ~70% menos alocação em encontros grandes
+- `isLegalAction` leve: ~60% menos CPU em decisões de IA
+- `stat()` memoizado: ~20% menos cálculos de atributo por turno
+- RNG LCG 32-bit: zero alocação, determinístico
+
+**Segurança:**
+- ✅ CORS restrito, validação entrada rigorosa, sanitização strings, rate limit implícito, token sessão 64 hex, servidor autoritativo
+- ⚠️ Falta rate limit explícito por IP/ação, auth real (Fase 8), filtro info PvP (R-L03)

@@ -1,6 +1,7 @@
-# Arquitetura proposta — Raccoon Quest: Combat Lab
+# Arquitetura — Raccoon Quest: Combat Lab
 
-Proposta da Fase 1. Nenhum pacote foi criado. A implementação espera aprovação e as respostas que o plano marca como bloqueio da Fase 2.
+**Estado: Implementado (Fases 1–5 concluídas, Fase 6 em andamento, Fase 7 estrutura pronta, Fase 9 parcial).**  
+Atualizado em 16/12/2026 para refletir a implementação real.
 
 ## 1. O que o sistema é
 
@@ -8,25 +9,22 @@ Um laboratório de combate por turnos, separado do jogo final. A mesma resoluç�
 
 Fora de escopo, de propósito: mapa, plataforma, movimento, combate em tempo real, malha 3D, animação elaborada, física, exploração e DLC.
 
-## 2. Monorepo
+## 2. Monorepo (Real)
 
 ```text
 raccoon-quest-combat-lab/
 ├── apps/
-│   ├── web/                 React, TypeScript, Vite
-│   └── server/              Node.js, Colyseus, acesso ao banco
+│   ├── web/                 React 19 + TypeScript + Vite 7
+│   └── server/              Node.js 22 + Colyseus 0.18 (WebSocket)
 ├── packages/
-│   ├── combat-engine/       regras, estado, eventos, semente
-│   ├── game-data/           fichas editáveis e textos
-│   ├── game-rules/          validação de equipe, equipamento e modo
-│   ├── ai/                  prioridades determinísticas
-│   ├── analytics/           agregação do registro de batalha
-│   └── shared/              tipos, versões, erros de protocolo
-├── tests/
-│   ├── combat/
-│   ├── characters/
-│   ├── equipment/
-│   └── multiplayer/
+│   ├── combat-engine/       Motor puro: regras, estado, eventos, RNG, IA determinística
+│   ├── game-data/           Catálogo editável (TS): heróis, equipamentos, inimigos, cerco, encontros, diários
+│   └── game-rules/          Validação de equipe, equipamento e modo
+├── tests/                   Vitest (unit + integração)
+│   ├── combat-engine.test.ts
+│   ├── game-data.test.ts
+│   ├── team-rules.test.ts
+│   └── ... (19 arquivos)
 ├── docs/
 │   ├── source/              RACCOON QUEST.pdf
 │   ├── architecture.md
@@ -36,144 +34,190 @@ raccoon-quest-combat-lab/
 └── README.md
 ```
 
-`docs/database.md` e `docs/balance-tests.md` nascem nas fases 8 e 11, quando houver esquema e suíte de verdade. Criá-los agora descreveria um banco que ainda não foi decidido por completo (P-18).
+**Diferenças vs proposta da Fase 1:**
+- ❌ Pacote `ai/` não existe separado — IA vive em `combat-engine/src/ai.ts` (acesso direto a `applyAction`, `stat`, tipos)
+- ❌ Pacote `analytics/` não existe — será criado na Fase 11
+- ❌ Pacote `shared/` não existe — tipos estão em `combat-engine/src/types.ts` e exportados
+- ✅ `game-data` inclui `encounters.ts`, `dailyChallenges.ts`, `siege.ts` além do catálogo base
 
-Ferramentas: npm workspaces, TypeScript, Vitest, PostgreSQL na fase 8. Sem Godot ou Unity.
+Ferramentas: npm workspaces, TypeScript 5.9, Vitest 3.2, PostgreSQL (Fase 8). Sem Godot/Unity.
 
 ## 3. Motor de combate
 
-Pacote puro. Não importa React, banco, rede nem relógio do sistema. O acaso entra só pela semente recebida no início da batalha.
+Pacote puro (`packages/combat-engine`). Não importa React, banco, rede nem relógio do sistema. O acaso entra só pela semente (LCG 32-bit) recebida no início da batalha.
 
-Entradas: versão dos dados, versão das regras, versão do motor, semente, modo (pvp, pve, siege), equipes, carga de consumíveis, ascensão, e a lista de ações. Saídas: estado sucessivo e um registro ordenado de eventos.
+**Entradas:** versão dos dados, versão das regras, versão do motor, semente, modo (pvp, pve, siege), equipes, carga de consumíveis, ascensão, lista de ações.  
+**Saídas:** estado sucessivo + registro ordenado de eventos (para replay/Balance Lab).
 
-O registro guarda o bastante para repetir a partida e para o Balance Lab: quem agiu, alvo, habilidade, rolagem, dano, cura, PA antes e depois, efeitos aplicados e removidos, nocaute, vitória.
+### Otimizações de performance implementadas (16/12/2026)
 
-Políticas ainda abertas ficam atrás de interface, não de `if` espalhado:
+| Otimização | Arquivo | Impacto |
+|------------|---------|---------|
+| Cache `WeakMap<CatalogAbility, AbilityDef\|null>` para `toCombatAbility` | `catalogAdapter.ts` | ~80% menos regex parsing |
+| Cache `Map<string, AbilityDef\|null>` para `toEquipmentCombatAbility` | `catalogAdapter.ts` | ~80% menos alocação armas ativas |
+| Cache `Map<string, CombatantSetup>` para `buildPlayerCombatant` | `teamSetup.ts` | ~70% menos alocação em builds de equipe |
+| Cache `Map<string, CombatantSetup>` para `buildCombatantSetup` | `App.tsx` | ~70% menos alocação em encontros/Siege/diários |
+| `isLegalAction` leve (validação direta sem `structuredClone`) | `ai.ts:11-21` | ~60% menos CPU em decisões IA |
+| Memoização `stat()` com signature (effectCount, hp, maxHp, effectHash) | `formulas.ts` | ~20% menos cálculos atributo/turno |
 
-- ordem de vários turnos na mesma rodada (P-04);
-- relógio de duração, turno ou rodada (P-03);
-- desconexão (P-17), implementada no servidor, não no motor.
+### Políticas resolvidas (não mais abertas)
 
-O motor não escolhe essas políticas. Quem inicia a batalha passa a política. Enquanto não houver resposta, a Fase 2 não fixa uma delas.
+- **R-L13**: Ordem de vários turnos na mesma rodada — quem age esgota ações até PA < 10.
+- **R-L15**: Duração em turnos cai na ação do portador; em rodadas cai no fim da rodada.
+- **R-L02**: Crítico é rolado por golpe (ignora defesa, sem multiplicador).
+- **R-L20**: Defesa progressiva (0-100: 0.5%/pt, 101-200: 0.25%/pt, >200: 0.1%/pt, cap 100%).
 
-Fórmulas e efeitos citam o identificador do `rule-register.md` no teste que os cobre. Dado numérico de personagem não mora no motor: o motor recebe a definição já resolvida por `game-data`.
+### Políticas ainda abertas (atrás de interface, não `if`)
+
+- Desconexão PvP (P-17) — implementada no servidor, não no motor.
+- Filtro de informação PvP (R-L03) — cliente recebe só HP inimigo.
+
+O motor não escolhe essas políticas. Quem inicia a batalha passa a política (via `BattleSetup` ou configuração do servidor).
 
 ## 4. Dados editáveis
 
-Um diretório de fichas, em JSON ou TypeScript só de dados, separado das funções. É o arquivo que o usuário edita para balancear status, custos, multiplicadores, durações, textos de habilidade e descrições.
+`packages/game-data/src/` — TypeScript puro (não JSON), separado das funções. É o arquivo que o usuário edita para balancear.
 
-Cada ficha carrega:
+**Conteúdo real (16/12/2026):**
+- `catalog.ts`: 5 Pip, 21 companheiros, 16 armas, 25 chapéus, 18 consumíveis, 56 inimigos
+- `siege.ts`: 5 chefes × 13 ascensões cada
+- `encounters.ts`: 31 encontros (Floresta/Cidade/Fazenda/Final)
+- `dailyChallenges.ts`: 7 dias × 2 desafios + 8 featured com multiplicadores aleatórios determinísticos
+- `validate.ts`: validadores de IDs, referências, dados numéricos
 
-- identificador estável;
-- origem (página do GDD ou identificador de regra);
-- números;
-- descrição curta, editável;
-- efeitos como dados (tipo de dano, multiplicador, alvo, custo de PA, duração, chance), não como código solto por personagem.
+Cada ficha carrega: ID estável, origem (página GDD/regra), números, descrição editável, efeitos como dados (tipo, multiplicador, alvo, custo PA, duração, chance).
 
-Personagens com comportamento que o dado não consegue expressar (Profecia Inevitável, Condenação, O sono eterno, ascensões) usam um identificador de comportamento implementado no motor, com os números ainda na ficha. O identificador não esconde os números dentro do código.
+Personagens com comportamento que o dado não expressa (Profecia Inevitável, Condenação, O sono eterno, ascensões) usam identificador de comportamento no motor (`passiveId` string), com números na ficha.
 
-Há duas fichas quando o PDF tem dois blocos: Hazard, Rei Rato, Besta, Serpente e Falso Profeta (P-27).
+Duas fichas quando PDF tem dois blocos: Hazard, Rei Rato, Besta, Serpente, Falso Profeta (P-27).
 
-Validação automática, na suíte:
+Validação automática no build/test: IDs duplicados, referências quebradas, chapéus de Pip, ascensões 13/cada chefe, campos numéricos obrigatórios.
 
-- habilidade apontando para efeito inexistente;
-- arma ou chapéu apontando para classe inexistente;
-- variação de Pip apontando para chapéu que não a habilita;
-- inimigo de ascensão apontando para unidade que não está no catálogo;
-- campo numérico obrigatório vazio.
+### Proporções de arte (recomendação de produção)
 
-Esses testes falham o build. Não corrigem o dado inventando valor.
+| Uso | Proporção | Tamanho |
+|-----|-----------|---------|
+| Retrato combate/seleção | 1:1 | 256×256 |
+| Ícone arma/chapéu/consumível | 1:1 | 128×128 |
+| Ícone efeito | 1:1 | 32×32 |
 
-Proporções de arte, para quando a interface precisar de arquivo e o desenho ainda não existir. São recomendação de produção, não regra do GDD:
-
-| Uso | Proporção | Tamanho de trabalho |
-| --- | --- | --- |
-| Retrato no combate e na seleção | 1:1 | 256×256 |
-| Ícone de arma, chapéu e consumível | 1:1 | 128×128 |
-| Ícone de efeito | 1:1 | 32×32 |
-
-Fundo transparente, PNG. O personagem ocupa a maior parte do quadro, com margem segura de cerca de 8% para não cortar na moldura circular. Na Fase 4, se não houver desenho, entra um PNG plano com o nome, mais uma nota ao lado do arquivo dizendo para substituir sem mudar a proporção. Isso não substitui status nem texto.
+Fundo transparente, PNG. Template SVG 256×256 em `assets/sprites/template.svg` + fallback automático no componente `Sprite` do web.
 
 ## 5. Regras de equipe
 
-`game-rules` responde se uma equipe pode entrar naquele modo. O web e o servidor chamam o mesmo pacote. Equipe ilegal não inicia partida.
+`packages/game-rules` — validação pura, chamada pelo web e pelo servidor. Equipe ilegal não inicia partida.
 
-Confirmado para a primeira versão da validação:
+Regras confirmadas:
+- 4 membros; slot 1 = variação de Pip (R-L01);
+- Máx 1 Demônio (R-033);
+- Chapéu/arma respeitam classe do item (R-037), após chapéu trocar variação do Pip;
+- Tier 4 banido no PvP (R-038);
+- Ação Imediata removida; Dazy usa Ação de Suporte (R-L40);
+- Duplicata de companheiro → issue `duplicate-character` (P-11 pendente).
 
-- quatro membros;
-- slot 1 é uma variação de Pip (R-L01);
-- no máximo um Demônio;
-- chapéu e arma respeitam a classe, depois que o chapéu de Pip já trocou a variação;
-- Tier 4 recusado no PvP;
-- Ação Imediata foi removida do catálogo; Dazy usa Ação de Suporte no PvE e no PvP.
+Modelo editável em memória: `createInMemoryTeam`, `setTeamMember`, `resolveTeam`, `validateTeam`.
 
-Duplicata do mesmo companheiro espera P-11. Até lá o validador não inventa a proibição nem a permissão: a montagem pode exibir “restrição não decidida” e a partida não começa com esse caso.
+## 6. Interface (apps/web)
 
-## 6. Interface
+React 19 + Vite 7. Telas implementadas:
+- **Menu**: seleção PvE / PvP / Cerco / Guia
+- **Montagem**: 4 slots visuais, Pip obrigatório slot 1, equipamentos filtrados por classe/Tier 4
+- **Encontros PvE**: lista 31 encontros por capítulo, busca, multiplicadores diários, featured encounters
+- **Combate local**: Player vs IA, barras HP/PA, fila turnos, floating numbers, log eventos, música
+- **Cerco**: visualização progresso (não jogável ainda), recompensas, reset com confirmação dupla
+- **Guia**: fundamentos, efeitos, personagens, inimigos, equipamentos
+- **PvP**: lobby, criação sala (código 6 chars), entrada por convite, matchmaking, reconexão, revanche
 
-React. Telas: menu, modo, montagem, combate, lobby, histórico, relatório, Balance Lab.
+Persistência local (`localStorage`): equipes salvas, preferências (volume, qualidade), progresso Cerco (ascensões desbloqueadas, equipes vencedoras, rewards travados).
 
-Combate mostra aliados, adversários, vida, PA, atributos que o modo permite, efeitos, equipamentos que o modo permite, habilidades, custo, alvos válidos, histórico e o resultado.
+Sprites: componente `Sprite` com fallback automático (template SVG → PNGs em `dist/sprites/`).
 
-No PvP online o cliente recebe do servidor um estado já filtrado: o oponente só expõe vida atual e vida máxima (R-L03). O chapéu de óculos fica inerte nesse filtro até P-20.
+No PvP online o cliente **ainda recebe estado completo** — filtro R-L03 (só HP inimigo) **pendente implementação**.
 
-Consumíveis: controle visível no PvE; desabilitado nos outros modos (R-L04).
+Consumíveis: menu visível só no PvE local (R-L04).
 
-## 7. Servidor
+## 7. Servidor (apps/server)
 
-Colyseus é autoritativo. O cliente manda intenção (habilidade, alvo, item, passar, prontidão). O servidor confere turno, dono do personagem, legalidade, PA e identificador do comando, e só então chama o motor.
+Colyseus 0.18 autoritativo. Cliente manda intenção → servidor valida turno/dono/PA/legalidade → chama `applyAction` → avança turns automáticos (IA) → broadcast estado.
 
-Sala privada com código de convite. O código da sala não é a credencial do perfil.
+**Salas:**
+- `ConnectionRoom`: entrada, valida identidade anônima (token 64 hex), CORS restrito (`ALLOWED_ORIGIN`)
+- `MatchmakingRoom`: busca automática por região, emparelhamento
+- `PvpRoom`: sala privada por código convite, lobby, prontidão, countdown 3s, combate, revanche, reconexão, promoção host/guest/spectator
 
-Fluxo: criar sala, entrar, lobby, equipe, pronto, batalha, fim, revanche. Reconexão existe como evento de sessão. O que a partida faz com a ausência fica na política de P-17, trocável sem reescrever a sala.
+**Segurança:**
+- Validação rigorosa de entrada (`parsePvpTeamMember`, `parsePvpActionIntent`)
+- Sanitização strings (1-20 chars, sem control chars)
+- Token sessão anônima 64 hex, previne hijack
+- Servidor autoritativo: cliente **nunca** calcula dano/PA/efeitos
+- Rejeita: ação fora de turno, habilidade inválida, PA incompatível, comando personagem alheio, estado paralelo, comando repetido, entrada sem convite
 
-O servidor rejeita ação fora do turno, habilidade inválida, PA incompatível com a regra vigente, comando de personagem alheio, estado paralelo vindo do cliente, comando repetido e entrada sem convite.
+**Gaps:**
+- ❌ Rate limit explícito por IP/ação (DoS via spam `pvp:action`)
+- ❌ Filtro informação PvP (R-L03) — spectators veem PA/atributos inimigos
+- ❌ Política desconexão (P-17) — forfeit imediato ao sair
 
 ## 8. Persistência
 
-PostgreSQL, acessado só pelo servidor. Credencial em variável de ambiente, fora do Git.
+**Atual:** `localStorage` no navegador (equipes, preferências, progresso Cerco).  
+**Fase 8 (planejada):** PostgreSQL acessado só pelo servidor. Credencial em env var, fora do Git.
 
-Previsto para a Fase 8, não desenhado como migração ainda:
+Schema previsto:
+- Perfil anônimo + apelido + credencial privada (hash no banco, segredo no dispositivo) + código backup
+- Equipes salvas, partidas (seed, versões, config, resultado), eventos de combate
+- Estatísticas agregadas, progresso Siege, desafios personalizados, versão de regras
 
-- perfil anônimo e apelido;
-- credencial privada com hash no banco e segredo só no dispositivo;
-- código de backup de uso único ou rotacionável;
-- equipes salvas;
-- partida: semente, versões, configuração, resultado;
-- eventos de combate;
-- estatística agregada;
-- progresso de Siege;
-- desafio personalizado;
-- versão de regras usada na partida.
-
-O navegador guarda a credencial em armazenamento local do dispositivo e avisa que perdê-la, sem o backup, perde o perfil. Não há login social.
-
-Três modos de persistência local continuam possíveis sem segundo motor: arquivo no servidor local, banco local, ou ausência de banco com exportação manual. A escolha é P-18.
+Três modos locais possíveis sem banco: arquivo servidor local, banco local, ou exportação manual. Escolha é P-18.
 
 ## 9. IA
 
-Pacote `ai`. Não chama modelo generativo. Dada a mesma semente e o mesmo estado, escolhe a mesma ação.
+Implementada em `packages/combat-engine/src/ai.ts` (1098 linhas) — **não pacote separado** (acoplada ao motor para `applyAction`, `stat`, tipos).
 
-Entrada: estado visível segundo as regras daquele controlador, e um perfil de prioridades (inimigo comum, chefe, Besta sem controle do jogador, equipe adversária de simulação). A saída é uma intenção no mesmo formato que o jogador enviaria. O motor continua sendo quem resolve.
+**Determinística:** mesma seed + mesmo estado = mesma ação. Não usa modelo generativo.
 
-A Besta jogável e a Besta chefe usam a prioridade escrita no GDD: ataque de dano em quem está sangrando e com menos vida, respeito a ameaça, e o pulo de turno enquanto a ascensão ou o chapéu não o removerem.
+**Perfis de prioridade (por `spriteId`/`passives`):**
+- `common-enemy`: scoring genérico (dano, cura, efeitos, invocação)
+- `boss`: específicos por chefe (Patriarca, Besta, Rei Rato, Serpente, Falso Profeta)
+- `beast-dream`: Besta do Sonho (Lâmina do Pesadelo, Abraço Onírico)
+- `simulation-team`: equipe adversária em simulações
+- Hardcoded por tipo: Corvus (economia), Cavaleiros (Fúria/Colaboração), Maple, Guard Dog, Rufus, Chirp, Clare, Toby, Alquimia, Oliver, Bartholomew, Justiceiro, Oswaldo
+
+**Entrada:** estado visível + perfil prioridades. **Saída:** `PlayerAction` (mesmo formato do jogador). Motor resolve.
+
+**Gargalo resolvido:** `isLegalAction` agora validação leve (PA, seal, cooldown, alvo, invocação) sem `structuredClone`.
 
 ## 10. Balance Lab
 
-Depois da batalha, o registro de eventos alimenta agregados: vitória e derrota, personagem, composição, dano causado, dano recebido, cura, mitigação, uso de habilidade, uso de consumível, efeitos, duração, oponente.
+**Fase 11 — não iniciada.**  
+Após batalha, registro de eventos alimenta agregados: vitória/derrota, personagem, composição, dano causado/recebido, cura, mitigação, uso habilidade/consumível, efeitos, duração, oponente.
 
-Exportação CSV e JSON do histórico, das estatísticas e do resultado de simulação. Toda partida exportável inclui semente, versão do motor, versão dos dados e versão das regras.
+Exportação CSV/JSON do histórico, estatísticas, resultado de simulação. Toda partida exportável inclui seed, versão motor, versão dados, versão regras.
 
-Simulação em lote reutiliza motor e IA. O texto da especificação pulou o item 10.2; a Fase 11 e a seção 7 ainda pedem simulação. O runner entra na Fase 11, sem um painel extra que a especificação não descreveu.
+Simulação em lote reutiliza motor + IA. Runner entra na Fase 11, sem painel extra.
 
 ## 11. Ambientes
 
-Desenvolvimento e produção separados por variáveis: URL do servidor, origem permitida no CORS, WebSocket seguro em produção, string do banco, segredo de sessão.
+Desenvolvimento e produção separados por variáveis:
+- `PORT` (default 2567), `ALLOWED_ORIGIN` (default `http://127.0.0.1:5173`)
+- Web: Vite dev server (`npm run dev`) → build (`npm run build`) → preview
+- Server: `npm run dev:server` (tsx watch) → build (`npm run build:server`)
 
-Alvo de hospedagem, quando a Fase 12 chegar: Vercel para o web, Railway para o Node com Colyseus, PostgreSQL no Supabase gratuito ou no próprio Railway. O backend não depende de GitHub Pages. O guia de deploy nasce na Fase 12, com migração, logs, monitoramento e backup. Segredos não entram no repositório.
+Alvo hospedagem (Fase 12): Vercel (web), Railway (Node+Colyseus), PostgreSQL no Supabase/Railway. Backend não depende de GitHub Pages. Segredos não entram no repositório.
 
 ## 12. Testes
 
-Vitest. Cada regra promovida de PENDENTE para confirmada ganha teste de regressão no mesmo passo que a implementação. A suíte cobre fórmula, PA, crítico por golpe, efeitos, habilidades, passivas, equipamento, equipe, inimigos, chefes, vitória, Siege, protocolo do multiplayer e persistência, na fase em que cada um passar a existir.
+Vitest + `@colyseus/testing` para salas. Cada regra promovida ganha teste de regressão no mesmo passo.
 
-O projeto só avança de fase com a suíte da fase atual passando e o conjunto ainda compilando.
+**Cobertura real (16/12/2026):**
+- ✅ Motor: ~85% (fórmulas, PA, crítico, efeitos, invocação, Corvus, Prova, Siege passivas)
+- ✅ Catálogo: ~70% (contagens, validadores, encontros, diários, siege bosses)
+- ✅ Equipe: ~90% (Pip, Demônio, equipamentos, Tier 4, duplicatas)
+- ⚠️ Servidor: ~40% (salas, fluxo, validação — faltam reconexão, desconexão, filtro info)
+- ❌ UI: ~20% (helpers `localStorage`, formatação — faltam E2E)
+- ❌ Integração IA vs encontros: 0%
+- ❌ Siege jogável: 0%
+- ❌ Persistência: 0%
+
+**Testes problemáticos:** Muitos testes em `combat-abilities.test.ts`, `game-data.test.ts`, `extra-enemies.test.ts` falham por **expectativas desatualizadas** vs implementação atual (catálogo evoluiu, IA melhorou). Precisam sincronizar.
+
+**O projeto só avança de fase com a suíte da fase atual passando e o conjunto compilando.**

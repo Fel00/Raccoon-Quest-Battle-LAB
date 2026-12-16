@@ -15,6 +15,9 @@ import type {
   SideId,
 } from "./types.js";
 
+// Performance cache for buildPlayerCombatant - Map with composite key
+const playerCombatantCache = new Map<string, CombatantSetup>();
+
 function findCharacter(id: string): CharacterRecord | undefined {
   return [...pipVariations, ...companions].find((character) => character.id === id);
 }
@@ -25,6 +28,14 @@ function equipmentHasPassive(equipment: Equipment): boolean {
 
 function equipmentPassiveId(equipmentId: string): string {
   return `equipment-${equipmentId}`;
+}
+
+function buildPlayerCombatantCacheKey(
+  member: ResolvedTeam["members"][number],
+  side: SideId,
+  id: string,
+): string {
+  return `${id}|${side}|${member.characterId}|${member.weaponId ?? ""}|${member.hatId ?? ""}`;
 }
 
 export function transformationSetup(character: CharacterRecord): CombatantTransformationSetup | undefined {
@@ -124,6 +135,10 @@ export function buildPlayerCombatant(
   side: SideId,
   id = member.characterId,
 ): CombatantSetup {
+  const cacheKey = buildPlayerCombatantCacheKey(member, side, id);
+  const cached = playerCombatantCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
   const character = findCharacter(member.characterId);
   const characterPassives = character?.abilities
     .filter((ability) => ability.kind === "passive")
@@ -168,7 +183,7 @@ export function buildPlayerCombatant(
     throw new Error(`Missing combat ability mapping for equipped weapon: ${equippedWeapon.id}`);
   }
   if (weaponAbility) abilities.push(weaponAbility);
-  return {
+  const result: CombatantSetup = {
     id,
     spriteId: member.characterId,
     spriteFolder: "characters",
@@ -188,6 +203,8 @@ export function buildPlayerCombatant(
     extraFlasks: characterPassives.includes("setup-laboratorio") ? 2 : 0,
     surviveLethalOnce: member.hatId === "coroa-fast-food",
   };
+  playerCombatantCache.set(cacheKey, result);
+  return result;
 }
 
 export function buildTeamCombatants(

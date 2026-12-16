@@ -1,11 +1,51 @@
 import type { CombatantState, StatName } from "./types.js";
 
+// Simple memoization cache for stat() - keyed by combatant identity + stat name + effect count + hp/maxHp
+// This avoids recomputing when the combatant's relevant state hasn't changed
+const statCache = new WeakMap<CombatantState, Map<StatName, { value: number; effectCount: number; hp: number; maxHp: number; effectHash: number }>>();
+
+function getStatCacheSignature(combatant: CombatantState): { effectCount: number; hp: number; maxHp: number; effectHash: number } {
+  // Hash of effect kinds + stat + amount + sourceId to detect effect replacements without count change
+  let effectHash = 0;
+  for (const effect of combatant.effects) {
+    effectHash = (effectHash * 31 + effect.kind.length) ^ effect.kind.charCodeAt(0);
+    if (effect.stat) {
+      effectHash = (effectHash * 31 + effect.stat.length) ^ effect.stat.charCodeAt(0);
+    }
+    effectHash ^= (effect.amount ?? 0) * 17;
+    if (effect.sourceId) {
+      for (let i = 0; i < effect.sourceId.length; i++) {
+        effectHash = (effectHash * 31) ^ effect.sourceId.charCodeAt(i);
+      }
+    }
+  }
+  return {
+    effectCount: combatant.effects.length,
+    hp: combatant.hp,
+    maxHp: combatant.maxHp,
+    effectHash,
+  };
+}
+
 /** R-L17. Sem teto e sem piso. */
 export function paGain(speed: number): number {
   return Math.floor(speed) + 4;
 }
 
 export function stat(combatant: CombatantState, name: StatName): number {
+  // Check cache
+  let combatantCache = statCache.get(combatant);
+  const signature = getStatCacheSignature(combatant);
+  if (combatantCache) {
+    const cached = combatantCache.get(name);
+    if (cached && cached.effectCount === signature.effectCount && cached.hp === signature.hp && cached.maxHp === signature.maxHp && cached.effectHash === signature.effectHash) {
+      return cached.value;
+    }
+  } else {
+    combatantCache = new Map();
+    statCache.set(combatant, combatantCache);
+  }
+
   const base = combatant.base[name];
   const modifiers = combatant.effects.filter((effect) =>
     (effect.kind === "stat" || (effect.kind === "corrosion" && name === "defense"))
@@ -45,7 +85,20 @@ export function stat(combatant: CombatantState, name: StatName): number {
     : 0;
   const result = base + flat + base * (percent + plaguePercent) / 100
     + furyBonus + beaverCrownBonus + speedScaling + threatCritBonus;
-  return name === "speed" ? Math.floor(result) : result;
+  const finalValue = name === "speed" ? Math.floor(result) : result;
+
+  // Store in cache
+  combatantCache.set(name, { value: finalValue, ...signature });
+  return finalValue;
+}
+
+// Export for cache invalidation if needed
+export function clearStatCache(combatant?: CombatantState): void {
+  if (combatant) {
+    statCache.delete(combatant);
+  } else {
+    // Can't easily clear WeakMap entirely, but individual entries will be GC'd
+  }
 }
 
 /**

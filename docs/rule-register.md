@@ -52,6 +52,23 @@ Regras do laboratório que não estão no GDD, ou que a especificação do proje
 | R-L25 | Prova é um contador compartilhado pela batalha: após a primeira rodada, aumenta uma vez por rodada enquanto houver ao menos um combatente vivo com uma passiva que usa Prova. Múltiplos usuários não aceleram a contagem. | Usuário, 28/11/2026. |
 | R-L26 | Provação Menor triplica permanentemente o dano ao chegar a 5; Provação Média concede +5 Ataque e Defesa por acúmulo até 5 e cura totalmente nesse limite; Proteção do Profeta reduz Ataque e Imaginação dos oponentes em 13 ao chegar a 5; Profecia Inevitável derrota os oponentes no próximo turno do profeta após chegar a 13. | Descrições das passivas NPC e jogável no catálogo. |
 | R-L27 | Canto do Coral de Clare tem 50% de chance de atordoar cada alvo da classe Demônio atingido. Caçador de Demônios de Rufus dobra o dano dele contra alvos da classe Demônio. | Usuário, 14/12/2026. |
+| R-L28 | Corvus Crown: ao atingir 100 Gemas + 100 Moedas, stats dobram permanentemente (HP×1.5, Atq×1.5, Ima×2, Def×1.5, Vel×2). | Código: `applyMarketCrown` em `index.ts:188-202`. |
+| R-L29 | Corvus Offer Spear: 5+ Gemas → 6 golpes extras 0.2x; Crown + 50/50 → auto-target 1.2x área. | Código: `lanca-da-oferta` em `catalogAdapter.ts:89-93`. |
+| R-L30 | Corvus Braço da Demanda: 10+ Moedas → cura equipe 3×0.3x Ima; se alvo é funcionário → Promoção (+6 Vel perm) + 8×0.1x cura. | Código: `braco-da-demanda` em `catalogAdapter.ts:94-98`. |
+| R-L31 | Contratação: 10+ Gemas+Moedas → invoca Gerente (5 Gemas/turno) + Contador (troca recurso maior por 10 do menor). | Código: `contratacao` em `catalogAdapter.ts:95-98`. |
+| R-L32 | Besta do Sonho: invocada por Manifestar Sonho, dura 2 turnos, 1 por lado (2 na A3 Siege). | Código: `dreamBeastSummon` em `teamSetup.ts:93-120`. |
+| R-L33 | Barricada de Troncos: 100 HP (40/80 Def em Siege A3/A7), Ameaça, 0 velocidade. | Código: `barricada-troncos` em `catalogAdapter.ts:541` + `buildSiegeCombatants`. |
+| R-L34 | Prova compartilhada: +1/rodada após 1ª se houver passiva de Prova viva; múltiplos usuários não aceleram. | Código: `startRound` em `index.ts:1086-1090` (R-L25 confirmado). |
+| R-L35 | Provação Menor: aos 5 acúmulos → dano triplica permanente. | Código: `startRound` em `index.ts:1123-1126`. |
+| R-L36 | Provação Média: ciclos de 5 → +5 Atq/Def; no 5º → cura total + reset bônus. | Código: `startRound` em `index.ts:1098-1122`. |
+| R-L37 | Proteção do Profeta: pares → -13 Ima oponentes; ímpares → -13 Atq oponentes. | Código: `startRound` em `index.ts:1127-1149`. |
+| R-L38 | Profecia Inevitável (Falso Profeta): aos 13 acúmulos → derrota oponentes no próximo turno do profeta. | Código: `resolveProphecy` em `index.ts:58-76`. |
+| R-L39 | Rígido (Louise): 1×/combate, golpe fatal → 20% HP + imunidade dano até fim do próximo turno. | Código: `applyDefenses` em `index.ts:1322-1330` (atualizado 15/12/2026). |
+| R-L40 | Coroa Fast-Food: 1×/combate, dano letal → 1 HP + Escondido 1 rodada. | Código: `applyDefenses` em `index.ts:1322-1330`. |
+| R-L41 | Morte do Submundo (Rei Rato): revive 50% HP + 2 Guardas; Siege A10 → revive 75%. | Código: `applyDefenses` em `index.ts:1322-1330`. |
+| R-L42 | Escondido: não pode ganhar 2 rodadas seguidas (controlado por `lastHiddenGainRound`/`lastHiddenExitRound`). | Código: `index.ts:858-902` (testes confirmam). |
+| R-L43 | Atordoamento imunidade 1 rodada após sofrer (R-L24). | Código: `lastStunnedRound` em `CombatantState` + validação em `ai.ts:805-813`. |
+| R-L44 | Cache de performance: `toCombatAbility` (WeakMap), `toEquipmentCombatAbility` (Map), `buildPlayerCombatant` (Map), `buildCombatantSetup` (Map), `stat()` memoizado (WeakMap com signature), `isLegalAction` leve (sem structuredClone). | Implementado 16/12/2026. |
 
 ---
 
