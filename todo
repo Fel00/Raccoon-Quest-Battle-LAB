@@ -1,10 +1,8 @@
-idps 4 + 1
+idps 5 + 1
 fdps 5 + 1
 tank 5 + 1
 heal 4 + 1
 buffer/debuffer 2 + 1
-
-() Fazer Toby um healer futuramente
 
 # Planos Futuros #
 

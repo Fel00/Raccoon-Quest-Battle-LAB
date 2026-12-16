@@ -1598,7 +1598,7 @@ function applyInstabilityReaction(
   for (const instance of damageInstances) {
     for (const target of instance.targets) {
       const defense = target.effects.some((effect) => effect.kind === "imagination-defense")
-        ? fieldStat(state, target, "imagination")
+        ? fieldStat(state, target, "imagination") + fieldStat(state, target, "defense")
         : fieldStat(state, target, "defense");
       let damage = strikeDamage(
         fieldStat(state, actor, ability.powerStat ?? "imagination"),
@@ -3394,7 +3394,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             ...target.effects
               .filter((effect) => effect.kind === "evasion")
               .map((effect) => (effect.amount ?? 0) / 100),
-            ability.target === "enemies" && hasEquipment(target, "lenco-pescoco") ? 0.4 : 0,
+            ability.power !== undefined && hasEquipment(target, "lenco-pescoco") ? 0.4 : 0,
             ability.power !== undefined && targets.length === 1
               && hasEquipment(target, "escorredor-macarrao")
               && target.effects.some((effect) => effect.kind === "threat") ? 0.1 : 0,
@@ -3533,7 +3533,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               ? fieldStat(state, actor, "attack") + fieldStat(state, actor, "imagination")
               : fieldStat(state, actor, ability.powerStat ?? (hitPower === "physical" ? "attack" : "imagination"));
           const defense = target.effects.some((effect) => effect.kind === "imagination-defense")
-            ? fieldStat(state, target, "imagination")
+            ? fieldStat(state, target, "imagination") + fieldStat(state, target, "defense")
             : fieldStat(state, target, "defense");
           const axeReduction = hitPower === "physical"
             ? target.effects
@@ -4121,6 +4121,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         const multiplier = ability.heal.multiplier ?? 0;
         const healAmount = (ability.heal.flat ?? 0)
           + (baseStat ? fieldStat(state, actor, baseStat) * multiplier : 0)
+          + (ability.heal.targetStat ? fieldStat(state, target, ability.heal.targetStat) * multiplier : 0)
           + (ability.heal.ownerStat && owner
             ? fieldStat(state, owner, ability.heal.ownerStat) * multiplier
             : 0);

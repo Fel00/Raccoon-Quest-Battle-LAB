@@ -1,8 +1,8 @@
 /** Versão do motor. Muda quando a resolução de uma regra muda. */
-export const ENGINE_VERSION = "0.2.2";
+export const ENGINE_VERSION = "0.2.3";
 
 /** Conjunto de decisões do registro usadas por este motor. */
-export const RULES_VERSION = "2026-12-15";
+export const RULES_VERSION = "2026-12-16";
 
 export type SideId = "a" | "b";
 
@@ -91,6 +91,7 @@ export interface AbilityDef {
   heal?: {
     flat?: number;
     stat?: "attack" | "imagination" | "defense" | "speed";
+    targetStat?: "attack" | "imagination" | "defense" | "speed";
     ownerStat?: "attack" | "imagination" | "defense" | "speed";
     multiplier?: number;
   };

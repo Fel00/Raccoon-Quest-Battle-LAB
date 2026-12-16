@@ -340,12 +340,20 @@ function strongestDamagePotential(state: BattleState, combatant: CombatantState)
     .map((ability) => abilityDamagePotential(combatant, ability)));
 }
 
-function healingAmount(state: BattleState, actor: CombatantState, ability: AbilityDef): number {
+function healingAmount(
+  state: BattleState,
+  actor: CombatantState,
+  ability: AbilityDef,
+  target?: CombatantState,
+): number {
   const owner = actor.summonOwnerId
     ? state.combatants.find((combatant) => combatant.id === actor.summonOwnerId)
     : undefined;
   return (ability.heal?.flat ?? 0)
     + (ability.heal?.stat ? stat(actor, ability.heal.stat) * (ability.heal.multiplier ?? 0) : 0)
+    + (ability.heal?.targetStat && target
+      ? stat(target, ability.heal.targetStat) * (ability.heal.multiplier ?? 0)
+      : 0)
     + (ability.heal?.ownerStat && owner ? stat(owner, ability.heal.ownerStat) * (ability.heal.multiplier ?? 0) : 0)
     + actor.maxHp * (ability.healFractionOfMaxHp ?? 0);
 }
@@ -428,15 +436,11 @@ function chooseTobySupport(state: BattleState, enemy: CombatantState): PlayerAct
       && combatant.id !== enemy.id
       && combatant.alive
       && combatant.hp > 0
-      && !combatant.effects.some((effect) =>
-        effect.kind === "stat" && effect.stat === "speed" && effect.amount === 3,
-      ),
+      && combatant.hp < combatant.maxHp,
     )
-    .map((ally) => ({ ally, damage: strongestDamagePotential(state, ally) }))
-    .filter(({ damage }) => damage > 0)
-    .sort((left, right) => right.damage - left.damage)[0]?.ally;
+    .sort((left, right) => left.hp / left.maxHp - right.hp / right.maxHp)[0];
 
-  if (!target) return null;
+  if (!target || healingAmount(state, enemy, bark, target) <= 0) return null;
   const action = actionFor(enemy, bark, target);
   return isLegalAction(state, action) ? action : null;
 }

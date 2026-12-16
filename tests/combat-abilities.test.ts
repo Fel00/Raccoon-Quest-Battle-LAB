@@ -47,6 +47,18 @@ describe("catalog combat ability mapping", () => {
         effects: [{ kind: "stat", stat: "defense", amount: -20, turns: 2 }],
       },
     });
+    expect(mapped("toby", "latido-motivacional")?.heal).toEqual({
+      stat: "speed",
+      targetStat: "speed",
+      multiplier: 10,
+    });
+    expect(mapped("chirp", "melodia-graca")?.heal).toEqual({
+      stat: "speed",
+      multiplier: 15,
+    });
+    expect(mapped("pip-trash-knight", "alta-protecao")?.selfEffects).toEqual([
+      { kind: "imagination-defense", turns: 3 },
+    ]);
     expect(mapped("henrietta", "chocar-estrategia")).toMatchObject({
       passTurn: true,
       selfEffects: [
@@ -82,6 +94,64 @@ describe("catalog combat ability mapping", () => {
         { kind: "stat", stat: "defense", amount: 20, turns: 2 },
         { kind: "critical-immunity", turns: 2 },
       ]));
+  });
+
+  it("uses Alta proteção's combined Imagination and Defense for three turns", () => {
+    const pipRecord = pipVariations.find((character) => character.id === "pip-trash-knight")!;
+    const protection = toCombatAbility(pipRecord.abilities.find((ability) => ability.id === "alta-protecao")!)!;
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "pip",
+          name: pipRecord.name,
+          side: "a",
+          maxHp: pipRecord.stats.hp,
+          attack: pipRecord.stats.attack,
+          imagination: pipRecord.stats.imagination,
+          defense: pipRecord.stats.defense,
+          speed: pipRecord.stats.speed,
+          precision: 100,
+          critRate: 0,
+          abilities: [protection],
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 100,
+          attack: 20,
+          imagination: 0,
+          defense: 0,
+          speed: 1,
+          precision: 100,
+          critRate: 0,
+          abilities: [{ id: "hit", name: "Hit", target: "enemy", power: "physical", multiplier: 1 }],
+        },
+      ],
+    });
+    startRound(state);
+    state.combatants[0]!.pa = 10;
+    state.queue = ["pip"];
+    state.queueIndex = 0;
+    state.activeId = "pip";
+    applyAction(state, { combatantId: "pip", kind: "ability", abilityId: protection.id, targetId: "pip" });
+
+    expect(state.combatants[0]!.effects).toContainEqual(
+      expect.objectContaining({ kind: "imagination-defense", turnsLeft: 3 }),
+    );
+
+    state.combatants[1]!.pa = 10;
+    state.queue = ["enemy"];
+    state.queueIndex = 0;
+    state.activeId = "enemy";
+    applyAction(state, { combatantId: "enemy", kind: "ability", abilityId: "hit", targetId: "pip" });
+
+    expect(state.events.find((event) => event.type === "damage" && event.attackerId === "enemy"))
+      .toMatchObject({ amount: 10 });
+    expect(state.combatants[0]!.effects).toContainEqual(
+      expect.objectContaining({ kind: "imagination-defense", turnsLeft: 3 }),
+    );
   });
 
   it("allows Hazard to target a non-threatened opponent with Perseguidor", () => {
@@ -2397,10 +2467,14 @@ describe("catalog combat ability mapping", () => {
     expect(chooseEnemyAction(state, chirpState).abilityId).toBe("bico-rapido");
 
     striker.hp = 20;
-    expect(chooseEnemyAction(state, chirpState)).toMatchObject({
+    const healingAction = chooseEnemyAction(state, chirpState);
+    expect(healingAction).toMatchObject({
       abilityId: "melodia-graca",
       targetId: "striker",
     });
+    state.activeId = chirpState.id;
+    applyAction(state, healingAction);
+    expect(state.combatants.find((combatant) => combatant.id === "striker")!.hp).toBe(95);
   });
 
   it("Clare uses overhealing to empower the strongest ally", () => {
@@ -2475,7 +2549,7 @@ describe("catalog combat ability mapping", () => {
     });
   });
 
-  it("Toby buffs high-damage allies before using his attack", () => {
+  it("Toby heals the most injured allies before using his attack", () => {
     const toby = companions.find((character) => character.id === "toby")!;
     const abilities = toby.abilities.flatMap((ability) => {
       const mapped = toCombatAbility(ability);
@@ -2531,17 +2605,29 @@ describe("catalog combat ability mapping", () => {
       ],
     });
     const tobyState = state.combatants.find((combatant) => combatant.id === "toby")!;
+    const striker = state.combatants.find((combatant) => combatant.id === "striker")!;
+    const ally = state.combatants.find((combatant) => combatant.id === "ally")!;
     tobyState.pa = 100;
+    striker.hp = 30;
+    ally.hp = 20;
 
-    const firstBuff = chooseEnemyAction(state, tobyState);
-    expect(firstBuff).toMatchObject({ abilityId: "latido-motivacional", targetId: "striker" });
+    const firstHeal = chooseEnemyAction(state, tobyState);
+    expect(firstHeal).toMatchObject({ abilityId: "latido-motivacional", targetId: "ally" });
     state.activeId = tobyState.id;
-    applyAction(state, firstBuff);
+    applyAction(state, firstHeal);
+    expect(ally.hp).toBe(80);
 
-    const secondBuff = chooseEnemyAction(state, tobyState);
-    expect(secondBuff).toMatchObject({ abilityId: "latido-motivacional", targetId: "ally" });
+    const secondHeal = chooseEnemyAction(state, tobyState);
+    expect(secondHeal).toMatchObject({ abilityId: "latido-motivacional", targetId: "striker" });
     state.activeId = tobyState.id;
-    applyAction(state, secondBuff);
+    applyAction(state, secondHeal);
+    expect(striker.hp).toBe(100);
+
+    const thirdHeal = chooseEnemyAction(state, tobyState);
+    expect(thirdHeal).toMatchObject({ abilityId: "latido-motivacional", targetId: "ally" });
+    state.activeId = tobyState.id;
+    applyAction(state, thirdHeal);
+    expect(ally.hp).toBe(100);
 
     expect(chooseEnemyAction(state, tobyState).abilityId).toBe("avanco-rapido");
   });

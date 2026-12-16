@@ -48,7 +48,7 @@ const effectDescriptions: GuideEffect[] = [
   { kind: "stun-immunity", name: "Imunidade a Atordoamento", description: "Impede a aplicação de Atordoamento enquanto estiver ativa." },
   { kind: "damage-immunity", name: "Imunidade a dano", description: "Anula o dano positivo recebido enquanto estiver ativa." },
   { kind: "stat", name: "Alteração de atributo", description: "Aumenta ou reduz o atributo indicado pela habilidade. Valor, duração e atributo variam conforme a aplicação." },
-  { kind: "imagination-defense", name: "Defesa usa Imaginação", description: "Faz o portador usar Imaginação no lugar de Defesa ao calcular dano imaginário recebido." },
+  { kind: "imagination-defense", name: "Defesa combinada", description: "Durante Alta proteção, a Defesa efetiva é a soma de Defesa e Imaginação para reduzir o dano recebido." },
   { kind: "next-damage-reduction", name: "Redução do próximo dano", description: "Reduz uma única instância de dano pela porcentagem configurada e então é consumida." },
   { kind: "ability-seal", name: "Habilidade bloqueada", description: "Impede o uso da habilidade identificada pelo efeito enquanto o bloqueio estiver ativo." },
   { kind: "healing-reduction", name: "Redução de cura", description: "Reduz a cura recebida pela porcentagem indicada enquanto o efeito estiver ativo." },

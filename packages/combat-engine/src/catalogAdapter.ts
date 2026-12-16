@@ -172,7 +172,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "alta-protecao": {
     target: "self",
-    selfEffects: [{ kind: "imagination-defense", turns: 1 }],
+    selfEffects: [{ kind: "imagination-defense", turns: 3 }],
   },
   "roubo-taticas": { target: "any", copyTargetPassives: true },
   "melodia-criativa": {
@@ -208,7 +208,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     criticalMultiplier: 3,
   },
   "melodia-acao": { target: "ally", gainPA: 7 },
-  "melodia-graca": { target: "ally", heal: { stat: "speed", multiplier: 10 } },
+  "melodia-graca": { target: "ally", heal: { stat: "speed", multiplier: 15 } },
   "machadada": {
     target: "enemy",
     power: "physical",
@@ -430,7 +430,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "latido-motivacional": {
     target: "ally",
-    effects: [{ kind: "stat", stat: "speed", amount: 3, turns: 2 }],
+    heal: { stat: "speed", targetStat: "speed", multiplier: 10 },
   },
   "avanco-rapido": {
     target: "enemy",

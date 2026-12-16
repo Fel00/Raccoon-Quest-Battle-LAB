@@ -204,16 +204,16 @@ describe("equipment combat abilities", () => {
     )).toBe(true);
   });
 
-  it("allows the Bandana do Foragido da Estrada to evade area attacks with 40% chance", () => {
-    const runAreaAttack = (seed: number, wearsBandana: boolean) => {
+  it("gives the Bandana do Foragido da Estrada 40% evasion against single-target and area attacks", () => {
+    const runAttack = (seed: number, wearsBandana: boolean, target: "enemy" | "enemies") => {
       const state = startRound(createBattle({
         seed,
         combatants: [
           combatant("attacker", "a", {
             abilities: [{
-              id: "area-hit",
-              name: "Area Hit",
-              target: "enemies",
+              id: "hit",
+              name: "Hit",
+              target,
               power: "imaginary",
               multiplier: 1,
               cannotMiss: true,
@@ -230,18 +230,25 @@ describe("equipment combat abilities", () => {
       state.queue = [attacker.id];
       state.queueIndex = 0;
       state.activeId = attacker.id;
-      applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "area-hit" });
+      applyAction(state, {
+        combatantId: attacker.id,
+        kind: "ability",
+        abilityId: "hit",
+        ...(target === "enemy" ? { targetId: "defender" } : {}),
+      });
       return state.events;
     };
 
-    const bandanaCanTurnHitIntoMiss = Array.from({ length: 500 }, (_, seed) => seed + 1).some((seed) => {
-      const withBandana = runAreaAttack(seed, true);
-      const withoutBandana = runAreaAttack(seed, false);
-      return withBandana.some((event) => event.type === "attack-missed" && event.targetId === "defender")
-        && withoutBandana.some((event) => event.type === "damage" && event.targetId === "defender");
-    });
+    for (const target of ["enemy", "enemies"] as const) {
+      const evasionCount = Array.from({ length: 500 }, (_, seed) => seed + 1)
+        .filter((seed) => runAttack(seed, true, target)
+          .some((event) => event.type === "attack-missed" && event.targetId === "defender"))
+        .length;
+      const evasionRate = evasionCount / 500;
 
-    expect(bandanaCanTurnHitIntoMiss).toBe(true);
+      expect(evasionRate).toBeGreaterThanOrEqual(0.35);
+      expect(evasionRate).toBeLessThanOrEqual(0.45);
+    }
   });
 
   it("adds the Chapéu do Aprendiz de Magia Central's defense-ignoring damage", () => {
