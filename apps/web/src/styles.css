@@ -4132,7 +4132,7 @@ button:disabled {
   color: #a6b09b;
 }
 
-.field-guide-nav-note > span {
+.field-guide-nav-note>span {
   color: #d98e49;
 }
 
@@ -4165,7 +4165,7 @@ button:disabled {
   text-transform: uppercase;
 }
 
-.field-guide-page > h2 {
+.field-guide-page>h2 {
   margin: 0;
   color: #f0e5c9;
   font-family: Georgia, "Times New Roman", serif;
@@ -4187,7 +4187,7 @@ button:disabled {
   margin: 18px 0 20px;
 }
 
-.field-guide-toolbar > span {
+.field-guide-toolbar>span {
   margin-left: auto;
   color: #b6b99f;
   font-size: 12px;
@@ -4207,7 +4207,7 @@ button:disabled {
   background: rgba(15, 23, 18, .72);
 }
 
-.field-guide-search > span {
+.field-guide-search>span {
   font-size: 19px;
 }
 
@@ -4281,7 +4281,7 @@ button:disabled {
   display: none;
 }
 
-.field-guide-module summary > span:nth-child(2) {
+.field-guide-module summary>span:nth-child(2) {
   display: grid;
   gap: 4px;
 }
@@ -4296,14 +4296,14 @@ button:disabled {
   color: #b5b9a6;
 }
 
-.field-guide-module summary > b {
+.field-guide-module summary>b {
   margin-left: auto;
   color: #d98e49;
   font-size: 18px;
   transition: transform .18s ease;
 }
 
-.field-guide-module[open] summary > b {
+.field-guide-module[open] summary>b {
   transform: rotate(180deg);
 }
 
@@ -4336,8 +4336,8 @@ button:disabled {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.field-guide-steps > div,
-.field-guide-rule-grid > div {
+.field-guide-steps>div,
+.field-guide-rule-grid>div {
   min-height: 112px;
   border: 1px solid rgba(201, 168, 117, .25);
   border-radius: 9px;
@@ -4345,7 +4345,7 @@ button:disabled {
   background: rgba(201, 168, 117, .075);
 }
 
-.field-guide-steps > div > span {
+.field-guide-steps>div>span {
   display: block;
   margin-bottom: 6px;
   color: #d98e49;
@@ -4424,13 +4424,13 @@ button:disabled {
   padding: 14px;
 }
 
-.field-guide-character-copy > strong {
+.field-guide-character-copy>strong {
   color: #f0e4c7;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 17px;
 }
 
-.field-guide-character-copy > small {
+.field-guide-character-copy>small {
   color: #d0a76d;
   font-size: 11px;
 }
@@ -4488,7 +4488,7 @@ button:disabled {
   border-color: #d98e49;
 }
 
-.field-guide-effect > span:nth-child(2) {
+.field-guide-effect>span:nth-child(2) {
   display: grid;
   gap: 6px;
 }
@@ -4505,7 +4505,7 @@ button:disabled {
   line-height: 1.45;
 }
 
-.field-guide-effect > b {
+.field-guide-effect>b {
   color: #d98e49;
 }
 
@@ -4583,10 +4583,21 @@ button:disabled {
   box-shadow: 0 16px 32px rgba(0, 0, 0, .34), inset 0 0 0 3px rgba(36, 61, 50, .27);
 }
 
-.field-guide-item-card[data-tier="1"] { border-color: #a88d62; }
-.field-guide-item-card[data-tier="2"] { border-color: #8ca17c; }
-.field-guide-item-card[data-tier="3"] { border-color: #c28a55; }
-.field-guide-item-card[data-tier="4"] { border-color: #d5bd79; }
+.field-guide-item-card[data-tier="1"] {
+  border-color: #a88d62;
+}
+
+.field-guide-item-card[data-tier="2"] {
+  border-color: #8ca17c;
+}
+
+.field-guide-item-card[data-tier="3"] {
+  border-color: #c28a55;
+}
+
+.field-guide-item-card[data-tier="4"] {
+  border-color: #d5bd79;
+}
 
 .field-guide-item-art {
   display: grid;
@@ -4695,7 +4706,7 @@ button:disabled {
   margin: 0;
 }
 
-.field-guide-stats > div {
+.field-guide-stats>div {
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -4801,7 +4812,7 @@ button:disabled {
   padding-right: 28px;
 }
 
-.field-guide-detail-hero > .sprite {
+.field-guide-detail-hero>.sprite {
   width: 102px;
   height: 102px;
   border: 1px solid rgba(201, 168, 117, .4);
@@ -4855,7 +4866,7 @@ button:disabled {
   line-height: 1.5;
 }
 
-.field-guide-related .field-guide-detail-hero > .sprite {
+.field-guide-related .field-guide-detail-hero>.sprite {
   width: 72px;
   height: 72px;
 }
@@ -5012,7 +5023,7 @@ button:disabled {
     gap: 10px;
   }
 
-  .field-guide-toolbar > span {
+  .field-guide-toolbar>span {
     margin-left: 0;
   }
 }
@@ -5073,15 +5084,16 @@ button:disabled {
     gap: 12px;
   }
 
-  .field-guide-detail-hero > .sprite {
+  .field-guide-detail-hero>.sprite {
     width: 78px;
     height: 78px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .field-guide-nav button,
-  .field-guide-module summary > b,
+  .field-guide-module summary>b,
   .field-guide-character,
   .field-guide-effect,
   .field-guide-item-card {
@@ -6491,7 +6503,7 @@ button:disabled {
 }
 
 .siege-boss-option[data-threat="rei-rato-siege"] {
-  --threat-accent: #c9a875;
+  --threat-accent: #DEC538;
 }
 
 .siege-boss-option[data-threat="serpente-siege"] {
@@ -6602,7 +6614,7 @@ button:disabled {
 }
 
 .siege-main-panel[data-threat="rei-rato-siege"] {
-  --threat-accent: #c9a875;
+  --threat-accent: #DEC538;
 }
 
 .siege-main-panel[data-threat="serpente-siege"] {
@@ -7811,7 +7823,7 @@ button:disabled {
   font-weight: 700;
 }
 
-.saved-team-save-form > div {
+.saved-team-save-form>div {
   display: flex;
   gap: 6px;
 }
@@ -10465,7 +10477,7 @@ button:disabled {
   top: 42%;
 }
 
-.combat-screen .battlefield > .love-proof-indicator {
+.combat-screen .battlefield>.love-proof-indicator {
   position: absolute;
   z-index: 11;
   top: 42%;
@@ -10481,7 +10493,7 @@ button:disabled {
   pointer-events: none;
 }
 
-.combat-screen .battlefield > .love-proof-indicator.allied {
+.combat-screen .battlefield>.love-proof-indicator.allied {
   left: 8px;
   align-items: flex-start;
   border-left: 2px solid rgba(157, 224, 192, .38);
@@ -10489,7 +10501,7 @@ button:disabled {
   text-align: left;
 }
 
-.combat-screen .battlefield > .love-proof-indicator.enemy {
+.combat-screen .battlefield>.love-proof-indicator.enemy {
   right: 8px;
   align-items: flex-end;
   border-right: 2px solid rgba(255, 170, 164, .38);
@@ -10509,7 +10521,7 @@ button:disabled {
     padding-top: 90px;
   }
 
-  .combat-screen .battlefield > .love-proof-indicator {
+  .combat-screen .battlefield>.love-proof-indicator {
     top: 44px;
     max-width: min(36%, 170px);
     gap: 2px;
@@ -12029,14 +12041,14 @@ button:disabled {
     scrollbar-width: thin;
   }
 
-  .combat-screen .battlefield > .proof-counter {
+  .combat-screen .battlefield>.proof-counter {
     top: 4px;
     right: auto;
     left: 6px;
     transform: none;
   }
 
-  .combat-screen .battlefield > .proof-counter:hover {
+  .combat-screen .battlefield>.proof-counter:hover {
     transform: scale(1.06);
   }
 
@@ -12120,7 +12132,7 @@ button:disabled {
     height: clamp(42px, 11vw, 50px);
   }
 
-  .combat-screen .combat-side .fighter > strong {
+  .combat-screen .combat-side .fighter>strong {
     display: -webkit-box;
     overflow: hidden;
     font-size: 9px;
@@ -12328,6 +12340,7 @@ button:disabled {
     opacity: 0;
     transform: translateY(14px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -12353,6 +12366,7 @@ button:disabled {
 }
 
 @media (max-width: 600px) {
+
   .combat-screen .battlefield.is-showing-highlights,
   .combat-screen:has(.action-bar.is-result) .battlefield.is-showing-highlights {
     top: 134px;
