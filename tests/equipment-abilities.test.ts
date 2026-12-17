@@ -36,6 +36,125 @@ function combatant(
 }
 
 describe("equipment combat abilities", () => {
+  it("scales critical chance with Proof and stacks with the Trash Knight wind-strike bonus", () => {
+    const state = startRound(createBattle({
+      seed: 1,
+      startingProof: 2,
+      combatants: [
+        combatant("pip", "a", {
+          spriteId: "pip-trash-knight",
+          critRate: 0,
+          passives: ["equipment-tridente-mare-lago"],
+          abilities: [{
+            id: "golpe-vento",
+            name: "Golpe do vento cortante",
+            target: "enemy",
+            power: "physical",
+            multiplier: 0.3,
+            hits: 3,
+            selfEffects: [{ kind: "stat", stat: "imagination", amount: 20, turns: 1 }],
+          }],
+        }),
+        combatant("prophet", "b", {
+          passives: ["profecia-fazenda"],
+          defense: 0,
+          maxHp: 1000,
+        }),
+      ],
+    }));
+    const pip = state.combatants.find(({ id }) => id === "pip")!;
+    const prophet = state.combatants.find(({ id }) => id === "prophet")!;
+    pip.pa = 10;
+    state.queue = [pip.id];
+    state.queueIndex = 0;
+    state.activeId = pip.id;
+
+    applyAction(state, {
+      combatantId: pip.id,
+      kind: "ability",
+      abilityId: "golpe-vento",
+      targetId: prophet.id,
+    });
+
+    expect(state.proof).toBe(2);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      attackerId: pip.id,
+      targetId: prophet.id,
+      critical: true,
+    }));
+    expect(pip.effects).toContainEqual(expect.objectContaining({
+      kind: "stat",
+      stat: "imagination",
+      amount: 15,
+      turnsLeft: 2,
+    }));
+    expect(pip.effects).toContainEqual(expect.objectContaining({
+      kind: "stat",
+      stat: "imagination",
+      amount: 20,
+      turnsLeft: 1,
+    }));
+    expect(stat(pip, "imagination")).toBe(65);
+  });
+
+  it("caps the Lake Guardian weapon's Proof-based critical chance bonus at 40 points", () => {
+    const state = startRound(createBattle({
+      seed: 35,
+      startingProof: 20,
+      combatants: [
+        combatant("bearer", "a", {
+          critRate: 0,
+          passives: ["equipment-tridente-mare-lago"],
+          abilities: [{
+            id: "hit",
+            name: "Ataque",
+            target: "enemy",
+            power: "physical",
+            multiplier: 1,
+          }],
+        }),
+        combatant("opponent", "b", { defense: 0 }),
+      ],
+    }));
+    const bearer = state.combatants.find(({ id }) => id === "bearer")!;
+    const opponent = state.combatants.find(({ id }) => id === "opponent")!;
+    bearer.pa = 10;
+    state.queue = [bearer.id];
+    state.queueIndex = 0;
+    state.activeId = bearer.id;
+
+    applyAction(state, {
+      combatantId: bearer.id,
+      kind: "ability",
+      abilityId: "hit",
+      targetId: opponent.id,
+    });
+
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      attackerId: bearer.id,
+      targetId: opponent.id,
+      critical: false,
+    }));
+  });
+
+  it("does not count the Lake Guardian weapon as a source of Proof", () => {
+    const state = createBattle({
+      seed: 35,
+      combatants: [
+        combatant("bearer", "a", {
+          passives: ["equipment-tridente-mare-lago"],
+        }),
+        combatant("opponent", "b"),
+      ],
+    });
+
+    expect(getProofSources(state)).toHaveLength(0);
+    for (let round = 0; round < 4; round += 1) startRound(state);
+    expect(state.proof).toBe(0);
+  });
+
   it("does not remove or expire Hidden when passing a turn", () => {
     const state = battleWith(
       combatant("sneaky", "a", {

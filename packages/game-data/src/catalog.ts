@@ -422,6 +422,7 @@ export const weapons: Equipment[] = [
   weapon(14, "giz-cera", "O Giz de Cera Preto Inteiro", "Cajado do Eclipse Calcinado", { imagination: 22 }, "Passiva — Borrar a Realidade: aumenta em exatamente 1 rodada a duração de qualquer debuff aplicado por este usuário.", 3, 19, ["Mago", "Demônio"]),
   weapon(15, "engrenagem-dourada", "A Engrenagem Dourada", "Coração Mecânico do Cronometrista", { attack: 15, imagination: 15 }, "Passiva — Legado Engrenado: no início do combate, o usuário ganha permanentemente +1 de Velocidade até o fim da batalha.", 3, 19),
   weapon(16, "machado-desmatador", "Machado do Desmatador", "Ceifador das Madeiras Nobres", { attack: 30, imagination: 10 }, "Passiva — Corte Estratégico: dano físico reduz a Defesa do inimigo em 15% por 2 turnos, acumulável até 3 vezes. Com defesa reduzida em 30% ou mais, o ataque ignora 30% da defesa restante.", 4, 20, ["Guerreiro", "Aventureiro"], true),
+  weapon(17, "tridente-mare-lago", "A Vara de Pescar Infantil", "Tridente da Maré da Dama do Lago", { attack: 25, imagination: 15, defense: 10 }, "Passiva — Maré Contrária: para cada acúmulo de Prova, aumenta a Taxa Crítica do usuário em +3%, até +40%. Esta arma não é fonte de Prova e não inicia seus acúmulos por si só. Em Pip (Trash Knight), além disso, Golpe do vento cortante também concede +15 de Imaginação por 2 turnos; os efeitos se acumulam.", 4, 20, undefined, true),
 ];
 
 const hat = (

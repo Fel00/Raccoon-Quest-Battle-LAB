@@ -79,7 +79,7 @@ O motor não escolhe essas políticas. Quem inicia a batalha passa a política (
 `packages/game-data/src/` — TypeScript puro (não JSON), separado das funções. É o arquivo que o usuário edita para balancear.
 
 **Conteúdo real (16/12/2026):**
-- `catalog.ts`: 5 Pip, 21 companheiros, 16 armas, 25 chapéus, 18 consumíveis, 56 inimigos
+- `catalog.ts`: 5 Pip, 21 companheiros, 17 armas, 25 chapéus, 18 consumíveis, 56 inimigos
 - `siege.ts`: 5 chefes × 13 ascensões cada
 - `encounters.ts`: 31 encontros (Floresta/Cidade/Fazenda/Final)
 - `dailyChallenges.ts`: 7 dias × 2 desafios + 8 featured com multiplicadores aleatórios determinísticos

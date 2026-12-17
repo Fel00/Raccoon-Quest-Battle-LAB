@@ -2187,11 +2187,6 @@ function App() {
   }
 
   function saveCurrentTeam() {
-    const rewardLock = getTeamSiegeRewardLocks(editorTeam, siegeProgress)[0];
-    if (rewardLock) {
-      setSavedTeamNotice(rewardLock.message);
-      return;
-    }
     const name = savedTeamName.trim();
     if (!name) {
       setSavedTeamNotice("Informe um nome para salvar a equipe.");
@@ -2368,18 +2363,8 @@ function App() {
     setScreen("combat");
   }
 
-  function requireUnlockedTeamRewards(currentTeam: TeamSelection): boolean {
-    const rewardLock = getTeamSiegeRewardLocks(currentTeam, siegeProgress)[0];
-    if (!rewardLock) return true;
-    setTeamEditorContext("pve");
-    setTeamBuilderNotice(rewardLock.message);
-    setScreen("team");
-    return false;
-  }
-
   function startBattle(encounter: BattleEncounter) {
     if (!resolved) return;
-    if (!requireUnlockedTeamRewards({ ...team, mode: "pve" })) return;
     setSiegeRun(null);
     launchBattle(
       encounter.title,
@@ -2402,7 +2387,6 @@ function App() {
       setSiegeProgressNotice(`Ascensão ${ascension} bloqueada. Vença a Ascensão ${ascension - 1} de ${boss.name} para desbloqueá-la.`);
       return;
     }
-    if (!requireUnlockedTeamRewards({ ...team, mode: "pve" })) return;
     setSiegeProgressNotice("");
     setSiegeRun({ bossId, ascension, team: cloneTeamMembers(team.members) });
     const proofProphet = boss.id === "falso-profeta-siege";
@@ -3865,7 +3849,6 @@ function App() {
           siegeRun={siegeRun ? {
             bossName: combatSiegeBoss?.name ?? "Chefe do Cerco",
             ascension: siegeRun.ascension,
-            reward: combatSiegeReward,
             nextAscension: nextCombatSiegeAscension?.level,
             nextAscensionModifiers: nextCombatSiegeAscension
               ? [nextCombatSiegeAscension]
@@ -3935,7 +3918,6 @@ function CombatScreen({
   siegeRun?: {
     bossName: string;
     ascension: number;
-    reward?: SiegeReward;
     nextAscension?: number;
     nextAscensionModifiers: SiegeAscension[];
   };
@@ -4305,6 +4287,21 @@ function CombatScreen({
     const team = battle.combatants.filter((candidate) =>
       candidate.side === combatant.side && candidate.alive,
     );
+    if (combatant.passives.includes("equipment-tridente-mare-lago")
+      || combatant.borrowedPassives.includes("equipment-tridente-mare-lago")) {
+      const critBonus = Math.min(40, battle.proof * 3);
+      statuses.push({
+        key: "tridente-mare-lago-crit-rate",
+        text: battle.proof > 0
+          ? `🌊 Maré Contrária · +${critBonus}% CRIT`
+          : "🌊 Maré Contrária · aguardando Prova",
+        title: battle.proof > 0
+          ? `+${critBonus} pontos percentuais de Taxa Crítica (${battle.proof} acúmulos de Prova, máximo +40%). A arma não é uma fonte de Prova e não inicia a contagem.`
+          : "Aguardando uma fonte de Prova ativa. Esta arma não é fonte de Prova e não inicia a contagem.",
+        category: "benefit",
+        compactText: battle.proof > 0 ? `🌊+${critBonus}%` : "🌊…",
+      });
+    }
     const teamCountedPassives = [
       { id: "uma-banda-grandiosa", combatClass: "Bardo", maxLevel: 3, icon: "🎼", label: "Uma banda grandiosa" },
       { id: "duetos-amigaveis", combatClass: "Bardo", maxLevel: 2, icon: "🎵", label: "Duetos amigáveis" },
@@ -5008,7 +5005,12 @@ function CombatScreen({
                       && battle.fieldEffects.some((effect) => effect.kind === "sala-brincadeira")
                       ? 10
                       : 0;
-                    const modifier = stat(inspectedCombatant, key) + fieldBonus - base;
+                    const hasLakeWeapon = inspectedCombatant.passives.includes("equipment-tridente-mare-lago")
+                      || inspectedCombatant.borrowedPassives.includes("equipment-tridente-mare-lago");
+                    const lakeWeaponCritBonus = key === "critRate" && hasLakeWeapon
+                      ? Math.min(40, Math.max(0, battle.proof) * 3)
+                      : 0;
+                    const modifier = stat(inspectedCombatant, key) + fieldBonus + lakeWeaponCritBonus - base;
                     return (
                       <span key={key} title={label}>
                         <small>{label}</small>

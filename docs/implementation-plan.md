@@ -85,7 +85,7 @@ Entregue:
 - pacote `packages/game-data`;
 - tipos para personagens, equipamentos, consumíveis, inimigos e Cerco;
 - **21 companheiros** (incl. Bartholomew com transformação Justiceiro);
-- 16 armas;
+- 17 armas;
 - 25 chapéus;
 - 18 consumíveis (1 com `unresolved`);
 - **56 inimigos** (Floresta, Cidade, Fazenda, Fim do Mundo);
@@ -227,7 +227,7 @@ Previsto:
 
 **Funciona:**
 - Motor determinístico completo (Fase 2) + otimizações de performance
-- Catálogo completo (Fase 3) — 21 companheiros, 56 inimigos, 16 armas, 25 chapéus, 18 consumíveis, 5 chefes×13 ascensões
+- Catálogo completo (Fase 3) — 21 companheiros, 56 inimigos, 17 armas, 25 chapéus, 18 consumíveis, 5 chefes×13 ascensões
 - Validação de equipe (Fase 4)
 - Interface PvE local jogável (Fase 5) — 31 encontros, persistência local, música
 - IA determinística para todos inimigos principais (Fase 6 — 80%)

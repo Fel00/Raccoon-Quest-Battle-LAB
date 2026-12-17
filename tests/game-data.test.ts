@@ -16,7 +16,7 @@ describe("game data catalog", () => {
   it("registers the documented top-level content counts", () => {
     expect(pipVariations).toHaveLength(5);
     expect(companions).toHaveLength(21);
-    expect(weapons).toHaveLength(16);
+    expect(weapons).toHaveLength(17);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
     expect(enemies).toHaveLength(56);
@@ -64,6 +64,17 @@ describe("game data catalog", () => {
     expect(ascensions?.find(({ level }) => level === 3)?.description).toContain("aumenta a Prova em 1");
     expect(ascensions?.find(({ level }) => level === 7)?.description).toContain("+20% de cura");
     expect(ascensions?.find(({ level }) => level === 9)?.description).toContain("+50% de dano");
+  });
+
+  it("adds the Lake Guardian's Tier 4 weapon without a class restriction", () => {
+    expect(weapons.find(({ id }) => id === "tridente-mare-lago")).toMatchObject({
+      number: 17,
+      tier: 4,
+      kind: "weapon",
+      bannedFromPvP: true,
+      stats: { attack: 25, imagination: 15, defense: 10 },
+    });
+    expect(weapons.find(({ id }) => id === "tridente-mare-lago")?.restrictions).toBeUndefined();
   });
 
   it("defines the five siege bosses, their combat rosters, and concrete cumulative modifiers", () => {

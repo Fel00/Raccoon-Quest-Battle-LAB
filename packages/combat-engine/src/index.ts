@@ -895,6 +895,11 @@ function fieldStat(state: BattleState, combatant: CombatantState, name: Paramete
   return base + fieldBonus + serpentMarkBonus;
 }
 
+function lakeWeaponCriticalBonus(state: BattleState, combatant: CombatantState): number {
+  if (!hasEquipment(combatant, "tridente-mare-lago")) return 0;
+  return Math.min(40, Math.max(0, state.proof) * 3);
+}
+
 function applyFieldEffect(state: BattleState, ability: AbilityDef): void {
   if (!ability.fieldEffect) return;
   const existing = state.fieldEffects.find((effect) => effect.kind === ability.fieldEffect?.kind);
@@ -2286,7 +2291,10 @@ function heal(
   if (hasEquipment(healer, "boina-vovo") && !isPip(healer)) healing *= 1.15;
   if (hasPassive(combatant, "siege-prophet-healing-bonus")) healing *= 1.2;
   if (hasPassive(healer, "voz-divina")) {
-    const criticalRoll = roll(state.rng, Math.min(100, Math.max(0, stat(healer, "critRate"))) / 100);
+    const criticalRoll = roll(
+      state.rng,
+      Math.min(100, Math.max(0, stat(healer, "critRate") + lakeWeaponCriticalBonus(state, healer))) / 100,
+    );
     state.rng = criticalRoll.state;
     critical = criticalRoll.hit;
     if (critical) healing *= 2;
@@ -2977,6 +2985,17 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         ],
       };
     }
+    if (ability.id === "golpe-vento"
+      && actor.spriteId === "pip-trash-knight"
+      && hasEquipment(actor, "tridente-mare-lago")) {
+      ability = {
+        ...ability,
+        selfEffects: [
+          ...(ability.selfEffects ?? []),
+          { kind: "stat", stat: "imagination", amount: 15, turns: 2 },
+        ],
+      };
+    }
     if (hasEquipment(actor, "capa-submundo") && ability.power === undefined && !ability.summon) {
       equipmentSummon = true;
       ability = {
@@ -3442,6 +3461,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const critChance = pipRulesReady ? 100 : Math.min(100, Math.max(0, critForHit(
             actor,
             (ability.critBonus ?? 0)
+            + lakeWeaponCriticalBonus(state, actor)
             + (hasPassive(actor, "o-medo-que-impoe")
               && target.effects.some((effect) => effect.kind === "witness")
               ? 30
@@ -3463,7 +3483,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const targetCritChance = target.effects.some((effect) => effect.kind === "critical-immunity")
             ? 0
             : targetsAlly
-              ? Math.min(100, Math.max(0, critForHit(actor, alchemyBonus))) / 100
+              ? Math.min(100, Math.max(0, critForHit(
+                actor,
+                alchemyBonus + lakeWeaponCriticalBonus(state, actor),
+              ))) / 100
               : critChance;
           const critical = roll(state.rng, targetCritChance);
           state.rng = critical.state;

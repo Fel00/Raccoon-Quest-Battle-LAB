@@ -4,6 +4,8 @@ Fonte: `docs/source/RACCOON QUEST.pdf`. Nada aqui foi inventado para preencher l
 
 DLC: o PDF não tem seção de DLC. Este inventário é o jogo base inteiro que o documento contém.
 
+A Vara de Pescar Infantil (Tridente da Maré da Dama do Lago) é conteúdo original adicionado ao catálogo, não consta no PDF. Em roleplay, a Guardiã do Lago a entrega ao grupo para deter o Falso Profeta; no sistema, fica disponível no catálogo sem exigir vitória prévia no confronto.
+
 Encontros prontos (quantos inimigos entram juntos, e com quais consumíveis) não estão no PDF. Ver P-22. Os cenários implementados para o quadro ficam em `packages/game-data/src/encounters.ts`; os desafios diários e seus modificadores rotativos em dois desafios sobrepostos e oito encontros por dia ficam em `packages/game-data/src/dailyChallenges.ts`.
 
 ---
@@ -62,7 +64,7 @@ O Rei Rato jogável tem duas ativas, não três (R-005).
 
 ## 5. Armas
 
-Dezesseis. Tier 4 é banido do PvP (R-038). “Ativa” na coluna da habilidade é a habilidade extra da arma; “Passiva” não gasta uma ação.
+Dezessete: dezesseis do PDF e uma arma original. Tier 4 é banido do PvP (R-038). “Ativa” na coluna da habilidade é a habilidade extra da arma; “Passiva” não gasta uma ação.
 
 | # | Nome de jogo | Atributos | Tipo | Habilidade | Restrição |
 | --- | --- | --- | --- | --- | --- |
@@ -82,6 +84,7 @@ Dezesseis. Tier 4 é banido do PvP (R-038). “Ativa” na coluna da habilidade 
 | 14 | O Giz de Cera Preto Inteiro | +22 Imaginação | Passiva | Borrar a Realidade | Mago ou Demônio |
 | 15 | A Engrenagem Dourada | +15 Ataque / +15 Imaginação | Passiva | Legado Engrenado | — |
 | 16 | Machado do Desmatador | +30 Ataque / +10 Imaginação | Passiva | Corte Estratégico | Guerreiro ou Aventureiro. Banido do PvP. |
+| 17 | A Vara de Pescar Infantil | +25 Ataque / +15 Imaginação / +10 Defesa | Passiva | Maré Contrária (+3 pontos percentuais de Taxa Crítica por acúmulo de Prova, até +40%; não é fonte de Prova; em Pip Trash Knight, Golpe do vento cortante também concede +15 Imaginação por 2 turnos, acumuláveis com o bônus crítico) | — |
 
 O custo 5 de Aprisionar Passos é P-02. Corte Estratégico mistura redução percentual e “ignorar defesa” (P-26).
 
