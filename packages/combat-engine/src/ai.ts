@@ -8,6 +8,23 @@ import {
   type PlayerAction,
 } from "./index.js";
 
+function canBeForcedThreatTarget(
+  actor: CombatantState,
+  ability: AbilityDef,
+  target: CombatantState,
+): boolean {
+  return target.side !== actor.side
+    && target.alive
+    && target.hp > 0
+    && target.effects.some((effect) => effect.kind === "threat")
+    && (ability.canTargetHidden || !target.effects.some((effect) => effect.kind === "hidden"))
+    && (!ability.targetMustHaveClass || target.combatClass === ability.targetMustHaveClass)
+    && (!ability.targetMustHaveEffect
+      || target.effects.some((effect) => effect.kind === ability.targetMustHaveEffect))
+    && (!ability.targetSpeedGreaterThanActor || stat(target, "speed") > stat(actor, "speed"))
+    && !isProtectedFromImaginaryAttack(actor, target, ability);
+}
+
 /**
  * Lightweight action legality check for AI - avoids expensive structuredClone.
  * Checks the most common illegal action conditions without full simulation.
@@ -97,9 +114,23 @@ function isLegalAction(state: BattleState, action: PlayerAction): boolean {
 
       // Enganadora protection for imaginary attacks
       if (isProtectedFromImaginaryAttack(actor, target, ability)) return false;
-    } else if (ability.target !== "none" && ability.target !== "self") {
+    } else if (ability.target !== "none"
+      && ability.target !== "self"
+      && ability.target !== "allies"
+      && ability.target !== "enemies") {
       // Abilities that require a target but none provided
       return false;
+    }
+
+    if (ability.target === "enemy"
+      && !ability.ignoreThreat
+      && !actor.passives.includes("fanatico")
+      && !actor.borrowedPassives.includes("fanatico")) {
+      const threatenedTargets = state.combatants.filter((target) =>
+        canBeForcedThreatTarget(actor, ability, target),
+      );
+      if (threatenedTargets.length > 0
+        && !threatenedTargets.some((target) => target.id === action.targetId)) return false;
     }
 
     // Check summon limits
@@ -379,6 +410,117 @@ function choosePatriarchBarricade(state: BattleState, enemy: CombatantState): Pl
   }
   const action = actionFor(enemy, ability);
   return isLegalAction(state, action) ? action : null;
+}
+
+function chooseCrocodileAction(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  if (enemy.spriteId !== "crocodilo-esgoto") return null;
+  const hiddenOpponent = state.combatants.some((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  if (hiddenOpponent) return null;
+  const opponents = state.combatants.filter((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  if (opponents.length < 2) return null;
+  const ability = enemy.abilities.find((candidate) => candidate.id === "golpe-de-cauda-crocodilo");
+  if (!ability) return null;
+  const action = actionFor(enemy, ability);
+  return isLegalAction(state, action) ? action : null;
+}
+
+function choosePigFamilyAction(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  const pigIds = new Set(["porco-primogenito", "porco-meio", "porco-cacula"]);
+  if (!pigIds.has(enemy.spriteId)) return null;
+
+  const available = (id: string) => {
+    const ability = enemy.abilities.find((candidate) => candidate.id === id);
+    return ability
+      && !isSealed(enemy, ability)
+      && (enemy.abilityReadyRounds[ability.id] ?? 0) <= state.round
+      ? ability
+      : undefined;
+  };
+  const use = (abilityId: string, target?: CombatantState) => {
+    const ability = available(abilityId);
+    if (!ability) return null;
+    const action = actionFor(enemy, ability, target);
+    return isLegalAction(state, action) ? action : null;
+  };
+  const allies = state.combatants.filter((combatant) =>
+    combatant.side === enemy.side && combatant.alive && combatant.hp > 0,
+  );
+  const pigs = allies.filter((combatant) => pigIds.has(combatant.spriteId));
+  const opponents = state.combatants.filter((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const threatenedOpponents = opponents.filter((opponent) =>
+    opponent.effects.some((effect) => effect.kind === "threat"),
+  );
+  const directOpponents = threatenedOpponents.length > 0 ? threatenedOpponents : opponents;
+
+  if (enemy.spriteId === "porco-meio"
+    && !state.combatants.some((combatant) =>
+      combatant.side === enemy.side
+      && combatant.alive
+      && combatant.spriteId === "barricada-troncos",
+    )) {
+    const action = use("barricada-porco");
+    if (action) return action;
+  }
+
+  if (enemy.spriteId !== "porco-cacula" && enemy.hp / enemy.maxHp <= 0.6) {
+    const action = use(enemy.spriteId === "porco-primogenito"
+      ? "dormir-porco-primogenito"
+      : "dormir-porco-meio", enemy);
+    if (action) return action;
+  }
+
+  if (enemy.spriteId === "porco-cacula") {
+    const construction = available("construcao-porco");
+    const constructionId = construction?.id;
+    const needsConstruction = constructionId !== undefined && pigs.some((pig) => !pig.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "defense"
+      && effect.sourceId === constructionId
+      && (effect.turnsLeft ?? effect.roundsLeft ?? 0) > 0,
+    ));
+    if (construction && needsConstruction) {
+      const action = actionFor(enemy, construction);
+      if (isLegalAction(state, action)) return action;
+    }
+
+    const unstunnedTarget = pickTarget(state, enemy, directOpponents.filter((opponent) =>
+      !opponent.effects.some((effect) => effect.kind === "stun"),
+    ));
+    if (unstunnedTarget) {
+      const action = use("arremessar-tijolo", unstunnedTarget);
+      if (action) return action;
+    }
+    return use("golpe-martelo-porco", pickTarget(state, enemy, directOpponents));
+  }
+
+  const hiddenOpponent = state.combatants.some((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  if (enemy.spriteId === "porco-primogenito" && opponents.length > 1 && !hiddenOpponent) {
+    const action = use("arremessar-palha");
+    if (action) return action;
+  }
+  return use(enemy.spriteId === "porco-primogenito"
+    ? "golpe-forcado-porco"
+    : "golpe-machado-porco", pickTarget(state, enemy, directOpponents));
 }
 
 function chooseGuardDogCombo(state: BattleState, enemy: CombatantState): PlayerAction | null {
@@ -1000,6 +1142,10 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
   }
   const barricadeAction = choosePatriarchBarricade(state, enemy);
   if (barricadeAction) return barricadeAction;
+  const crocodileAction = chooseCrocodileAction(state, enemy);
+  if (crocodileAction) return crocodileAction;
+  const pigFamilyAction = choosePigFamilyAction(state, enemy);
+  if (pigFamilyAction) return pigFamilyAction;
   const guardDogAction = chooseGuardDogCombo(state, enemy);
   if (guardDogAction) return guardDogAction;
   const rufusAction = chooseRufusSupport(state, enemy);

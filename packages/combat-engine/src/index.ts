@@ -108,6 +108,141 @@ function hasPassive(combatant: CombatantState, passiveId: string): boolean {
   return combatant.passives.includes(passiveId) || combatant.borrowedPassives.includes(passiveId);
 }
 
+const pigFamilySpriteIds = new Set(["porco-primogenito", "porco-meio", "porco-cacula"]);
+
+function setPigFamilyStatBonus(
+  state: BattleState,
+  combatant: CombatantState,
+  sourceId: string,
+  statName: "attack" | "defense" | "speed",
+  amount: number,
+): void {
+  const matching = combatant.effects.filter((effect) =>
+    effect.kind === "stat" && effect.stat === statName && effect.sourceId === sourceId,
+  );
+  if (amount <= 0) {
+    if (matching.length > 0) {
+      combatant.effects = combatant.effects.filter((effect) =>
+        !(effect.kind === "stat" && effect.stat === statName && effect.sourceId === sourceId),
+      );
+      addEvent(state, "effect-ended", { combatantId: combatant.id, effect: "stat" });
+    }
+    return;
+  }
+  const [existing, ...duplicates] = matching;
+  if (existing) {
+    existing.amount = amount;
+    existing.turnsLeft = undefined;
+    existing.roundsLeft = undefined;
+    if (duplicates.length > 0) {
+      const duplicateIds = new Set(duplicates.map((effect) => effect.id));
+      combatant.effects = combatant.effects.filter((effect) => !duplicateIds.has(effect.id));
+    }
+    return;
+  }
+  const applied = applyEffect(
+    combatant,
+    { kind: "stat", stat: statName, amount },
+    state.round,
+    sourceId,
+  );
+  if (applied) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "stat" });
+}
+
+function refreshPigFamilyPassives(state: BattleState): void {
+  for (const pig of state.combatants.filter((combatant) =>
+    alive(combatant) && pigFamilySpriteIds.has(combatant.spriteId),
+  )) {
+    if (pig.spriteId === "porco-meio" && hasPassive(pig, "irmao-do-meio")) {
+      const primogenitoAlive = state.combatants.some((combatant) =>
+        combatant.side === pig.side
+        && alive(combatant)
+        && combatant.spriteId === "porco-primogenito",
+      );
+      setPigFamilyStatBonus(state, pig, "irmao-do-meio-passive", "speed", primogenitoAlive ? 1 : 0);
+    }
+    if (pig.spriteId === "porco-cacula" && hasPassive(pig, "irmao-cacula")) {
+      const olderBrothersAlive = state.combatants.filter((combatant) =>
+        combatant.side === pig.side
+        && alive(combatant)
+        && (combatant.spriteId === "porco-primogenito" || combatant.spriteId === "porco-meio"),
+      ).length;
+      const bonus = Math.min(2, olderBrothersAlive) * 20;
+      setPigFamilyStatBonus(state, pig, "irmao-cacula-passive", "attack", bonus);
+      setPigFamilyStatBonus(state, pig, "irmao-cacula-passive", "defense", bonus);
+    }
+  }
+}
+
+function resolvePigFamilyKnockouts(
+  state: BattleState,
+  newlyDefeated: CombatantState[],
+): void {
+  for (const defeated of newlyDefeated) {
+    if (!pigFamilySpriteIds.has(defeated.spriteId)) continue;
+    const youngerSiblingDefeated = defeated.spriteId === "porco-meio" || defeated.spriteId === "porco-cacula";
+    if (youngerSiblingDefeated) {
+      const primogenito = state.combatants.find((combatant) =>
+        combatant.side === defeated.side
+        && alive(combatant)
+        && combatant.spriteId === "porco-primogenito"
+        && hasPassive(combatant, "irmao-mais-velho"),
+      );
+      const sourceId = `irmao-mais-velho-${defeated.id}`;
+      if (primogenito && !primogenito.effects.some((effect) => effect.sourceId === sourceId)) {
+        for (const [statName, amount] of [["attack", 80], ["speed", 3]] as const) {
+          const applied = applyEffect(
+            primogenito,
+            { kind: "stat", stat: statName, amount },
+            state.round,
+            sourceId,
+          );
+          if (applied) addEvent(state, "effect-applied", { targetId: primogenito.id, effect: "stat" });
+        }
+        if (!primogenito.effects.some((effect) => effect.kind === "critical-immunity")) {
+          const applied = applyEffect(
+            primogenito,
+            { kind: "critical-immunity" },
+            state.round,
+            "irmao-mais-velho",
+          );
+          if (applied) addEvent(state, "effect-applied", { targetId: primogenito.id, effect: "critical-immunity" });
+        }
+        addEvent(state, "passive-triggered", {
+          combatantId: primogenito.id,
+          passiveId: "irmao-mais-velho",
+          targetId: defeated.id,
+        });
+      }
+    }
+    if (defeated.spriteId === "porco-cacula") {
+      const middleBrother = state.combatants.find((combatant) =>
+        combatant.side === defeated.side
+        && alive(combatant)
+        && combatant.spriteId === "porco-meio"
+        && hasPassive(combatant, "irmao-do-meio"),
+      );
+      if (middleBrother && !middleBrother.effects.some((effect) =>
+        effect.kind === "threat" && effect.sourceId === "irmao-do-meio",
+      )) {
+        const applied = applyEffect(
+          middleBrother,
+          { kind: "threat" },
+          state.round,
+          "irmao-do-meio",
+        );
+        if (applied) addEvent(state, "effect-applied", { targetId: middleBrother.id, effect: "threat" });
+        addEvent(state, "passive-triggered", {
+          combatantId: middleBrother.id,
+          passiveId: "irmao-do-meio",
+          targetId: defeated.id,
+        });
+      }
+    }
+  }
+  refreshPigFamilyPassives(state);
+}
+
 const horsemenOrder = ["morte", "guerra", "peste", "fome"];
 
 function horsemanIndex(combatant: CombatantState): number {
@@ -452,6 +587,7 @@ function removeKOs(
       });
     }
   }
+  resolvePigFamilyKnockouts(state, newlyDefeated);
   const sides = ["a", "b"] as const;
   for (const side of sides) {
     if (!state.combatants.some((combatant) => combatant.side === side && alive(combatant))) {
@@ -845,6 +981,7 @@ export function createBattle(setup: BattleSetup): BattleState {
   for (const combatant of combatants) {
     applyMarkedCombatantPassives(state, combatant);
   }
+  refreshPigFamilyPassives(state);
   for (const maple of combatants.filter((combatant) =>
     alive(combatant) && hasPassive(combatant, "maple-bully"),
   )) {
@@ -1794,6 +1931,7 @@ function applyEffect(
     && (effect.stat === "speed"
       || effect.stat === "critRate"
       || sourceId === "maldicao"
+      || sourceId === "construcao-porco"
       || sourceId === "equipment-mascara-gas");
   if (nonStackingStat) {
     const index = combatant.effects.findIndex((current) =>
@@ -3326,6 +3464,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
     }
     for (const target of targets) {
+      if (ability.id === "construcao-porco" && !pigFamilySpriteIds.has(target.spriteId)) continue;
       let connected = !ability.power;
       const targetsAlly = ability.target === "any" && target.side === actor.side;
       const allyBehavior = targetsAlly ? ability.allyTargetEffect : undefined;
@@ -3617,6 +3756,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             if (barrier) damage *= Math.max(0, 1 - (barrier.amount ?? 20) / 100);
           }
           if (hitPower === "physical" && hasPassive(target, "barreira-la")) {
+            damage *= 0.8;
+          }
+          if (hitPower === "physical" && hasPassive(target, "pele-grossa-crocodilo")) {
             damage *= 0.8;
           }
           if (hasPassive(actor, "sangue-deus") || hasPassive(actor, "sangue-deus-chefe")) {

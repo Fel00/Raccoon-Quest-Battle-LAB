@@ -19,7 +19,7 @@ describe("game data catalog", () => {
     expect(weapons).toHaveLength(17);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
-    expect(enemies).toHaveLength(56);
+    expect(enemies).toHaveLength(60);
   });
 
   it("adds a stronger enemy Corvus between the investor crow and the patriarch", () => {
@@ -75,6 +75,27 @@ describe("game data catalog", () => {
       stats: { attack: 25, imagination: 15, defense: 10 },
     });
     expect(weapons.find(({ id }) => id === "tridente-mare-lago")?.restrictions).toBeUndefined();
+  });
+
+  it("adds the Crocodile and Pig Brothers as area bosses in their zones", () => {
+    const minibossIds = new Set([
+      "crocodilo-esgoto",
+      "porco-primogenito",
+      "porco-meio",
+      "porco-cacula",
+    ]);
+    expect(enemies.filter((enemy) => minibossIds.has(enemy.id))
+      .map(({ id, chapter, boss, spriteId }) => ({ id, chapter, boss, spriteId })))
+      .toEqual([
+        { id: "crocodilo-esgoto", chapter: "Cidade", boss: "area", spriteId: undefined },
+        { id: "porco-primogenito", chapter: "Fazenda", boss: "area", spriteId: undefined },
+        { id: "porco-meio", chapter: "Fazenda", boss: "area", spriteId: undefined },
+        { id: "porco-cacula", chapter: "Fazenda", boss: "area", spriteId: undefined },
+      ]);
+    expect(battleEncounters.find((encounter) => encounter.id === "crocodilo-do-esgoto")?.opponentIds)
+      .toEqual(["crocodilo-esgoto"]);
+    expect(battleEncounters.find((encounter) => encounter.id === "os-tres-porquinhos")?.opponentIds)
+      .toEqual(["porco-primogenito", "porco-meio", "porco-cacula"]);
   });
 
   it("defines the five siege bosses, their combat rosters, and concrete cumulative modifiers", () => {
@@ -139,31 +160,42 @@ describe("game data catalog", () => {
       "sombras-no-dossel",
       "patrulha-da-floresta",
       "matilha-sanguinaria",
-      "compahia-transportadora",
+      "tropa-dos-esquilos",
       "travessia-do-rio",
+      "compahia-transportadora",
+      "escola-de-magia",
       "abrigo-do-cacador",
+      "teste-de-coragem",
+      "invasão-da-madeireira",
       "madeireira-patriarca",
       "sono-da-besta",
-      "escola-de-magia",
       "disputa-pelo-lixo",
+      "conhecendo-submundo",
+      "assalto-de-hazard",
       "revanche-dos-domesticos",
       "taverna-dos-ratos",
+      "traicao-inesperada",
+      "invasao-veterinaria",
       "tesouro-sob-a-cidade",
       "revolta-no-submundo",
+      "crocodilo-do-esgoto",
       "defesa-do-petshop",
       "cerco-da-falesia",
       "chegada-na-fazenda",
       "fazenda-em-alerta",
+      "invasão ao galinheiro",
       "infestacao-no-celeiro",
+      "os-tres-porquinhos",
       "rebanho-do-profeta",
+      "pedido-do-lago",
       "fogueira-da-colheita",
       "julgamento-do-profeta",
       "fim-do-mundo",
     ]);
     expect(battleEncounters.map((encounter) => encounter.chapter)).toEqual([
-      ...Array.from({ length: 10 }, () => "Floresta"),
-      ...Array.from({ length: 7 }, () => "Cidade"),
-      ...Array.from({ length: 6 }, () => "Fazenda"),
+      ...Array.from({ length: 13 }, () => "Floresta"),
+      ...Array.from({ length: 12 }, () => "Cidade"),
+      ...Array.from({ length: 9 }, () => "Fazenda"),
       "Confronto final",
     ]);
   });

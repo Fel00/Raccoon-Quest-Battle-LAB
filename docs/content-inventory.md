@@ -169,7 +169,7 @@ Nomeados depois, sem uma seção própria de regras:
 
 ## 9. Oponentes
 
-Quarenta e oito fichas documentadas na fonte. Corvus, Príncipe Mercador é uma variante de implementação adicionada ao catálogo. Chefes e secretos estão no fim de cada capítulo. Várias habilidades de oponente são mais curtas que as dos heróis; o inventário não completa o que o PDF omitiu.
+Quarenta e oito fichas documentadas no documento principal e quatro minibosses no suplemento. Corvus, Príncipe Mercador é uma variante de implementação adicionada ao catálogo. Chefes e secretos estão no fim de cada capítulo. Várias habilidades de oponente são mais curtas que as dos heróis; o inventário não completa o que os PDFs omitiram.
 
 ### Floresta — capítulo 1
 
@@ -215,6 +215,7 @@ Velocidade 6 do Morcego está fora da escala citada (P-06). A barricada não tem
 | Coelho Marcado | Aventureiro | 350 | 10 | 25 | 20 | 4 | Chute Duplo (2x, diferente do Coelho Doméstico); Estocada Rápida. Passiva Portador da Marca (+30 defesa, +50 ataque). |
 | Hazard (chefe) | Ladino | 800 | 35 | 20 | 40 | 4 | Kit diferente do Hazard jogável (P-27). |
 | O Rei Rato (chefe) | Ladino | 800 | 40 | 10 | 30 | 3 | Mordida; Dormir. Mestre das ruas; Liderança Sombria; Morte do Submundo. |
+| Crocodilo do Esgoto (chefe de área) | Guerreiro | 3000 | 70 | 5 | 90 | 2 | Mordida Poderosa; Investida Violenta (fica Atordoado); Golpe de Cauda. Passiva Pele Grossa (−20% dano físico). |
 | A Serpente (chefe secreto) | Demônio | 800 | 20 | 50 | 50 | 4 | Mesmas três ativas e Enganadora. Vida e defesa diferentes da versão jogável. |
 
 ### Fazenda — capítulo 3
@@ -225,6 +226,9 @@ Velocidade 6 do Morcego está fora da escala citada (P-06). A barricada não tem
 | Pato Bravo | Aventureiro | 280 | 18 | 8 | 12 | 3 | Bicada Rápida; Mergulho Evasivo. Passiva Ataque Surpresa. |
 | Ovelha Teimosa | Guerreiro | 400 | 20 | 10 | 20 | 2 | Cabeçada. Passivas Barreira de Lã; Teimosia. |
 | Porco Obeso | Guerreiro | 500 | 25 | 5 | 25 | 2 | Investida (atinge adjacente, P-16); Esmagar. |
+| Porco Primogênito (chefe de área) | Guerreiro | 1500 | 40 | 32 | 30 | 3 | Golpe com Forcado; Arremessar Palha; Dormir. Passiva Irmão Mais Velho. |
+| Porco Segundo Filho (chefe de área) | Guerreiro | 700 | 50 | 32 | 30 | 4 | Golpe com Machado; Barricada (200 Vida, Ameaça); Dormir. Passiva Irmão do Meio. |
+| Porco Caçula (chefe de área) | Aventureiro | 500 | 40 | 70 | 50 | 6 | Golpe com Martelo; Arremessar Tijolo; Construção (+50 Defesa aos porcos). Passiva Irmão Caçula. |
 | Cão de Guarda (Pastor) | Guerreiro | 450 | 22 | 10 | 30 | 3 | Latido Intimidador; Mordida de Defesa. Passiva Reação Protetora. |
 | Cavalo de Tração | Guerreiro | 550 | 30 | 5 | 20 | 3 | Coice; Pisoteio. Passiva Resistência Rural. |
 | Gato de Celeiro | Ladino | 350 | 28 | 10 | 25 | 5 | Arranhão Veloz; Aguardar na Palha. Passiva Predador de Roedores. |

@@ -375,6 +375,82 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     selfEffects: [{ kind: "stun", turns: 2 }],
     stunnedTurnHealingFractions: [0, 0.5],
   },
+  "mordida-poderosa-crocodilo": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 2,
+  },
+  "investida-violenta-crocodilo": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1.5,
+    selfEffects: [{ kind: "stun", turns: 1 }],
+  },
+  "golpe-de-cauda-crocodilo": {
+    target: "enemies",
+    power: "physical",
+    multiplier: 1,
+  },
+  "golpe-forcado-porco": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 2,
+  },
+  "arremessar-palha": {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 1,
+    effects: [{ kind: "stat", stat: "speed", amount: -2 }],
+  },
+  "dormir-porco-primogenito": {
+    target: "self",
+    selfEffects: [{ kind: "stun", turns: 2 }],
+    stunnedTurnHealingFractions: [0.15, 0.25],
+  },
+  "golpe-machado-porco": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 2,
+  },
+  "barricada-porco": {
+    target: "none",
+    summon: {
+      maxAlive: 1,
+      templates: [{
+        id: "barricada-troncos",
+        spriteFolder: "enemies",
+        name: "Barricada",
+        side: "b",
+        maxHp: 200,
+        attack: 0,
+        imagination: 0,
+        defense: 0,
+        speed: 0,
+        abilities: [],
+      }],
+      initialEffects: [{ kind: "threat" }],
+    },
+  },
+  "dormir-porco-meio": {
+    target: "self",
+    selfEffects: [{ kind: "stun", turns: 2 }],
+    stunnedTurnHealingFractions: [0.15, 0.25],
+  },
+  "golpe-martelo-porco": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 2,
+  },
+  "arremessar-tijolo": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "stun", turns: 1 }],
+  },
+  "construcao-porco": {
+    target: "allies",
+    effects: [{ kind: "stat", stat: "defense", amount: 50, turns: 2 }],
+  },
   "pressao-submundo": {
     target: "enemies",
     effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 3 }],

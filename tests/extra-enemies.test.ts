@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyAction,
+  chooseEnemyAction,
   createBattle,
   startRound,
   stat,
@@ -60,6 +61,38 @@ function makeActive(state: ReturnType<typeof createBattle>, combatantId: string)
   state.queue = [combatantId];
   state.queueIndex = 0;
   state.combatants.find((candidate) => candidate.id === combatantId)!.pa = 100;
+}
+
+function plainCombatant(
+  id: string,
+  side: "a" | "b",
+  attack = 0,
+  startingEffects?: CombatantSetup["startingEffects"],
+): CombatantSetup {
+  return {
+    id,
+    name: id,
+    side,
+    maxHp: 1000,
+    attack,
+    imagination: 0,
+    defense: 0,
+    speed: 5,
+    precision: 100,
+    critRate: 0,
+    startingEffects,
+    abilities: attack > 0
+      ? [{
+        id: "hit",
+        name: "Hit",
+        target: "enemy",
+        power: "physical",
+        multiplier: 1,
+        cannotMiss: true,
+        ignoreThreat: true,
+      }]
+      : [],
+  };
 }
 
 describe("extra enemy implementations", () => {
@@ -141,6 +174,203 @@ describe("extra enemy implementations", () => {
       race: "Raposa",
       class: "Ladino",
       stats: { hp: 700, attack: 70, imagination: 12, defense: 26, speed: 7 },
+    });
+  });
+
+  it("adds the Crocodile and Pig Brothers with their documented stats and mapped abilities", () => {
+    expect(enemyRecord("crocodilo-esgoto")).toMatchObject({
+      boss: "area",
+      chapter: "Cidade",
+      race: "Crocodilo",
+      class: "Guerreiro",
+      stats: { hp: 3000, attack: 70, imagination: 5, defense: 90, speed: 2 },
+    });
+    expect(enemyRecord("porco-primogenito")).toMatchObject({
+      boss: "area",
+      chapter: "Fazenda",
+      stats: { hp: 1500, attack: 40, imagination: 32, defense: 30, speed: 3 },
+    });
+    expect(enemyRecord("porco-meio")).toMatchObject({
+      boss: "area",
+      chapter: "Fazenda",
+      stats: { hp: 700, attack: 50, imagination: 32, defense: 30, speed: 4 },
+    });
+    expect(enemyRecord("porco-cacula")).toMatchObject({
+      boss: "area",
+      chapter: "Fazenda",
+      stats: { hp: 500, attack: 40, imagination: 70, defense: 50, speed: 6 },
+    });
+    for (const id of ["crocodilo-esgoto", "porco-primogenito", "porco-meio", "porco-cacula"]) {
+      expect(enemyRecord(id).abilities.filter((source) => source.kind === "active")
+        .every((source) => toCombatAbility(source) !== null)).toBe(true);
+    }
+    expect(ability("crocodilo-esgoto", "golpe-de-cauda-crocodilo")).toMatchObject({
+      target: "enemies",
+      power: "physical",
+      multiplier: 1,
+    });
+    expect(ability("porco-primogenito", "dormir-porco-primogenito").stunnedTurnHealingFractions)
+      .toEqual([0.15, 0.25]);
+    expect(ability("porco-meio", "barricada-porco").summon?.templates[0]).toMatchObject({
+      id: "barricada-troncos",
+      maxHp: 200,
+      defense: 0,
+    });
+  });
+
+  it("reduces physical damage to the Crocodile by 20 percent", () => {
+    const damageAgainstCrocodile = (passives: string[]) => {
+      const target = combatant("crocodilo-esgoto", "b", { passives });
+      target.defense = 0;
+      const state = createBattle({
+        seed: 2,
+        combatants: [plainCombatant("attacker", "a", 100), target],
+      });
+      makeActive(state, "attacker");
+      applyAction(state, {
+        combatantId: "attacker",
+        kind: "ability",
+        abilityId: "hit",
+        targetId: "crocodilo-esgoto",
+      });
+      return 3000 - state.combatants.find((candidate) => candidate.id === "crocodilo-esgoto")!.hp;
+    };
+
+    expect(damageAgainstCrocodile([])).toBe(100);
+    expect(damageAgainstCrocodile(["pele-grossa-crocodilo"])).toBe(80);
+  });
+
+  it("updates Pig Brother passives when siblings are defeated", () => {
+    const state = createBattle({
+      seed: 3,
+      combatants: [
+        plainCombatant("attacker", "a", 10000),
+        combatant("porco-primogenito", "b"),
+        combatant("porco-meio", "b"),
+        combatant("porco-cacula", "b"),
+      ],
+    });
+    const oldest = state.combatants.find((candidate) => candidate.spriteId === "porco-primogenito")!;
+    const middle = state.combatants.find((candidate) => candidate.spriteId === "porco-meio")!;
+    const youngest = state.combatants.find((candidate) => candidate.spriteId === "porco-cacula")!;
+
+    expect(stat(youngest, "attack")).toBe(80);
+    expect(stat(youngest, "defense")).toBe(90);
+    expect(stat(middle, "speed")).toBe(5);
+
+    makeActive(state, "attacker");
+    applyAction(state, {
+      combatantId: "attacker",
+      kind: "ability",
+      abilityId: "hit",
+      targetId: youngest.id,
+    });
+    expect(stat(oldest, "attack")).toBe(120);
+    expect(stat(oldest, "speed")).toBe(6);
+    expect(oldest.effects.some((effect) => effect.kind === "critical-immunity")).toBe(true);
+    expect(middle.effects.some((effect) => effect.kind === "threat" && effect.sourceId === "irmao-do-meio"))
+      .toBe(true);
+
+    makeActive(state, "attacker");
+    applyAction(state, {
+      combatantId: "attacker",
+      kind: "ability",
+      abilityId: "hit",
+      targetId: oldest.id,
+    });
+    expect(stat(middle, "speed")).toBe(4);
+  });
+
+  it("uses the Pig Brothers' barricade and construction abilities strategically", () => {
+    const state = createBattle({
+      seed: 5,
+      combatants: [
+        plainCombatant("hero", "a"),
+        combatant("porco-primogenito", "b"),
+        combatant("porco-meio", "b"),
+        combatant("porco-cacula", "b"),
+        plainCombatant("other-ally", "b"),
+      ],
+    });
+    const oldest = state.combatants.find((candidate) => candidate.spriteId === "porco-primogenito")!;
+    const middle = state.combatants.find((candidate) => candidate.spriteId === "porco-meio")!;
+    const youngest = state.combatants.find((candidate) => candidate.spriteId === "porco-cacula")!;
+
+    makeActive(state, middle.id);
+    const barricadeAction = chooseEnemyAction(state, middle);
+    expect(barricadeAction).toMatchObject({ abilityId: "barricada-porco" });
+    applyAction(state, barricadeAction);
+    expect(state.combatants.find((candidate) => candidate.spriteId === "barricada-troncos"))
+      .toMatchObject({ maxHp: 200, hp: 200, alive: true, base: { defense: 0 } });
+    expect(state.combatants.find((candidate) => candidate.spriteId === "barricada-troncos")?.effects)
+      .toContainEqual(expect.objectContaining({ kind: "threat" }));
+
+    makeActive(state, youngest.id);
+    const constructionAction = chooseEnemyAction(state, youngest);
+    expect(constructionAction).toMatchObject({ abilityId: "construcao-porco" });
+    applyAction(state, constructionAction);
+    expect([oldest, middle, youngest].every((pig) => pig.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "defense"
+      && effect.sourceId === "construcao-porco"
+      && effect.amount === 50,
+    ))).toBe(true);
+    expect(state.combatants.find((candidate) => candidate.id === "other-ally")!.effects
+      .some((effect) => effect.sourceId === "construcao-porco")).toBe(false);
+
+    makeActive(state, youngest.id);
+    expect(chooseEnemyAction(state, youngest).abilityId).toBe("arremessar-tijolo");
+    applyAction(state, {
+      combatantId: youngest.id,
+      kind: "ability",
+      abilityId: "construcao-porco",
+    });
+    expect([oldest, middle, youngest].every((pig) => pig.effects.filter((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "defense"
+      && effect.sourceId === "construcao-porco"
+      && effect.amount === 50,
+    ).length === 1)).toBe(true);
+  });
+
+  it("keeps Pig Brother AI attacks on a threatened player", () => {
+    const state = createBattle({
+      seed: 6,
+      combatants: [
+        plainCombatant("threatened-hero", "a", 0, [{ kind: "threat" }]),
+        plainCombatant("other-hero", "a"),
+        combatant("porco-cacula", "b"),
+      ],
+    });
+    const youngest = state.combatants.find((candidate) => candidate.spriteId === "porco-cacula")!;
+    makeActive(state, youngest.id);
+    const constructionAction = chooseEnemyAction(state, youngest);
+    expect(constructionAction).toMatchObject({ abilityId: "construcao-porco" });
+    applyAction(state, constructionAction);
+    expect(state.combatants.find((candidate) => candidate.id === "threatened-hero")?.effects)
+      .toContainEqual(expect.objectContaining({ kind: "threat" }));
+
+    makeActive(state, youngest.id);
+    const attackAction = chooseEnemyAction(state, youngest);
+    expect(attackAction.abilityId).toBe("arremessar-tijolo");
+    expect(attackAction.targetId).toBe("threatened-hero");
+    expect(() => applyAction(state, attackAction)).not.toThrow();
+  });
+
+  it("uses the Crocodile's tail attack against multiple opponents", () => {
+    const state = createBattle({
+      seed: 4,
+      combatants: [
+        plainCombatant("first-hero", "a"),
+        plainCombatant("second-hero", "a"),
+        combatant("crocodilo-esgoto", "b"),
+      ],
+    });
+    const crocodile = state.combatants.find((candidate) => candidate.spriteId === "crocodilo-esgoto")!;
+    makeActive(state, crocodile.id);
+
+    expect(chooseEnemyAction(state, crocodile)).toMatchObject({
+      abilityId: "golpe-de-cauda-crocodilo",
     });
   });
 
