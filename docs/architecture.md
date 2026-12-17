@@ -165,9 +165,11 @@ Colyseus 0.18 autoritativo. Cliente manda intenção → servidor valida turno/d
 Schema previsto:
 - Perfil anônimo + apelido + credencial privada (hash no banco, segredo no dispositivo) + código backup
 - Equipes salvas, partidas (seed, versões, config, resultado), eventos de combate
-- Estatísticas agregadas, progresso Siege, desafios personalizados, versão de regras
+- Estatísticas agregadas, progresso Siege (ascensões desbloqueadas, vitórias), desafios personalizados, versão de regras
 
 Três modos locais possíveis sem banco: arquivo servidor local, banco local, ou exportação manual. Escolha é P-18.
+
+**Nota (17/12/2026):** Sistema de recompensas de Siege (desbloqueio de personagens/equipamentos por ascensão) foi removido. Todos os recursos estão disponíveis desde o início. Progresso de Siege agora registra apenas ascensões desbloqueadas e vitórias.
 
 ## 9. IA
 

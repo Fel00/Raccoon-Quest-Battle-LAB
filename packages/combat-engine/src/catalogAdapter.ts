@@ -398,8 +398,8 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "bomba-fumaca": {
     target: "ally",
     targetMustHaveClass: "Ladino",
-    heal: { stat: "attack", multiplier: 1.5 },
-    effects: [{ kind: "hidden", turns: 1 }],
+    heal: { stat: "attack", multiplier: 2 },
+    effects: [{ kind: "hidden", turns: 2 }],
   },
   "fuga-tatica": {
     target: "self",
@@ -567,7 +567,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemies",
     power: "imaginary",
     multiplier: 0.5,
-    effects: [{ kind: "stat", stat: "precision", amount: -30, percentage: true, turns: 1 }],
+    effects: [{ kind: "stat", stat: "precision", amount: -20, percentage: true, turns: 1 }],
   },
   "sopro-vazio": {
     cost: 20,

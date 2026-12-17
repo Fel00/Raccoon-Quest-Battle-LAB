@@ -1,10 +1,7 @@
-import { companions, hats, pipVariations, siegeBosses, weapons } from "@raccoon/game-data";
+import { siegeBosses } from "@raccoon/game-data";
 import type { TeamMemberSelection, TeamSelection } from "@raccoon/game-rules";
 
 const storageKey = "raccoon-quest-siege-progress-v1";
-const characterIds = new Set([...pipVariations, ...companions].map((character) => character.id));
-const hatIds = new Set(hats.map((hat) => hat.id));
-const weaponIds = new Set(weapons.map((weapon) => weapon.id));
 
 export type SiegeVictoryRecord = {
   team: TeamSelection["members"];
@@ -19,28 +16,6 @@ export type SiegeProgress = {
   version: 1;
   bosses: Record<string, SiegeBossProgress>;
 };
-
-export type SiegeRewardKind = "character" | "hat" | "weapon";
-
-export type SiegeReward = {
-  bossId: string;
-  ascension: number;
-  kind: SiegeRewardKind;
-  id: string;
-  name: string;
-};
-
-export const siegeRewards: SiegeReward[] = [
-  { bossId: "castor-patriarca-siege", ascension: 4, kind: "hat", id: "elmo-rei-castor", name: "Elmo do Rei Castor" },
-  { bossId: "castor-patriarca-siege", ascension: 9, kind: "weapon", id: "machado-desmatador", name: "Machado do Desmatador" },
-  { bossId: "besta-siege", ascension: 4, kind: "character", id: "besta", name: "A Besta" },
-  { bossId: "besta-siege", ascension: 9, kind: "hat", id: "pele-besta", name: "Pele da Fera Imortal" },
-  { bossId: "rei-rato-siege", ascension: 7, kind: "hat", id: "capa-submundo", name: "Capa do Submundo" },
-  { bossId: "serpente-siege", ascension: 4, kind: "character", id: "serpente", name: "A Serpente" },
-  { bossId: "serpente-siege", ascension: 9, kind: "hat", id: "olhos-serpente", name: "Olhos da Serpente" },
-  { bossId: "falso-profeta-siege", ascension: 4, kind: "character", id: "falso-profeta", name: "O Falso Profeta" },
-  { bossId: "falso-profeta-siege", ascension: 9, kind: "hat", id: "manto-arauto", name: "Manto do Arauto" },
-];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -105,58 +80,10 @@ export function recordSiegeVictory(
   };
 }
 
-export function getSiegeReward(kind: SiegeRewardKind, id: string): SiegeReward | undefined {
-  return siegeRewards.find((reward) => reward.kind === kind && reward.id === id);
-}
-
-export function getSiegeRewardLock(
-  kind: SiegeRewardKind,
-  id: string,
-  progress: SiegeProgress,
-): { reward: SiegeReward; message: string } | undefined {
-  const reward = getSiegeReward(kind, id);
-  if (!reward || getSiegeVictory(progress, reward.bossId, reward.ascension)) return undefined;
-  const boss = siegeBosses.find((candidate) => candidate.id === reward.bossId);
-  return {
-    reward,
-    message: `Bloqueado: ${reward.name}. Vença ${boss?.name ?? "o chefe"} na Ascensão ${reward.ascension} do Cerco para desbloquear.`,
-  };
-}
-
-export function getTeamSiegeRewardLocks(
-  team: TeamSelection,
-  progress: SiegeProgress,
-): Array<{ memberIndex: number; reward: SiegeReward; message: string }> {
-  const locks: Array<{ memberIndex: number; reward: SiegeReward; message: string }> = [];
-  team.members.forEach((member, memberIndex) => {
-    const equipment: Array<{ kind: "hat" | "weapon"; id?: string }> = [
-      { kind: "hat", id: member.hatId },
-      { kind: "weapon", id: member.weaponId },
-    ];
-    const selections: Array<{ kind: SiegeRewardKind; id?: string }> = [
-      { kind: "character", id: member.characterId },
-      ...equipment,
-    ];
-    for (const selection of selections) {
-      if (!selection.id) continue;
-      const lock = getSiegeRewardLock(selection.kind, selection.id, progress);
-      if (lock) locks.push({ memberIndex, ...lock });
-    }
-  });
-  return locks;
-}
-
 function parseTeamMember(value: unknown): TeamMemberSelection {
   if (!isRecord(value)
-    || typeof value.characterId !== "string"
-    || !characterIds.has(value.characterId)) {
+    || typeof value.characterId !== "string") {
     throw new Error("A equipe de uma vitória do Cerco contém um personagem inválido.");
-  }
-  if (value.hatId !== undefined && (typeof value.hatId !== "string" || !hatIds.has(value.hatId))) {
-    throw new Error("A equipe de uma vitória do Cerco contém um chapéu inválido.");
-  }
-  if (value.weaponId !== undefined && (typeof value.weaponId !== "string" || !weaponIds.has(value.weaponId))) {
-    throw new Error("A equipe de uma vitória do Cerco contém uma arma inválida.");
   }
   return {
     characterId: value.characterId,

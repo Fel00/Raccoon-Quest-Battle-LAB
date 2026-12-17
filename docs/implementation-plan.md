@@ -167,13 +167,12 @@ Faltando:
 Entregue:
 - 5 chefes, 13 ascensões cada, modificadores cumulativos em `packages/game-data/src/siege.ts`;
 - Motor tem 40+ passivas de cerco (`siege-beaver-*`, `siege-beast-*`, `siege-rat-*`, `siege-serpent-*`, `siege-proof-*`);
-- Progresso salvo no localStorage (`apps/web/src/siegeProgress.ts`);
-- Recompensas de equipamento definidas (`siegeRewards` em `apps/web/src/siegeProgress.ts`);
+- Progresso salvo no localStorage (`apps/web/src/siegeProgress.ts`) — **apenas ascensões desbloqueadas e vitórias registradas**;
+- **Sistema de recompensas removido (17/12/2026)**: todos os personagens, chapéus e armas disponíveis desde o início; progressão é apenas de ascensões.
 
 Faltando:
 - Tela de seleção chefe/ascensão com aplicação de modificadores por ascensão em batalha;
-- Testes `siege-ascension.test.ts` — cada ascensão 1-13 de cada chefe;
-- Testes `siege-rewards.test.ts` — desbloqueio equipamentos, visual rewards, progresso persistente.
+- Testes `siege-ascension.test.ts` — cada ascensão 1-13 de cada chefe.
 
 ### Fase 8 — Banco e perfis
 

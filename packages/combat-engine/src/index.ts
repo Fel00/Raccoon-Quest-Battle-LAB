@@ -3362,7 +3362,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             : target.effects
               .filter((effect) => effect.kind === "camouflage")
               .reduce((sum, effect) => sum + (effect.amount ?? 0), 0);
-          const dancePenalty = ability.precisionCannotBeReduced || !hasPassive(target, "dancinha") ? 0 : 40;
+          const dancePenalty = ability.precisionCannotBeReduced || !hasPassive(target, "dancinha") ? 0 : 20;
           const gearPrecisionBonus = hasEquipment(actor, "estilingue-elastico") ? 20 : 0;
           const statusPrecisionPenalty = actor.effects
             .filter((effect) => effect.kind === "stat" && effect.stat === "precision" && (effect.amount ?? 0) < 0)

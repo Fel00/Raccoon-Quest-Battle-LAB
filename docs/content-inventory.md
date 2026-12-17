@@ -42,7 +42,7 @@ Dezenove. Os quatro últimos entram por desbloqueio de cerco, mas a ficha jogáv
 | Harold | Sapo | Mago | 400 | 10 | 30 | 30 | 4 | Trovão! (15 PA); Meditação; Ondas de raios saltantes | Poder em excesso |
 | Louise | Castor | Guerreiro | 800 | 30 | 10 | 60 | 3 | Machadada; Um golpe perigoso; Grito de guerra (Ameaça por 4 turnos) | Rígido (uma vez por combate, evita um golpe fatal, restaura 20% da Vida e concede imunidade a dano até o fim do próximo turno) |
 | Leonard | Camaleão | Ladino | 400 | 80 | 30 | 30 | 4 | Estocada; Golpe na surdina; Camuflar | Fofoqueiro vulnerável |
-| Dazy | Lontra | Aventureira | 600 | 30 | 40 | 40 | 3 | Golpe iluminado (+10 Imaginação permanente, até +50); A luz eterna (−30% Precisão); Compartilhar poções | Um momento de paz; Ação de Suporte (+PA por Imaginação) |
+| Dazy | Lontra | Aventureira | 600 | 30 | 40 | 40 | 3 | Golpe iluminado (+10 Imaginação permanente, até +50); A luz eterna (−20% Precisão); Compartilhar poções | Um momento de paz; Ação de Suporte (+PA por Imaginação) |
 | Hazard | Gato | Ladino | 600 | 40 | 20 | 40 | 4 | Garras rápidas; Aquele que jaz nas sombras; Perseguidor | Oportunista |
 | Oliver | Tartaruga | Guerreiro | 800 | 20 | 20 | 50 | 1 | Mordida; Casco; Ir com tudo | Devagar e sempre |
 | Sophie | Ouriço | Aventureira | 800 | 20 | 20 | 50 | 3 | Mordida; Dormir; Explosão de espinhos | Sistema de defesa; Cooperação Aditiva |
