@@ -1624,6 +1624,12 @@ function App() {
   const selectedSiegeModifiers = selectedSiegeBoss?.ascensions
     .filter((ascension) => ascension.level <= selectedSiegeAscension) ?? [];
   const combatScreenBattle = isPvpCombat ? pvpBattle : battle;
+  const combatSiegeBoss = siegeRun
+    ? siegeBosses.find((boss) => boss.id === siegeRun.bossId)
+    : undefined;
+  const nextCombatSiegeAscension = siegeRun && combatSiegeBoss
+    ? combatSiegeBoss.ascensions.find((ascension) => ascension.level === siegeRun.ascension + 1)
+    : undefined;
 
   useEffect(() => {
     if (!keepPvpConnection) return;
@@ -3437,7 +3443,6 @@ function App() {
               picker={picker}
               team={editorTeam}
               mode={editorMode}
-              siegeProgress={siegeProgress}
               onClose={() => setPicker(null)}
               onSelect={(memberSelection) => {
                 updateMember(picker.index, memberSelection);
@@ -3918,6 +3923,7 @@ function CombatScreen({
   siegeRun?: {
     bossName: string;
     ascension: number;
+    reward?: { id: string; name: string; kind: "character" | "hat" | "weapon" };
     nextAscension?: number;
     nextAscensionModifiers: SiegeAscension[];
   };
