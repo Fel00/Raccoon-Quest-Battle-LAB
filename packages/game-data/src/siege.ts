@@ -53,7 +53,7 @@ export const siegeBosses: SiegeBoss[] = [
     combatantId: "rei-rato-chefe",
     opponentIds: ["rei-rato-chefe"],
     background: "sewer2.png",
-    music: "Epic imaginary Ballad.mp3",
+    music: "Epic imaginary Ballad (Rat King).mp3",
     ascensions: [
       { level: 1, description: "Começa com três Ratos Guarda-Costas." },
       { level: 2, description: "+20 de Defesa; ganha Escondido sempre que um rato aliado é derrubado." },
