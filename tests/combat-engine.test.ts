@@ -1421,7 +1421,7 @@ describe("combat engine core", () => {
     expect(stat(marked, "defense")).toBe(32);
   });
 
-  it("retains marked mob bonuses when the Serpent mark resists healing at ascension thirteen", () => {
+  it("retains marked mob bonuses when the Serpent mark resists healing", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -1484,7 +1484,7 @@ describe("combat engine core", () => {
     expect(stat(marked, "defense")).toBe(92);
   });
 
-  it("uses A6's thirty-percent mark retention and replaces it with A13's seventy-percent chance", () => {
+  it("uses the highest configured Serpent mark retention chance", () => {
     const seedFor = (matches: (chance: number) => boolean) => {
       const seed = Array.from({ length: 1000 }, (_, value) => value)
         .find((value) => matches(nextRandom(value).value));
@@ -1549,6 +1549,7 @@ describe("combat engine core", () => {
 
     expect(retainsMark(["siege-serpent-mark-retention-30"], (chance) => chance < 0.3)).toBe(true);
     expect(retainsMark(["siege-serpent-mark-retention-30"], (chance) => chance >= 0.3 && chance < 0.7)).toBe(false);
+    expect(retainsMark(["siege-serpent-mark-retention-30"], (chance) => chance >= 0.7)).toBe(false);
     expect(retainsMark(
       ["siege-serpent-mark-retention-30", "siege-serpent-mark-retention"],
       (chance) => chance >= 0.3 && chance < 0.7,

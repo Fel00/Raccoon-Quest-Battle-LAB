@@ -306,19 +306,19 @@ A ficha base já revive uma vez com 50% e dois Guarda-Costas (Morte do Submundo)
 
 | Ascensão | Efeito |
 | --- | --- |
-| 1 | Começa com um Porco Obeso com +50% de vida, já Marcado pela Serpente |
+| 1 | Começa com um Crocodilo do Esgoto aliado, já Marcado pela Serpente |
 | 2 | O Beijo de Judas recupera 20 PA em vez de 10 |
-| 3 | Condenação causa 1x por efeito removido em um alvo único, até 3x de dano |
-| 4 | Vida da Serpente e do Porco dobrada. Recompensa: A Serpente jogável |
+| 3 | Cada ataque do Crocodilo do Esgoto que acerta concede +3 PA à Serpente |
+| 4 | A Vida da Serpente dobra. Recompensa: A Serpente jogável |
 | 5 | +20 Imaginação base |
-| 6 | Fruto da Tentação também reduz velocidade em 1 |
+| 6 | Fruto da Tentação também reduz velocidade em 1; Marca tem 30% de chance de não sair ao receber cura |
 | 7 | Até 4 marcas ao mesmo tempo. +10 Imaginação por alvo marcado |
 | 8 | +1 Velocidade e imune a sangramento |
-| 9 | Recupera 5% do dano causado como Vida e começa com mais um Cão Marcado aliado. Recompensa: Olhos da Serpente |
+| 9 | Recupera 5% do dano causado como Vida; o Crocodilo do Esgoto causa +20% de dano. Recompensa: Olhos da Serpente |
 | 10 | O Beijo de Judas “aumenta para 3,5x”, valor que a ficha base já tem (P-14) |
 | 11 | Críticos da Serpente causam +30 de dano |
 | 12 | Ataques contra ela têm 10% de errar. Quem errar é marcado |
-| 13 | Todos começam marcados. Fruto da Tentação não dá mais status. 33% de a marca não sair ao receber cura. Recompensa: visual Forma Anciã |
+| 13 | Todos começam marcados. Fruto da Tentação não dá mais status. Recompensa: visual Forma Anciã |
 
 ### O Falso Profeta
 

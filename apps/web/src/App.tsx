@@ -820,7 +820,7 @@ function buildEncounterCombatants(
   return combatants;
 }
 
-function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacterIds: Set<string>): CombatantSetup[] {
+export function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacterIds: Set<string>): CombatantSetup[] {
   const opponentIds = [...boss.opponentIds];
   if (boss.id === "castor-patriarca-siege" && ascension >= 1) {
     for (let index = 0; index < 4; index += 1) {
@@ -830,10 +830,9 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
   if (boss.id === "rei-rato-siege" && ascension >= 1) {
     opponentIds.push("rato-guarda-costas", "rato-guarda-costas", "rato-guarda-costas");
   }
-  if (boss.id === "serpente-siege" && ascension >= 1) opponentIds.push("porco-obeso");
+  if (boss.id === "serpente-siege" && ascension >= 1) opponentIds.push("crocodilo-esgoto");
   if (boss.id === "serpente-siege" && ascension >= 5) opponentIds.push("coelho-marcado");
   if (boss.id === "serpente-siege" && ascension >= 7) opponentIds.push("cao-marcado");
-  if (boss.id === "serpente-siege" && ascension >= 9) opponentIds.push("cao-marcado");
   if (boss.id === "falso-profeta-siege" && ascension >= 4) {
     opponentIds.push("acolita-leite", "fanatico-colheita");
   }
@@ -848,7 +847,7 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
     if (!character) throw new Error(`Siege boss "${boss.id}" references unknown combatant "${id}".`);
     const occurrence = (occurrences.get(id) ?? 0) + 1;
     occurrences.set(id, occurrence);
-    return buildCombatantSetup(character, "b", `${id}-siege-${occurrence}`);
+    return structuredClone(buildCombatantSetup(character, "b", `${id}-siege-${occurrence}`));
   });
   const bossCombatant = combatants.find((combatant) => (combatant.spriteId ?? combatant.id) === boss.combatantId);
   if (!bossCombatant) throw new Error(`Siege boss "${boss.id}" is missing its configured combatant.`);
@@ -1054,16 +1053,19 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
   }
 
   if (boss.id === "serpente-siege") {
-    const pig = allies.find((combatant) => spriteId(combatant) === "porco-obeso");
-    if (pig && has(1)) {
-      pig.maxHp = Math.round(pig.maxHp * 1.5);
-      if (has(4)) pig.maxHp *= 2;
-      pig.hp = pig.maxHp;
-      pig.startingEffects = [
+    const crocodile = allies.find((combatant) => spriteId(combatant) === "crocodilo-esgoto");
+    if (crocodile && has(1)) {
+      crocodile.startingEffects = [
         { kind: "serpent-mark", sourceId: "serpent-siege-start-mark" },
         { kind: "stat", stat: "attack", amount: 20, sourceId: "serpent-siege-start-mark" },
         { kind: "stat", stat: "imagination", amount: 20, sourceId: "serpent-siege-start-mark" },
       ];
+    }
+    if (crocodile && has(3)) {
+      crocodile.passives = [...(crocodile.passives ?? []), "siege-serpent-croc-pa-on-hit"];
+    }
+    if (crocodile && has(9)) {
+      crocodile.passives = [...(crocodile.passives ?? []), "siege-serpent-croc-damage"];
     }
     if (has(4)) {
       bossCombatant.maxHp *= 2;
@@ -1094,7 +1096,6 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
         actorGainPA: 12,
       },
     }));
-    if (has(3)) alterAbility("condenacao-chefe", (ability) => ({ ...ability, multiplier: 1 }));
     if (has(10)) alterAbility("beijo-chefe", (ability) => ({ ...ability, multiplier: 3.5 }));
     if (has(11)) {
       for (const ability of bossAbilities) {
@@ -1102,9 +1103,8 @@ function buildSiegeCombatants(boss: SiegeBoss, ascension: number, alliedCharacte
       }
     }
     if (has(12)) bossPassives.push("siege-serpent-evasion");
-    if (has(6) && !has(13)) bossPassives.push("siege-serpent-mark-retention-30");
+    if (has(6)) bossPassives.push("siege-serpent-mark-retention-30");
     if (has(13)) {
-      bossPassives.push("siege-serpent-mark-retention");
       bossPassives.push("siege-no-fruit-status");
     }
   }
@@ -1317,6 +1317,15 @@ function CatalogPicker({
     defense: "Defesa",
     speed: "Velocidade",
   };
+  const compactStatLabels: Record<string, string> = {
+    hp: "VID",
+    attack: "ATQ",
+    imagination: "IMG",
+    defense: "DEF",
+    speed: "VEL",
+    precision: "PREC",
+    critRate: "CRIT",
+  };
 
   function updateDraft(patch: Partial<TeamSelection["members"][number]>) {
     setDraftMember((current) => {
@@ -1361,7 +1370,7 @@ function CatalogPicker({
             <aside className="build-character-rail" aria-label="Personagens compatíveis">
               {availableCharacters.map((companion) => (
                 <button
-                  className={`build-character-option${draftMember.characterId === companion.id ? " selected" : ""}`}
+                  className={`field-guide-character build-character-option${draftMember.characterId === companion.id ? " selected" : ""}`}
                   key={companion.id}
                   type="button"
                   title={`${companion.name}, ${companion.race}, ${companion.class}`}
@@ -1369,10 +1378,25 @@ function CatalogPicker({
                   aria-pressed={draftMember.characterId === companion.id}
                   onClick={() => updateDraft({ characterId: companion.id })}
                 >
-                  <Sprite id={companion.id} name={companion.name} />
-                  <strong className="build-character-option-name">{companion.name}</strong>
-                  <span className="build-character-option-meta">
-                    ${companion.race} · ${companion.class}
+                  <span className="field-guide-character-art build-character-option-art">
+                    <Sprite id={companion.id} name={companion.name} folder="characters" />
+                  </span>
+                  <span className="field-guide-character-copy">
+                    <strong>{companion.name}</strong>
+                    <small>{companion.race} · {companion.class}</small>
+                    <span className="field-guide-character-profile">{companion.profile}</span>
+                    <span className="field-guide-card-stats">
+                      {teamMemberStatRows(companion).map((row) => (
+                        <span
+                          key={row.key}
+                          title={row.label}
+                          aria-label={`${row.label}: ${row.value}`}
+                        >
+                          {compactStatLabels[row.key]} <b>{row.value}</b>
+                        </span>
+                      ))}
+                    </span>
+                    <span className="field-guide-card-ability-count">{companion.abilities.length} habilidades</span>
                   </span>
                 </button>
               ))}

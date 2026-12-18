@@ -171,7 +171,7 @@ export function buildPlayerCombatant(
       combatAbility.heal = { stat: "imagination", multiplier: 2 };
       combatAbility.effects = [
         ...(combatAbility.effects ?? []),
-        { kind: "stat", stat: "critRate", amount: 20, turns: 2 },
+        { kind: "stat", stat: "critRate", amount: 40, turns: 2 },
       ];
     }
     return [combatAbility];

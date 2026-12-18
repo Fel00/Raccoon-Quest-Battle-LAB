@@ -3493,6 +3493,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         }
       }
     }
+    let serpentPaGranted = false;
     for (const target of targets) {
       if (ability.id === "construcao-porco" && !pigFamilySpriteIds.has(target.spriteId)) continue;
       let connected = !ability.power;
@@ -3766,6 +3767,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               && (target.combatClass === "Aventureiro" || target.combatClass === "Ladino") ? 1.5 : 1)
             * (hasPassive(actor, "cacador-demonios") && target.combatClass === "Demônio" ? 2 : 1)
             * (hasPassive(actor, "siege-fanatic-damage") ? 1.5 : 1)
+            * (hasPassive(actor, "siege-serpent-croc-damage") ? 1.2 : 1)
             * (hasEquipment(actor, "rolo-macarrao")
               && actor.effects.some((effect) => effect.kind === "threat") ? 1.5 : 1);
           let damage = strikeDamage(
@@ -4066,6 +4068,24 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
                 amount: 2,
                 sourceId: "siege-beaver-pa-on-hit",
               });
+            }
+            if (!serpentPaGranted
+              && actor.spriteId === "crocodilo-esgoto"
+              && hasPassive(actor, "siege-serpent-croc-pa-on-hit")) {
+              const serpent = state.combatants.find((combatant) =>
+                combatant.side === actor.side
+                && alive(combatant)
+                && combatant.spriteId === "serpente-chefe",
+              );
+              if (serpent) {
+                serpent.pa += 3;
+                serpentPaGranted = true;
+                addEvent(state, "pa-gained", {
+                  targetId: serpent.id,
+                  amount: 3,
+                  sourceId: "siege-serpent-croc-pa-on-hit",
+                });
+              }
             }
             if (ability.power && state.combatants.some((combatant) =>
               combatant.side === actor.side
