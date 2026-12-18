@@ -792,7 +792,7 @@ function dailyModifiersForEncounter(
   return expedition.featuredEncounters.find((featured) => featured.encounterId === encounterId)?.multipliers;
 }
 
-function buildEncounterCombatants(
+export function buildEncounterCombatants(
   encounter: BattleEncounter,
   alliedCharacterIds: Set<string>,
   featuredMultipliers?: EncounterStatMultipliers,
@@ -804,7 +804,7 @@ function buildEncounterCombatants(
     const instanceId = alliedCharacterIds.has(character.id)
       ? (occurrence === 1 ? `${character.id}-enemy` : `${character.id}-enemy-${occurrence}`)
       : (occurrence === 1 ? character.id : `${character.id}-${occurrence}`);
-    return buildCombatantSetup(character, "b", instanceId);
+    return structuredClone(buildCombatantSetup(character, "b", instanceId));
   });
   const multipliers = mergeEncounterMultipliers(encounter.statusMultipliers, featuredMultipliers);
   for (const combatant of combatants) {

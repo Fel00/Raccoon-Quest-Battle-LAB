@@ -3974,7 +3974,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               const existingFury = target.effects.find((effect) =>
                 effect.kind === "stat" && effect.stat === "attack" && effect.sourceId === "furia-incontida",
               );
-              const nextBonus = Math.min(50, (existingFury?.amount ?? 0) + 10);
+              const nextBonus = Math.min(260, (existingFury?.amount ?? 0) + 10);
               if (existingFury) existingFury.amount = nextBonus;
               else applyEffect(
                 target,

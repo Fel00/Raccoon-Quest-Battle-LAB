@@ -1000,7 +1000,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     multiplier: 1,
-    effects: [{ kind: "stat", stat: "defense", amount: -10, turns: 2 }],
+    effects: [{ kind: "stat", stat: "defense", amount: -30, turns: 2 }],
   },
   "barreira-destino-chefe": {
     target: "self",
