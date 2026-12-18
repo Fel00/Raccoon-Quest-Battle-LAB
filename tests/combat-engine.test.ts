@@ -799,6 +799,42 @@ describe("combat engine core", () => {
     expect(strikeDamage(100, 1, 90, true)).toBe(100);
   });
 
+  it("applies the Adaga da Peste's 40% bleed chance on direct physical hits", () => {
+    const seedForBleedRoll = (min: number, max: number) => {
+      const seed = Array.from({ length: 1000 }, (_, value) => value)
+        .find((value) => {
+          const chance = nextRandom(value).value;
+          return chance >= min && chance < max;
+        });
+      if (seed === undefined) throw new Error("Could not find a deterministic bleed-chance seed.");
+      return seed;
+    };
+    const causesBleed = (seed: number) => {
+      const state = createBattle(setup({
+        passives: ["equipment-estilete-escritorio"],
+        critRate: 0,
+      }));
+      const attacker = state.combatants[0]!;
+      const target = state.combatants[1]!;
+      state.rng = seed;
+      attacker.pa = 10;
+      state.activeId = attacker.id;
+      state.queue = [attacker.id];
+
+      applyAction(state, {
+        combatantId: attacker.id,
+        kind: "ability",
+        abilityId: "hit",
+        targetId: target.id,
+      });
+
+      return target.effects.some((effect) => effect.kind === "bleed");
+    };
+
+    expect(causesBleed(seedForBleedRoll(0.15, 0.4))).toBe(true);
+    expect(causesBleed(seedForBleedRoll(0.4, 0.8))).toBe(false);
+  });
+
   it("applies the progressive defense tiers and caps at zero damage", () => {
     expect(defenseMultiplier(100)).toBeCloseTo(0.5);
     expect(defenseMultiplier(150)).toBeCloseTo(0.375); // 100*0.5 + 50*0.25 -> 62.5%

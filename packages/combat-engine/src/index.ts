@@ -3914,7 +3914,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           }
           if (hitPower === "physical" && target.alive
             && hasEquipment(actor, "estilete-escritorio")) {
-            const bleedRoll = roll(state.rng, 0.15);
+            const bleedRoll = roll(state.rng, 0.4);
             state.rng = bleedRoll.state;
             if (bleedRoll.hit) {
               const applied = applyCombatEffect(
