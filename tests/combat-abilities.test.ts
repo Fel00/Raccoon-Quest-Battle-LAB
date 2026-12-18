@@ -2841,7 +2841,7 @@ describe("catalog combat ability mapping", () => {
     });
   });
 
-  it("avoids a Serpent protected from imaginary attacks and only passes if no move remains", () => {
+  it("nullifies marked imaginary damage to the Serpent while the AI avoids wasting an attack", () => {
     const state = createBattle({
       seed: 1,
       combatants: [
@@ -2884,9 +2884,15 @@ describe("catalog combat ability mapping", () => {
       abilityId: "physical",
       targetId: "serpent",
     });
-
-    enemy.abilities = enemy.abilities.filter((ability) => ability.id === "imaginary");
-    expect(chooseEnemyAction(state, enemy)).toMatchObject({ kind: "pass" });
+    const serpent = state.combatants[0]!;
+    const serpentHp = serpent.hp;
+    applyAction(state, {
+      combatantId: enemy.id,
+      kind: "ability",
+      abilityId: "imaginary",
+      targetId: serpent.id,
+    });
+    expect(serpent.hp).toBe(serpentHp);
   });
 
   it("maps the Besta's documented conditional attacks and lowered base attack", () => {

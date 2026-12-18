@@ -226,8 +226,8 @@ Velocidade 6 do Morcego está fora da escala citada (P-06). A barricada não tem
 | Pato Bravo | Aventureiro | 280 | 18 | 8 | 12 | 3 | Bicada Rápida; Mergulho Evasivo. Passiva Ataque Surpresa. |
 | Ovelha Teimosa | Guerreiro | 400 | 20 | 10 | 20 | 2 | Cabeçada. Passivas Barreira de Lã; Teimosia. |
 | Porco Obeso | Guerreiro | 500 | 25 | 5 | 25 | 2 | Investida (atinge adjacente, P-16); Esmagar. |
-| Porco Primogênito (chefe de área) | Guerreiro | 1500 | 40 | 32 | 30 | 3 | Golpe com Forcado; Arremessar Palha; Dormir. Passiva Irmão Mais Velho. |
-| Porco Segundo Filho (chefe de área) | Guerreiro | 700 | 50 | 32 | 30 | 4 | Golpe com Machado; Barricada (200 Vida, Ameaça); Dormir. Passiva Irmão do Meio. |
+| Porco Primogênito (chefe de área) | Guerreiro | 1500 | 40 | 32 | 30 | 3 | Golpe com Forcado; Arremessar Palha; Dormir. Passiva Irmão Mais Velho: por irmão mais novo derrotado, +80 ATQ, +3 VEL e +20 DEF, além de imunidade a críticos. |
+| Porco Segundo Filho (chefe de área) | Guerreiro | 700 | 50 | 32 | 30 | 3 | Golpe com Machado; Barricada (200 Vida, Ameaça); Dormir. Passiva Irmão do Meio: ao cair o Caçula, +80 ATQ e Ameaça; +1 VEL enquanto o Primogênito viver. |
 | Porco Caçula (chefe de área) | Aventureiro | 500 | 40 | 70 | 50 | 6 | Golpe com Martelo; Arremessar Tijolo; Construção (+50 Defesa aos porcos). Passiva Irmão Caçula. |
 | Cão de Guarda (Pastor) | Guerreiro | 450 | 22 | 10 | 30 | 3 | Latido Intimidador; Mordida de Defesa. Passiva Reação Protetora. |
 | Cavalo de Tração | Guerreiro | 550 | 30 | 5 | 20 | 3 | Coice; Pisoteio. Passiva Resistência Rural. |

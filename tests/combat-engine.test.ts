@@ -855,6 +855,159 @@ describe("combat engine core", () => {
     expect(state.combatants[0].effects.some((effect) => effect.kind === "hidden")).toBe(true);
   });
 
+  it("nullifies marked imaginary area damage to both Serpent passives without blocking other targets", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "serpent",
+          name: "Serpent",
+          side: "a",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+          passives: ["enganadora"],
+        },
+        {
+          id: "serpent-boss",
+          name: "Serpent Boss",
+          side: "a",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+          passives: ["enganadora-chefe"],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "a",
+          maxHp: 500,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 5,
+        },
+        {
+          id: "marked-attacker",
+          name: "Marked Attacker",
+          side: "b",
+          maxHp: 500,
+          attack: 10,
+          imagination: 30,
+          defense: 0,
+          speed: 5,
+          abilities: [{
+            id: "imaginary-area",
+            name: "Imaginary Area",
+            target: "enemies",
+            power: "imaginary",
+            multiplier: 3,
+          }],
+        },
+      ],
+    });
+    const attacker = state.combatants[3]!;
+    const serpent = state.combatants[0]!;
+    const serpentBoss = state.combatants[1]!;
+    const ally = state.combatants[2]!;
+    attacker.effects.push({ id: "mark", kind: "serpent-mark", turnsLeft: 2 });
+    attacker.pa = 100;
+    state.activeId = attacker.id;
+    state.queue = [attacker.id];
+    state.queueIndex = 0;
+
+    applyAction(state, { combatantId: attacker.id, kind: "ability", abilityId: "imaginary-area" });
+
+    expect(serpent.hp).toBe(serpent.maxHp);
+    expect(serpentBoss.hp).toBe(serpentBoss.maxHp);
+    expect(ally.hp).toBeLessThan(ally.maxHp);
+  });
+
+  it("makes Oliver leave Hidden when his pass passive triggers or he passes his next turn", () => {
+    const createOliverState = () => createBattle({
+      seed: 2,
+      combatants: [
+        {
+          id: "oliver",
+          name: "Oliver",
+          side: "a",
+          maxHp: 800,
+          hp: 400,
+          attack: 20,
+          imagination: 20,
+          defense: 50,
+          speed: 1,
+          passives: ["devagar-sempre"],
+          abilities: [{
+            id: "casco",
+            name: "Casco",
+            target: "self",
+            selfEffects: [{ kind: "hidden", turns: 1 }],
+            healFractionOfMaxHp: 0.35,
+          }],
+        },
+        {
+          id: "ally",
+          name: "Ally",
+          side: "a",
+          maxHp: 300,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+        },
+        {
+          id: "enemy",
+          name: "Enemy",
+          side: "b",
+          maxHp: 300,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 3,
+        },
+      ],
+    });
+    const activate = (state: ReturnType<typeof createBattle>, combatantId: string) => {
+      state.activeId = combatantId;
+      state.queue = [combatantId];
+      state.queueIndex = 0;
+      state.combatants.find((combatant) => combatant.id === combatantId)!.pa = 100;
+    };
+
+    const allyPassState = createOliverState();
+    const hiddenOliver = allyPassState.combatants[0]!;
+    activate(allyPassState, hiddenOliver.id);
+    applyAction(allyPassState, {
+      combatantId: hiddenOliver.id,
+      kind: "ability",
+      abilityId: "casco",
+      targetId: hiddenOliver.id,
+    });
+    expect(hiddenOliver.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+    activate(allyPassState, "ally");
+    applyAction(allyPassState, { combatantId: "ally", kind: "pass" });
+    expect(hiddenOliver.effects.some((effect) => effect.kind === "hidden")).toBe(false);
+    expect(hiddenOliver.slowSteadyPassCount).toBe(1);
+
+    const ownPassState = createOliverState();
+    const passingOliver = ownPassState.combatants[0]!;
+    activate(ownPassState, passingOliver.id);
+    applyAction(ownPassState, {
+      combatantId: passingOliver.id,
+      kind: "ability",
+      abilityId: "casco",
+      targetId: passingOliver.id,
+    });
+    activate(ownPassState, passingOliver.id);
+    applyAction(ownPassState, { combatantId: passingOliver.id, kind: "pass" });
+    expect(passingOliver.effects.some((effect) => effect.kind === "hidden")).toBe(false);
+  });
+
   it("blocks Hidden gains in the round it was gained or left", () => {
     const state = createBattle(setup({
       speed: 16,

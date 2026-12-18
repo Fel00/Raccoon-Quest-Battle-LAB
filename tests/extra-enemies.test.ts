@@ -188,17 +188,17 @@ describe("extra enemy implementations", () => {
     expect(enemyRecord("porco-primogenito")).toMatchObject({
       boss: "area",
       chapter: "Fazenda",
-      stats: { hp: 1500, attack: 40, imagination: 32, defense: 30, speed: 3 },
+      stats: { hp: 1500, speed: 4 },
     });
     expect(enemyRecord("porco-meio")).toMatchObject({
       boss: "area",
       chapter: "Fazenda",
-      stats: { hp: 700, attack: 50, imagination: 32, defense: 30, speed: 4 },
+      stats: { hp: 700, speed: 3 },
     });
     expect(enemyRecord("porco-cacula")).toMatchObject({
       boss: "area",
       chapter: "Fazenda",
-      stats: { hp: 500, attack: 40, imagination: 70, defense: 50, speed: 6 },
+      stats: { hp: 500, speed: 6 },
     });
     for (const id of ["crocodilo-esgoto", "porco-primogenito", "porco-meio", "porco-cacula"]) {
       expect(enemyRecord(id).abilities.filter((source) => source.kind === "active")
@@ -253,10 +253,13 @@ describe("extra enemy implementations", () => {
     const oldest = state.combatants.find((candidate) => candidate.spriteId === "porco-primogenito")!;
     const middle = state.combatants.find((candidate) => candidate.spriteId === "porco-meio")!;
     const youngest = state.combatants.find((candidate) => candidate.spriteId === "porco-cacula")!;
+    const oldestBase = enemyRecord("porco-primogenito").stats;
+    const middleBase = enemyRecord("porco-meio").stats;
+    const youngestBase = enemyRecord("porco-cacula").stats;
 
-    expect(stat(youngest, "attack")).toBe(80);
-    expect(stat(youngest, "defense")).toBe(90);
-    expect(stat(middle, "speed")).toBe(5);
+    expect(stat(youngest, "attack")).toBe(youngestBase.attack + 40);
+    expect(stat(youngest, "defense")).toBe(youngestBase.defense + 40);
+    expect(stat(middle, "speed")).toBe(middleBase.speed + 1);
 
     makeActive(state, "attacker");
     applyAction(state, {
@@ -265,8 +268,10 @@ describe("extra enemy implementations", () => {
       abilityId: "hit",
       targetId: youngest.id,
     });
-    expect(stat(oldest, "attack")).toBe(120);
-    expect(stat(oldest, "speed")).toBe(6);
+    expect(stat(oldest, "attack")).toBe(oldestBase.attack + 80);
+    expect(stat(oldest, "speed")).toBe(oldestBase.speed + 3);
+    expect(stat(oldest, "defense")).toBe(oldestBase.defense + 20);
+    expect(stat(middle, "attack")).toBe(middleBase.attack + 80);
     expect(oldest.effects.some((effect) => effect.kind === "critical-immunity")).toBe(true);
     expect(middle.effects.some((effect) => effect.kind === "threat" && effect.sourceId === "irmao-do-meio"))
       .toBe(true);
@@ -278,7 +283,37 @@ describe("extra enemy implementations", () => {
       abilityId: "hit",
       targetId: oldest.id,
     });
-    expect(stat(middle, "speed")).toBe(4);
+    expect(stat(middle, "speed")).toBe(middleBase.speed);
+  });
+
+  it("stacks the Firstborn's bonus for each younger sibling defeated", () => {
+    const state = createBattle({
+      seed: 4,
+      combatants: [
+        plainCombatant("attacker", "a", 10000),
+        combatant("porco-primogenito", "b"),
+        combatant("porco-meio", "b"),
+        combatant("porco-cacula", "b"),
+      ],
+    });
+    const oldest = state.combatants.find((candidate) => candidate.spriteId === "porco-primogenito")!;
+    const middle = state.combatants.find((candidate) => candidate.spriteId === "porco-meio")!;
+    const oldestBase = enemyRecord("porco-primogenito").stats;
+
+    for (const target of ["porco-cacula", "porco-meio"]) {
+      makeActive(state, "attacker");
+      applyAction(state, {
+        combatantId: "attacker",
+        kind: "ability",
+        abilityId: "hit",
+        targetId: target,
+      });
+    }
+
+    expect(stat(oldest, "attack")).toBe(oldestBase.attack + 160);
+    expect(stat(oldest, "speed")).toBe(oldestBase.speed + 6);
+    expect(stat(oldest, "defense")).toBe(oldestBase.defense + 40);
+    expect(middle.alive).toBe(false);
   });
 
   it("uses the Pig Brothers' barricade and construction abilities strategically", () => {

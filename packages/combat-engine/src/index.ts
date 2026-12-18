@@ -190,7 +190,7 @@ function resolvePigFamilyKnockouts(
       );
       const sourceId = `irmao-mais-velho-${defeated.id}`;
       if (primogenito && !primogenito.effects.some((effect) => effect.sourceId === sourceId)) {
-        for (const [statName, amount] of [["attack", 80], ["speed", 3]] as const) {
+        for (const [statName, amount] of [["attack", 80], ["speed", 3], ["defense", 20]] as const) {
           const applied = applyEffect(
             primogenito,
             { kind: "stat", stat: statName, amount },
@@ -222,21 +222,46 @@ function resolvePigFamilyKnockouts(
         && combatant.spriteId === "porco-meio"
         && hasPassive(combatant, "irmao-do-meio"),
       );
-      if (middleBrother && !middleBrother.effects.some((effect) =>
-        effect.kind === "threat" && effect.sourceId === "irmao-do-meio",
-      )) {
-        const applied = applyEffect(
-          middleBrother,
-          { kind: "threat" },
-          state.round,
-          "irmao-do-meio",
-        );
-        if (applied) addEvent(state, "effect-applied", { targetId: middleBrother.id, effect: "threat" });
-        addEvent(state, "passive-triggered", {
-          combatantId: middleBrother.id,
-          passiveId: "irmao-do-meio",
-          targetId: defeated.id,
-        });
+      if (middleBrother) {
+        let triggered = false;
+        const attackSourceId = `irmao-do-meio-attack-${defeated.id}`;
+        if (!middleBrother.effects.some((effect) =>
+          effect.kind === "stat"
+          && effect.stat === "attack"
+          && effect.sourceId === attackSourceId,
+        )) {
+          const attackBonus = applyEffect(
+            middleBrother,
+            { kind: "stat", stat: "attack", amount: 80 },
+            state.round,
+            attackSourceId,
+          );
+          if (attackBonus) {
+            addEvent(state, "effect-applied", { targetId: middleBrother.id, effect: "stat" });
+            triggered = true;
+          }
+        }
+        if (!middleBrother.effects.some((effect) =>
+          effect.kind === "threat" && effect.sourceId === "irmao-do-meio",
+        )) {
+          const threat = applyEffect(
+            middleBrother,
+            { kind: "threat" },
+            state.round,
+            "irmao-do-meio",
+          );
+          if (threat) {
+            addEvent(state, "effect-applied", { targetId: middleBrother.id, effect: "threat" });
+            triggered = true;
+          }
+        }
+        if (triggered) {
+          addEvent(state, "passive-triggered", {
+            combatantId: middleBrother.id,
+            passiveId: "irmao-do-meio",
+            targetId: defeated.id,
+          });
+        }
       }
     }
   }
@@ -462,6 +487,20 @@ const serpentKissAbilityIds = new Set(["beijo-judas", "beijo-chefe"]);
 
 function isSerpentFruit(abilityId: string): boolean {
   return serpentFruitAbilityIds.has(abilityId);
+}
+
+function serpentNullifiesImaginaryDamage(attacker: CombatantState, target: CombatantState, power: AbilityDef["power"]): boolean {
+  return power === "imaginary"
+    && attacker.side !== target.side
+    && (hasPassive(target, "enganadora") || hasPassive(target, "enganadora-chefe"))
+    && attacker.effects.some((effect) => effect.kind === "serpent-mark");
+}
+
+function removeHidden(state: BattleState, combatant: CombatantState): void {
+  if (!combatant.effects.some((effect) => effect.kind === "hidden")) return;
+  combatant.effects = combatant.effects.filter((effect) => effect.kind !== "hidden");
+  combatant.lastHiddenExitRound = state.round;
+  addEvent(state, "effect-ended", { combatantId: combatant.id, effect: "hidden" });
 }
 
 function canUseExtraFlask(combatant: CombatantState): boolean {
@@ -2330,9 +2369,6 @@ function canBeForcedThreatTarget(
   if (ability.targetMustHaveEffect
     && !target.effects.some((effect) => effect.kind === ability.targetMustHaveEffect)) return false;
   if (ability.targetSpeedGreaterThanActor && stat(target, "speed") <= stat(actor, "speed")) return false;
-  if (ability.power === "imaginary"
-    && (hasPassive(target, "enganadora") || hasPassive(target, "enganadora-chefe"))
-    && actor.effects.some((effect) => effect.kind === "serpent-mark")) return false;
   return true;
 }
 
@@ -2819,6 +2855,7 @@ function onAllyPassed(state: BattleState, passer: CombatantState): void {
         applyEffect(ally, { kind: "stat", stat: "defense", amount: 20 }, state.round, "devagar-sempre");
       }
     }
+    removeHidden(state, oliver);
     addEvent(state, "passive-triggered", {
       combatantId: oliver.id,
       passiveId: "devagar-sempre",
@@ -3260,13 +3297,6 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       throw new IllegalActionError("Hidden combatants cannot be direct targets.");
     }
     if (ability.target === "enemy" || ability.target === "enemies" || ability.target === "any") {
-      if (ability.power === "imaginary" && targets.some((target) =>
-        (hasPassive(target, "enganadora") || hasPassive(target, "enganadora-chefe"))
-        && actor.side !== target.side
-        && actor.effects.some((effect) => effect.kind === "serpent-mark"),
-      )) {
-        throw new IllegalActionError("The Serpent's passive prevents this marked attacker from targeting her with imaginary damage.");
-      }
       if (ability.target === "enemy" && !ability.ignoreThreat && !hasPassive(actor, "fanatico")) {
         const threatened = state.combatants.filter((target) =>
           target.effects.some((effect) => effect.kind === "threat")
@@ -3433,10 +3463,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       ability.conditionalMultiplier?.actorEffect
       && actor.effects.some((effect) => effect.kind === ability.conditionalMultiplier?.actorEffect),
     );
-    if (!passesTurn && actorStartedHidden && actor.effects.some((effect) => effect.kind === "hidden")) {
-      actor.effects = actor.effects.filter((effect) => effect.kind !== "hidden");
-      actor.lastHiddenExitRound = state.round;
-      addEvent(state, "effect-ended", { combatantId: actor.id, effect: "hidden" });
+    if (actorStartedHidden
+      && actor.effects.some((effect) => effect.kind === "hidden")
+      && (!passesTurn || actor.spriteId === "oliver")) {
+      removeHidden(state, actor);
     }
 
     const pipRulesReady = Boolean(
@@ -3776,6 +3806,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             damage = 1;
           }
           damage *= sceneSwapDamageMultiplier;
+          if (serpentNullifiesImaginaryDamage(actor, target, hitPower)) damage = 0;
           const targetHpBefore = target.hp;
           applyDefenses(state, target, damage);
           const damageReceived = targetHpBefore - target.hp;
