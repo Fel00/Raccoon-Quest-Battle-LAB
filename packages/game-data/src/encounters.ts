@@ -296,7 +296,7 @@ export const battleEncounters: BattleEncounter[] = [
     title: "Infestação no Celeiro",
     difficulty: "Avançado",
     description: "É necessario invadir o laboratório de Skunk para conseguir o remedio para o fazendeiro.",
-    opponentIds: ["skunk", "rato-celeiro", "rato-celeiro", "gato-celeiro", "gamba-nebuloso", "coelho-instavel", "gamba-nebuloso", "coelho-instavel", "porco-obeso"],
+    opponentIds: ["rato-celeiro", "rato-celeiro", "gato-celeiro", "gamba-nebuloso", "coelho-instavel", "gamba-nebuloso", "coelho-instavel", "porco-obeso"],
     chapter: "Fazenda",
     background: "barnlab.png",
     music: "Festival of the Brave.mp3",
