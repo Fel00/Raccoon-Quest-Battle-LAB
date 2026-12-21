@@ -174,6 +174,12 @@ export function buildPlayerCombatant(
         { kind: "stat", stat: "critRate", amount: 40, turns: 2 },
       ];
     }
+    if (isPip && member.hatId === "coroa-fast-food" && ability.id === "arranhao-explorador") {
+      combatAbility.description = combatAbility.description?.replace("30%", "80%");
+      combatAbility.selfEffects = (combatAbility.selfEffects ?? []).map((effect) =>
+        effect.kind === "hidden" ? { ...effect, chance: 0.8 } : effect,
+      );
+    }
     return [combatAbility];
   }) ?? [];
   const weaponAbility = equippedWeapon
@@ -201,7 +207,7 @@ export function buildPlayerCombatant(
     passives,
     transformation: character ? transformationSetup(character) : undefined,
     extraFlasks: characterPassives.includes("setup-laboratorio") ? 2 : 0,
-    surviveLethalOnce: member.hatId === "coroa-fast-food",
+    surviveLethalOnce: !isPip && member.hatId === "coroa-fast-food",
   };
   playerCombatantCache.set(cacheKey, result);
   return result;

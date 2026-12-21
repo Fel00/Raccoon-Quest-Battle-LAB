@@ -1179,7 +1179,7 @@ export function previewNextTurns(state: BattleState, count = 7): TurnForecastEnt
 export function settleRound(state: BattleState): BattleState {
   if (state.phase === "ended") return state;
   for (const combatant of state.combatants) {
-    if (alive(combatant) && hasEquipment(combatant, "gorro-la")
+    if (alive(combatant) && hasEquipment(combatant, "gorro-la") && !isPip(combatant)
       && (combatant.passedTurnThisRound || !combatant.offensiveActionThisRound)) {
       const debuffIndex = combatant.effects.findIndex(isNegativeEffect);
       if (debuffIndex >= 0) {
@@ -1452,7 +1452,10 @@ function transformCombatant(state: BattleState, combatant: CombatantState): bool
     "identidade-secreta",
     ++state.effectSequence,
   );
-  if (hidden) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "hidden" });
+  if (hidden) {
+    addEvent(state, "effect-applied", { targetId: combatant.id, effect: "hidden" });
+    triggerPipCrownHidden(state, combatant, hidden);
+  }
   addEvent(state, "passive-triggered", {
     combatantId: combatant.id,
     passiveId: "identidade-secreta",
@@ -1620,7 +1623,10 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
         state.round,
         "survive-lethal",
       );
-      if (hidden) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "hidden" });
+      if (hidden) {
+        addEvent(state, "effect-applied", { targetId: combatant.id, effect: "hidden" });
+        triggerPipCrownHidden(state, combatant, hidden);
+      }
     }
     return applied;
   }
@@ -1657,6 +1663,7 @@ function applyDefenses(state: BattleState, combatant: CombatantState, amount: nu
         const hidden = applyEffect(leader, { kind: "hidden", turns: 1 }, state.round, "siege-rat-hidden-on-ko");
         if (hidden) {
           addEvent(state, "effect-applied", { targetId: leader.id, effect: "hidden" });
+          triggerPipCrownHidden(state, leader, hidden);
           addEvent(state, "passive-triggered", {
             combatantId: leader.id,
             passiveId: "siege-rat-hidden-on-ko",
@@ -2117,6 +2124,39 @@ function applyEffect(
   return active;
 }
 
+function triggerPipCrownHidden(
+  state: BattleState,
+  combatant: CombatantState,
+  hidden: ActiveEffect,
+): void {
+  if (!isPip(combatant) || !hasEquipment(combatant, "coroa-fast-food")) return;
+
+  combatant.pa += 10;
+  addEvent(state, "pa-gained", {
+    targetId: combatant.id,
+    amount: 10,
+    sourceId: "equipment-coroa-fast-food",
+  });
+  const criticalBonus = applyEffect(
+    combatant,
+    {
+      kind: "stat",
+      stat: "critRate",
+      amount: 100,
+      turns: hidden.turnsLeft,
+      rounds: hidden.roundsLeft,
+    },
+    state.round,
+    "equipment-coroa-fast-food",
+    ++state.effectSequence,
+  );
+  if (criticalBonus) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "stat" });
+  addEvent(state, "passive-triggered", {
+    combatantId: combatant.id,
+    passiveId: "equipment-coroa-fast-food",
+  });
+}
+
 function advancePlague(state: BattleState, carrier: CombatantState): void {
   if (!alive(carrier)) return;
   for (const plague of [...carrier.effects].filter((effect) => effect.kind === "plague")) {
@@ -2251,6 +2291,7 @@ function applyCombatEffect(
   }
   const applyAndTrigger = (effectToApply: EffectDef): ActiveEffect | null => {
     const applied = applyEffect(combatant, effectToApply, round, sourceId, sequence);
+    if (applied?.kind === "hidden") triggerPipCrownHidden(state, combatant, applied);
     if (applied?.kind === "bleed" && sourceCombatant && hasEquipment(sourceCombatant, "mascara-carnaval")) {
       heal(state, sourceCombatant, sourceCombatant.maxHp * 0.05, sourceCombatant);
       addEvent(state, "passive-triggered", {
@@ -2881,7 +2922,10 @@ function onAllyPassed(state: BattleState, passer: CombatantState): void {
         undefined,
         true,
       );
-      if (hidden) addEvent(state, "effect-applied", { targetId: fox.id, effect: "hidden" });
+      if (hidden) {
+        addEvent(state, "effect-applied", { targetId: fox.id, effect: "hidden" });
+        triggerPipCrownHidden(state, fox, hidden);
+      }
     }
     fox.pa += 10;
     addEvent(state, "pa-gained", {
@@ -3718,7 +3762,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               ability.id,
               ++state.effectSequence,
             );
-            if (hidden) addEvent(state, "effect-applied", { targetId: actor.id, effect: "hidden" });
+            if (hidden) {
+              addEvent(state, "effect-applied", { targetId: actor.id, effect: "hidden" });
+              triggerPipCrownHidden(state, actor, hidden);
+            }
           }
           const power = isCartolaSpeedHit
             ? fieldStat(state, actor, "speed")
@@ -3781,7 +3828,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           if (target.side !== actor.side
             && target.effects.some((effect) => effect.kind === "bleed")
             && hasEquipment(actor, "chapeu-palha")) {
-            damage += isCritical ? 10 : 10 * defenseMultiplier(defense, defenseReduction);
+           damage += 30;
           }
           if (hitPower === "imaginary") {
             const barrier = target.effects.find((effect) => effect.kind === "imaginary-barrier");
@@ -3808,6 +3855,13 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             damage = 1;
           }
           damage *= sceneSwapDamageMultiplier;
+          if (isPip(actor)
+            && hasEquipment(actor, "gorro-la")
+            && actor.effects.some((effect) =>
+              effect.kind === "imagination-defense" && effect.sourceId === "alta-protecao",
+            )) {
+            damage *= 1.5;
+          }
           if (serpentNullifiesImaginaryDamage(actor, target, hitPower)) damage = 0;
           const targetHpBefore = target.hp;
           applyDefenses(state, target, damage);
@@ -4027,7 +4081,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               "fofoqueiro-vulneravel",
               ++state.effectSequence,
             );
-            if (hidden) addEvent(state, "effect-applied", { targetId: target.id, effect: "hidden" });
+            if (hidden) {
+              addEvent(state, "effect-applied", { targetId: target.id, effect: "hidden" });
+              triggerPipCrownHidden(state, target, hidden);
+            }
             target.neutralizeStatusModsAfterNextAction = true;
           }
           if (damageReceived > 0

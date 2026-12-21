@@ -4,6 +4,7 @@ import {
   buildTeamCombatants,
   createBattle,
   getProofSources,
+  settleRound,
   startRound,
   stat,
   type CombatantSetup,
@@ -1218,6 +1219,138 @@ describe("equipment combat abilities", () => {
     expect(pip.effects.some((effect) => effect.kind === "threat")).toBe(true);
     expect(pip.effects.some((effect) => effect.kind === "bleed")).toBe(false);
     expect(pip.effects.some((effect) => effect.kind === "stat" && (effect.amount ?? 0) < 0)).toBe(false);
+  });
+
+  it("uses the Falso Soberano crown as Pip's hidden-state DPS specialization", () => {
+    const team = createDefaultTeam("Pip Tiara");
+    team.members[0] = { characterId: "pip-adventure", hatId: "coroa-fast-food" };
+    const pipSetup = buildTeamCombatants(team, "a", "team")
+      .find((member) => member.spriteId === "pip-adventure")!;
+    const scratch = pipSetup.abilities?.find((ability) => ability.id === "arranhao-explorador");
+
+    expect(scratch?.description).toContain("80%");
+    expect(scratch?.selfEffects).toContainEqual(expect.objectContaining({
+      kind: "hidden",
+      chance: 0.8,
+    }));
+    expect(pipSetup.surviveLethalOnce).toBe(false);
+
+    const state = startRound(createBattle({
+      seed: 817,
+      combatants: [pipSetup, combatant("enemy", "b", { maxHp: 5000, defense: 0 })],
+    }));
+    const pip = state.combatants.find((member) => member.id === pipSetup.id)!;
+    pip.pa = 10;
+    state.queue = [pip.id];
+    state.queueIndex = 0;
+    state.activeId = pip.id;
+
+    applyAction(state, {
+      combatantId: pip.id,
+      kind: "ability",
+      abilityId: "arranhao-explorador",
+      targetId: "enemy",
+    });
+
+    expect(pip.effects).toContainEqual(expect.objectContaining({ kind: "hidden", turnsLeft: 1 }));
+    expect(pip.pa).toBe(10);
+    expect(pip.effects).toContainEqual(expect.objectContaining({
+      kind: "stat",
+      stat: "critRate",
+      amount: 100,
+      turnsLeft: 1,
+      sourceId: "equipment-coroa-fast-food",
+    }));
+  });
+
+  it("makes Pip's Winter Guardian Hood boost Alta Proteção damage without its common end-round passive", () => {
+    const runWithHood = (wearsHood: boolean) => {
+      const state = battleWith(
+        combatant("pip-trash-knight", "a", {
+          spriteId: "pip-trash-knight",
+          attack: 100,
+          passives: wearsHood ? ["equipment-gorro-la"] : [],
+          abilities: [
+            {
+              id: "alta-protecao",
+              name: "Alta proteção",
+              target: "self",
+              selfEffects: [{ kind: "imagination-defense", turns: 3 }],
+            },
+            { id: "hit", name: "Hit", target: "enemy", power: "physical", multiplier: 1 },
+          ],
+        }),
+        combatant("enemy", "b", { defense: 0 }),
+      );
+      const pip = state.combatants[0]!;
+      pip.pa = 10;
+      state.queue = [pip.id];
+      state.queueIndex = 0;
+      state.activeId = pip.id;
+      applyAction(state, { combatantId: pip.id, kind: "ability", abilityId: "alta-protecao", targetId: pip.id });
+
+      pip.pa = 10;
+      state.queue = [pip.id];
+      state.queueIndex = 0;
+      state.activeId = pip.id;
+      applyAction(state, { combatantId: pip.id, kind: "ability", abilityId: "hit", targetId: "enemy" });
+      return state;
+    };
+
+    const withoutHood = runWithHood(false);
+    const withHood = runWithHood(true);
+    const baseDamage = withoutHood.events.find((event) => event.type === "damage" && event.attackerId === "pip-trash-knight")!;
+    const boostedDamage = withHood.events.find((event) => event.type === "damage" && event.attackerId === "pip-trash-knight")!;
+
+    expect(boostedDamage.amount).toBe(baseDamage.amount * 1.5);
+
+    const pipState = withHood.combatants[0]!;
+    const commonWearer = combatant("common-wearer", "a", {
+      hp: 100,
+      passives: ["equipment-gorro-la"],
+    });
+    const roundState = startRound(createBattle({
+      seed: 17,
+      combatants: [
+        combatant("pip-with-hood", "a", {
+          spriteId: "pip-trash-knight",
+          hp: 100,
+          passives: ["equipment-gorro-la"],
+        }),
+        commonWearer,
+        combatant("enemy", "b"),
+      ],
+    }));
+    roundState.combatants[0]!.passedTurnThisRound = true;
+    roundState.combatants[1]!.passedTurnThisRound = true;
+    settleRound(roundState);
+    expect(roundState.combatants[0]!.hp).toBe(100);
+    expect(roundState.combatants[1]!.hp).toBe(140);
+    expect(pipState.effects.some((effect) => effect.kind === "imagination-defense")).toBe(true);
+  });
+
+  it("adds +30 damage that ignores Defense with the Harvest Ronin's Straw Hat", () => {
+    const runWithStrawHat = (wearsHat: boolean) => {
+      const state = battleWith(
+        combatant("wearer", "a", {
+          attack: 100,
+          passives: wearsHat ? ["equipment-chapeu-palha"] : [],
+          abilities: [{ id: "hit", name: "Hit", target: "enemy", power: "physical", multiplier: 1 }],
+        }),
+        combatant("enemy", "b", { defense: 100 }),
+      );
+      const enemy = state.combatants[1]!;
+      enemy.effects.push({ id: "bleed", kind: "bleed", turnsLeft: 2 });
+      const wearer = state.combatants[0]!;
+      wearer.pa = 10;
+      state.queue = [wearer.id];
+      state.queueIndex = 0;
+      state.activeId = wearer.id;
+      applyAction(state, { combatantId: wearer.id, kind: "ability", abilityId: "hit", targetId: enemy.id });
+      return state.events.find((event) => event.type === "damage" && event.attackerId === wearer.id)!.amount;
+    };
+
+    expect(runWithStrawHat(true) - runWithStrawHat(false)).toBe(30);
   });
 
   it("builds the Fera Imortal attack bonus and PA when striking a bleeding opponent", () => {

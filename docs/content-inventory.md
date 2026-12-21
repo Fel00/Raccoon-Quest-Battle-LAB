@@ -105,15 +105,15 @@ Vinte e cinco. A coluna Pip é a variação habilitada. Tier 4 é banido do PvP.
 | 9 | O Fone de Ouvido Estourado | +2 Velocidade | Bringer of Melodies | Habilidade de suporte gera +1 PA para o alvo |
 | 10 | O Coador de Café de Pano | +100 Vida / +4 Defesa | Adventure | Consumíveis de cura ou status usados por este personagem rendem +25% |
 | 11 | Os Óculos de Natação Riscados | +1 Velocidade / +8 Defesa | Old Sage | Mostra HP, PA e Defesa numéricos dos inimigos. Conflito com PvP: P-20 |
-| 12 | O Chapéu de Palha Junino | +70 Vida / +1 Velocidade | The Fool | +10 de dano contra oponente sangrando |
+| 12 | O Chapéu de Palha Junino | +70 Vida / +1 Velocidade | The Fool | +30 de dano que ignora Defesa contra oponente sangrando |
 | 13 | O Escorredor de Macarrão de Inox | +14 Defesa | Trash Knight | Com Ameaça, +10% Taxa Crítica e 10% de anular um golpe direto de alvo único |
 | 14 | A Boina de Feltro do Vovô | +180 Vida / +15 Defesa / +1 Velocidade | Adventure | Em Pip, Mochila de Suprimentos concede +30 Ataque, Defesa e Imaginação por 2 turnos e cura 2× imaginação. Nos demais, cura feita +15% |
 | 15 | O Capacete de Moto Antigo | +250 Vida / +22 Defesa | Trash Knight | Em Pip, Ameaça impede redução de status e sangramento, e remove sangramento ao ganhá-la. Nos demais, dano resistido gera 1 PA a cada 20 de defesa, e Ameaça reduz em 40% a chance de sofrer crítico |
 | 16 | A Máscara de Gás de Pintor | +120 Vida / +12 Defesa / +2 Velocidade | The Fool | Em Pip, Roubo de táticas aplica −30% de precisão no próximo oponente da fila. Nos demais, Escondido dá +20 de ataque por um turno |
 | 17 | A Armação de Abajur de Metal | +150 Vida / +3 Velocidade | Old Sage | Crítico aumenta o dano em 20%, além do crítico comum |
 | 18 | A Cartola de Mágico de Feltro | +140 Vida / +15 Defesa / +2 Velocidade | Bringer of Melodies | Taxa crítica +2% por ponto de velocidade; em Pip, Melodia Criativa dá +20% Taxa Crítica à equipe por 2 turnos e Absurdo de Alto causa 5× Velocidade de dano em área adicional |
-| 19 | A Coroa de Fast-Food Amassada | +200 Vida / +10 Defesa / +1 Velocidade | Adventure | Uma vez por combate, dano letal deixa o portador com 1 de vida e Escondido por 1 rodada |
-| 20 | O Gorro de Lã com Pompom | +300 Vida / +25 Defesa | Trash Knight | No fim da rodada, se passou o turno ou não fez ação ofensiva, purifica um debuff e recupera 8% da vida máxima |
+| 19 | A Coroa de Fast-Food Amassada | +200 Vida / +10 Defesa / +1 Velocidade | Adventure | Em Pip, Arranhão Explorador tem 80% de chance de aplicar Escondido; entrar em Escondido concede +10 PA e +100% Taxa Crítica enquanto durar. Nos demais, sobrevive a dano letal uma vez por combate |
+| 20 | O Gorro de Lã com Pompom | +300 Vida / +25 Defesa | Trash Knight | Em Pip, Alta Proteção concede +50% de dano causado por 3 turnos, no lugar da passiva comum. Nos demais, no fim da rodada, se passou o turno ou não fez ação ofensiva, purifica debuff e cura 8% da vida máxima |
 | 21 | Elmo do Rei Castor | +220 Vida / +18 Defesa / +1 Velocidade | Adventure | Domínio Florestal. Banido do PvP. Recompensa: ascensão 4 do Castor Patriarca |
 | 22 | Pele da Fera Imortal | +300 Vida / +20 Defesa / −1 Velocidade | Trash Knight | Sangue Primordial. Na Besta, ela deixa de pular turnos. Banido do PvP. Recompensa: ascensão 9 da Besta |
 | 23 | Capa do Submundo | +180 Vida / +12 Defesa / +2 Velocidade | The Fool | Comando da Ralé. Banido do PvP. Recompensa: ascensão 7 do Rei Rato |
