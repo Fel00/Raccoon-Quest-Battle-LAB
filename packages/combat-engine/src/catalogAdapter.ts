@@ -9,6 +9,10 @@ const combatAbilityCache = new WeakMap<CatalogAbility, AbilityDef | null>();
 // Performance cache for equipment abilities - simple Map since equipment IDs are strings
 const equipmentAbilityCache = new Map<string, AbilityDef | null>();
 
+function cloneAbility(ability: AbilityDef | null): AbilityDef | null {
+  return ability === null ? null : structuredClone(ability);
+}
+
 const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   pressagio: {
     target: "enemy",
@@ -174,7 +178,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     multiplier: 0.2,
     hits: 5,
     combineAttackAndImagination: true,
-    selfEffects: [{ kind: "stat", stat: "attack", amount: -10, turns: 1 }],
+    selfEffects: [{ kind: "stat", stat: "imagination", amount: -30, turns: 2 }],
   },
   "alta-protecao": {
     target: "self",
@@ -1072,7 +1076,7 @@ export function toEquipmentCombatAbility(
 ): AbilityDef | null {
   const cacheKey = `${weaponId}:${description}`;
   const cached = equipmentAbilityCache.get(cacheKey);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) return cloneAbility(cached);
 
   const definition = equipmentActiveAbilities[weaponId];
   if (!definition) {
@@ -1085,7 +1089,7 @@ export function toEquipmentCombatAbility(
     ...definition,
   };
   equipmentAbilityCache.set(cacheKey, result);
-  return result;
+  return cloneAbility(result);
 }
 
 const statNames: Array<[RegExp, EffectDef["stat"]]> = [
@@ -1131,7 +1135,7 @@ function inferredTarget(description: string, hasDamage: boolean): AbilityTarget 
 export function toCombatAbility(source: CatalogAbility): AbilityDef | null {
   // Check cache first
   const cached = combatAbilityCache.get(source);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) return cloneAbility(cached);
 
   let result: AbilityDef | null;
 
@@ -1207,5 +1211,5 @@ export function toCombatAbility(source: CatalogAbility): AbilityDef | null {
 
   // Cache the result
   combatAbilityCache.set(source, result);
-  return result;
+  return cloneAbility(result);
 }

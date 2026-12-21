@@ -217,16 +217,16 @@ describe("equipment combat abilities", () => {
     expect(stat(target, "attack")).toBe(baseStats.attack + 10);
     expect(stat(target, "defense")).toBe(baseStats.defense + 10);
     expect(stat(target, "imagination")).toBe(baseStats.imagination + 10);
-    expect(stat(target, "critRate")).toBe(30);
+    expect(stat(target, "critRate")).toBe(50);
     expect(target.effects).toContainEqual(expect.objectContaining({
       kind: "stat",
       stat: "critRate",
-      amount: 20,
+      amount: 40,
       turnsLeft: 2,
     }));
   });
 
-  it("keeps Pip's Supply Backpack buffs at +10 without the General's Beret", () => {
+  it("does not keep the General's Beret bonuses after changing Pip's hat", () => {
     const team = createDefaultTeam("Pip sem Boina");
     team.members[0] = { characterId: "pip-adventure" };
     const pip = buildTeamCombatants(team, "a", "team")
@@ -235,6 +235,7 @@ describe("equipment combat abilities", () => {
 
     expect(backpack?.effects?.filter((effect) => effect.kind === "stat").map((effect) => effect.amount))
       .toEqual([10, 10, 10]);
+    expect(backpack?.heal).toBeUndefined();
   });
 
   it("makes the Elmo do Recruta de Ferro wearer immune until the end of their first turn", () => {
