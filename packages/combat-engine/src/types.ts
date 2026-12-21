@@ -173,12 +173,15 @@ export interface AbilityDef {
 export interface CombatantTransformationSetup {
   name: string;
   spriteId: string;
+  spriteFolder?: "characters" | "enemies";
   combatClass?: string;
   maxHpDelta: number;
   statDeltas: Partial<Record<StatName, number>>;
   abilities: AbilityDef[];
   passives: string[];
   preserveAbilities?: boolean;
+  passiveId?: string;
+  hiddenOnTransform?: boolean;
 }
 
 export interface ItemDef {

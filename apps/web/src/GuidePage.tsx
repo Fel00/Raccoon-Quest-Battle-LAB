@@ -274,7 +274,12 @@ function DetailDialog({
               <section className="field-guide-related">
                 <h3>Transformação: {detail.character.transformation.name}</h3>
                 <div className="field-guide-detail-hero">
-                  <Sprite id={detail.character.transformation.spriteId} name={detail.character.transformation.name} />
+                  <Sprite
+                    id={detail.character.transformation.spriteId}
+                    name={detail.character.transformation.name}
+                    folder={detail.character.transformation.spriteFolder
+                      ?? ("chapter" in detail.character ? "enemies" : "characters")}
+                  />
                   <p>{detail.character.transformation.race} · {detail.character.transformation.class}<br />{detail.character.transformation.profile}</p>
                 </div>
                 <CharacterStats character={detail.character.transformation} />

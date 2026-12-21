@@ -44,6 +44,7 @@ export function transformationSetup(character: CharacterRecord): CombatantTransf
   return {
     name: transformation.name,
     spriteId: transformation.spriteId,
+    ...(transformation.spriteFolder ? { spriteFolder: transformation.spriteFolder } : {}),
     combatClass: transformation.class,
     maxHpDelta: transformation.stats.hp - character.stats.hp,
     statDeltas: {
@@ -61,6 +62,10 @@ export function transformationSetup(character: CharacterRecord): CombatantTransf
     passives: transformation.abilities
       .filter((ability) => ability.kind === "passive")
       .map((ability) => ability.id),
+    ...(transformation.passiveId ? { passiveId: transformation.passiveId } : {}),
+    ...(transformation.hiddenOnTransform !== undefined
+      ? { hiddenOnTransform: transformation.hiddenOnTransform }
+      : {}),
   };
 }
 

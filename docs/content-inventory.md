@@ -209,6 +209,9 @@ Velocidade 6 do Morcego está fora da escala citada (P-06). A barricada não tem
 | Rato Batedor de Carteiras | Ladino | 280 | 18 | 10 | 12 | 4 | Mão Leve; Finta. Passiva Oportunista (+5 PA, não +10). |
 | Rato Guarda-Costas | Guerreiro | 500 | 15 | 5 | 35 | 2 | Golpe de Escudo. Passiva Proteger o Bando. |
 | Cão Raivoso | Guerreiro | 400 | 28 | 5 | 15 | 3 | Mordida Profunda. Passiva Fúria. |
+| Camundongo Doméstico | Ladino | 280 | 64 | 75 | 34 | 4 | Mão Leve; Comer Queijo (+5% Vida, +10 Ataque e Defesa permanentes). Passiva Traidor (vira Rato Capanga ao ser eliminado, mantendo buffs). |
+| Gato Doméstico (Sphynx) | Ladino | 350 | 70 | 10 | 15 | 6 | Arranhão (80% Sangramento por 1 turno); Lamber Feridas. Passiva Trabalho nas Sombras (ataque extra e Sangramento após ataque de aliado Escondido). |
+| Gato Doméstico (Persa) | Aventureiro | 550 | 90 | 10 | 15 | 4 | Ataque Sorrateiro (Escondido; próximo ataque 2x e Sangramento); Lamber Feridas. Passiva Oportunista (+1 PA ao causar dano de Sangramento a oponente). |
 | Coelho Doméstico | Aventureiro | 250 | 10 | 25 | 10 | 4 | Chute Duplo; Girassol da Fúria. |
 | Papagaio Falante | Bardo | 300 | 8 | 20 | 10 | 5 | Repetição; Grito Ensurdecedor. |
 | Cão Marcado | Guerreiro | 500 | 28 | 5 | 15 | 3 | Mordida Profunda. Passiva Portador da Marca (+60 defesa, +20 ataque). |

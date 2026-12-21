@@ -833,6 +833,30 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     multiplier: 0.5,
     paDrain: 5,
   },
+  "comer-queijo": {
+    target: "self",
+    healFractionOfMaxHp: 0.15,
+    selfEffects: [
+      { kind: "stat", stat: "attack", amount: 10 },
+      { kind: "stat", stat: "defense", amount: 10 },
+    ],
+  },
+  "arranhao-sphynx": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    effects: [{ kind: "bleed", chance: 0.8, turns: 1 }],
+  },
+  "lamber-feridas": {
+    target: "self",
+    healFractionOfMaxHp: 0.35,
+  },
+  "ataque-sorrateiro-persian": {
+    target: "enemy",
+    prepareNextAttackMultiplier: 2,
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+    effects: [{ kind: "bleed", turns: 1 }],
+  },
   "finta": {
     target: "self",
     selfEffects: [{ kind: "guard", turns: 1 }],

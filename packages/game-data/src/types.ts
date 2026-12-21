@@ -34,6 +34,9 @@ export type CharacterTransformation = {
   profile: string;
   stats: CharacterStats;
   abilities: CatalogAbility[];
+  spriteFolder?: "characters" | "enemies";
+  passiveId?: string;
+  hiddenOnTransform?: boolean;
 };
 
 export type CharacterSummon = {

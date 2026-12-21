@@ -1431,6 +1431,7 @@ function transformCombatant(state: BattleState, combatant: CombatantState): bool
   combatant.transformation = undefined;
   combatant.name = transformation.name;
   combatant.spriteId = transformation.spriteId;
+  combatant.spriteFolder = transformation.spriteFolder ?? combatant.spriteFolder;
   combatant.combatClass = transformation.combatClass;
   combatant.maxHp += transformation.maxHpDelta;
   combatant.hp = combatant.maxHp;
@@ -1448,23 +1449,27 @@ function transformCombatant(state: BattleState, combatant: CombatantState): bool
     ];
   }
   combatant.passives = [
-    ...combatant.passives.filter((passive) => passive !== "identidade-secreta"),
+    ...combatant.passives.filter((passive) =>
+      passive !== "identidade-secreta" && passive !== transformation.passiveId,
+    ),
     ...transformation.passives.filter((passive) => !combatant.passives.includes(passive)),
   ];
-  const hidden = applyEffect(
-    combatant,
-    { kind: "hidden", turns: 1 },
-    state.round,
-    "identidade-secreta",
-    ++state.effectSequence,
-  );
-  if (hidden) {
-    addEvent(state, "effect-applied", { targetId: combatant.id, effect: "hidden" });
-    triggerPipCrownHidden(state, combatant, hidden);
+  if (transformation.hiddenOnTransform !== false) {
+    const hidden = applyEffect(
+      combatant,
+      { kind: "hidden", turns: 1 },
+      state.round,
+      transformation.passiveId ?? "identidade-secreta",
+      ++state.effectSequence,
+    );
+    if (hidden) {
+      addEvent(state, "effect-applied", { targetId: combatant.id, effect: "hidden" });
+      triggerPipCrownHidden(state, combatant, hidden);
+    }
   }
   addEvent(state, "passive-triggered", {
     combatantId: combatant.id,
-    passiveId: "identidade-secreta",
+    passiveId: transformation.passiveId ?? "identidade-secreta",
   });
   addEvent(state, "combatant-transformed", {
     combatantId: combatant.id,
@@ -2666,8 +2671,27 @@ function endOfActorAction(
       .filter((effect) => effect.kind === "malediction")
       .reduce((sum, effect) => sum + (effect.amount ?? 0), 0);
     const damage = actor.maxHp * (0.05 + bleedBonus / 100) + curseBonus;
-    applyDefenses(state, actor, damage);
+    const bleedDamage = applyDefenses(state, actor, damage);
     addEvent(state, "bleed-damage", { combatantId: actor.id, amount: damage });
+    if (bleedDamage > 0) {
+      for (const opportunist of state.combatants.filter((combatant) =>
+        combatant.side !== actor.side
+        && alive(combatant)
+        && hasPassive(combatant, "oportunista-persiano"),
+      )) {
+        opportunist.pa += 1;
+        addEvent(state, "pa-gained", {
+          targetId: opportunist.id,
+          amount: 1,
+          sourceId: "oportunista-persiano",
+        });
+        addEvent(state, "passive-triggered", {
+          combatantId: opportunist.id,
+          passiveId: "oportunista-persiano",
+          targetId: actor.id,
+        });
+      }
+    }
   }
   removeKOs(state);
   for (const effect of actor.effects) {
@@ -2790,7 +2814,7 @@ function refreshThreatPassives(state: BattleState): void {
     if (livingRats > 0) {
       applyEffect(
         combatant,
-        { kind: "stat", stat: "attack", amount: livingRats * 2 },
+        { kind: "stat", stat: "attack", amount: livingRats * 10 },
         state.round,
         sourceId,
       );
@@ -3544,6 +3568,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
     }
     let serpentPaGranted = false;
+    const sphynxFollowUps = new Set<string>();
     for (const target of targets) {
       if (ability.id === "construcao-porco" && !pigFamilySpriteIds.has(target.spriteId)) continue;
       let connected = !ability.power;
@@ -3834,7 +3859,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           if (target.side !== actor.side
             && target.effects.some((effect) => effect.kind === "bleed")
             && hasEquipment(actor, "chapeu-palha")) {
-           damage += 30;
+            damage += 30;
           }
           if (hitPower === "imaginary") {
             const barrier = target.effects.find((effect) => effect.kind === "imaginary-barrier");
@@ -4292,7 +4317,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             if (applied) addEvent(state, "effect-applied", { targetId: actor.id, effect: applied.kind });
           }
           const effects = [
-            ...(ability.effects ?? []),
+            ...(!selectedAbility.prepareNextAttackMultiplier || resolvingPendingAttack
+              ? ability.effects ?? []
+              : []),
             ...(ability.conditionalEffects
               && target.effects.some((effect) => effect.kind === ability.conditionalEffects?.targetEffect)
               ? ability.conditionalEffects.effects
@@ -4363,6 +4390,44 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             power: ability.power,
           });
           addEvent(state, "passive-triggered", { combatantId: bass.id, passiveId: "trabalho-sombras" });
+        }
+        for (const sphynx of state.combatants.filter((combatant) =>
+          combatant.side === actor.side
+          && combatant.id !== actor.id
+          && alive(combatant)
+          && hasPassive(combatant, "trabalho-sombras-sphynx"),
+        )) {
+          const followUpKey = `${sphynx.id}:${target.id}`;
+          if (sphynxFollowUps.has(followUpKey)) continue;
+          sphynxFollowUps.add(followUpKey);
+          const extraDamage = strikeDamage(stat(sphynx, "attack"), 1, stat(target, "defense"), false);
+          applyDefenses(state, target, extraDamage);
+          addEvent(state, "damage", {
+            attackerId: sphynx.id,
+            targetId: target.id,
+            abilityId: "trabalho-sombras-sphynx",
+            amount: extraDamage,
+            critical: false,
+            power: "physical",
+          });
+          if (target.alive) {
+            const applied = applyCombatEffect(
+              state,
+              target,
+              { kind: "bleed", turns: 1 },
+              state.round,
+              "trabalho-sombras-sphynx",
+              ++state.effectSequence,
+              sphynx.side,
+              sphynx,
+            );
+            if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: "bleed" });
+          }
+          addEvent(state, "passive-triggered", {
+            combatantId: sphynx.id,
+            passiveId: "trabalho-sombras-sphynx",
+            targetId: target.id,
+          });
         }
       }
       if (ability.power

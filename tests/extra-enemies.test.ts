@@ -9,6 +9,7 @@ import {
   type CombatantSetup,
 } from "../packages/combat-engine/src/index.js";
 import { enemies } from "../packages/game-data/src/index.js";
+import { transformationSetup } from "../packages/combat-engine/src/teamSetup.js";
 
 function enemyRecord(id: string) {
   const record = enemies.find((candidate) => candidate.id === id);
@@ -32,13 +33,18 @@ function ability(id: string, abilityId: string) {
 function combatant(
   id: string,
   side: "a" | "b",
-  options: { hp?: number; passives?: string[]; startingEffects?: CombatantSetup["startingEffects"] } = {},
+  options: {
+    hp?: number;
+    passives?: string[];
+    startingEffects?: CombatantSetup["startingEffects"];
+    spriteFolder?: CombatantSetup["spriteFolder"];
+  } = {},
 ): CombatantSetup {
   const record = enemyRecord(id);
   return {
     id,
     spriteId: id,
-    spriteFolder: "enemies",
+    spriteFolder: options.spriteFolder ?? "enemies",
     name: record.name,
     side,
     combatClass: record.class,
@@ -53,6 +59,7 @@ function combatant(
       .filter((ability) => ability.kind === "passive")
       .map((ability) => ability.id),
     startingEffects: options.startingEffects,
+    transformation: transformationSetup(record),
   };
 }
 
@@ -96,6 +103,238 @@ function plainCombatant(
 }
 
 describe("extra enemy implementations", () => {
+  it("buffs the Camundongo while allies remain and attacks only when it is alone", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        plainCombatant("hero", "a"),
+        combatant("camundongo-domestico", "b"),
+        combatant("rato-capanga", "b"),
+      ],
+    });
+    const mouse = state.combatants.find((candidate) =>
+      candidate.spriteId === "camundongo-domestico",
+    )!;
+    const capanga = state.combatants.find((candidate) =>
+      candidate.spriteId === "rato-capanga",
+    )!;
+    makeActive(state, mouse.id);
+
+    expect(chooseEnemyAction(state, mouse)).toMatchObject({
+      kind: "ability",
+      abilityId: "comer-queijo",
+      targetId: mouse.id,
+    });
+
+    mouse.pa = 0;
+    expect(chooseEnemyAction(state, mouse)).toMatchObject({ kind: "pass" });
+
+    capanga.alive = false;
+    capanga.hp = 0;
+    mouse.pa = 100;
+    expect(chooseEnemyAction(state, mouse)).toMatchObject({
+      kind: "ability",
+      abilityId: "mao-leve",
+      targetId: "hero",
+    });
+  });
+
+  it("maps the new enemies' healing, bleed, PA-drain, and prepared attacks", () => {
+    expect(ability("camundongo-domestico", "mao-leve")).toMatchObject({
+      power: "physical",
+      multiplier: 0.5,
+      paDrain: 5,
+    });
+    expect(ability("camundongo-domestico", "comer-queijo")).toMatchObject({
+      target: "self",
+      healFractionOfMaxHp: 0.05,
+      selfEffects: [
+        { kind: "stat", stat: "attack", amount: 10 },
+        { kind: "stat", stat: "defense", amount: 10 },
+      ],
+    });
+    expect(ability("gato-domestico-s", "arranhao-sphynx")).toMatchObject({
+      effects: [{ kind: "bleed", chance: 0.8, turns: 1 }],
+    });
+    expect(ability("gato-domestico-s", "lamber-feridas")).toMatchObject({
+      target: "self",
+      healFractionOfMaxHp: 0.15,
+    });
+    expect(ability("gato-domestico-p", "ataque-sorrateiro-persian")).toMatchObject({
+      prepareNextAttackMultiplier: 2,
+      selfEffects: [{ kind: "hidden", turns: 1 }],
+      effects: [{ kind: "bleed", turns: 1 }],
+    });
+  });
+
+  it("transforms the Camundongo into a Rato Capanga without losing permanent buffs", () => {
+    const transformation = enemyRecord("camundongo-domestico").transformation;
+    if (!transformation) throw new Error("Missing Camundongo transformation data");
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        plainCombatant("attacker", "a", 2000),
+        combatant("camundongo-domestico", "b", { hp: 100, spriteFolder: "characters" }),
+      ],
+    });
+    const mouse = state.combatants.find((candidate) => candidate.id === "camundongo-domestico")!;
+    makeActive(state, mouse.id);
+    applyAction(state, {
+      combatantId: mouse.id,
+      kind: "ability",
+      abilityId: "comer-queijo",
+      targetId: mouse.id,
+    });
+    expect(mouse.hp).toBe(114);
+    expect(stat(mouse, "attack")).toBe(74);
+    expect(stat(mouse, "defense")).toBe(44);
+
+    makeActive(state, "attacker");
+    applyAction(state, {
+      combatantId: "attacker",
+      kind: "ability",
+      abilityId: "hit",
+      targetId: mouse.id,
+    });
+
+    expect(mouse).toMatchObject({
+      name: "Rato Capanga",
+      spriteId: "rato-capanga",
+      spriteFolder: "enemies",
+      maxHp: transformation.stats.hp,
+      hp: transformation.stats.hp,
+      alive: true,
+    });
+    expect(stat(mouse, "attack")).toBe(transformation.stats.attack + 10);
+    expect(stat(mouse, "defense")).toBe(transformation.stats.defense + 10);
+    expect(mouse.effects.some((effect) => effect.kind === "hidden")).toBe(false);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "passive-triggered",
+      combatantId: mouse.id,
+      passiveId: "traidor-camundongo",
+    }));
+  });
+
+  it("gives the Sphynx one extra hit and bleed after an ally attacks from Hidden", () => {
+    const sphynx = combatant("gato-domestico-s", "a");
+    const hiddenAlly = {
+      ...plainCombatant("hidden-ally", "a", 10, [{ kind: "hidden", turns: 1 }]),
+      abilities: [{
+        id: "hit",
+        name: "Hit",
+        target: "enemy" as const,
+        power: "physical" as const,
+        multiplier: 0.1,
+        hits: 3,
+        cannotMiss: true,
+      }],
+    };
+    const target = plainCombatant("target", "b");
+    const state = createBattle({ seed: 1, combatants: [hiddenAlly, target, sphynx] });
+    makeActive(state, hiddenAlly.id);
+    const targetState = state.combatants.find((candidate) => candidate.id === target.id)!;
+
+    applyAction(state, {
+      combatantId: hiddenAlly.id,
+      kind: "ability",
+      abilityId: "hit",
+      targetId: target.id,
+    });
+
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      attackerId: sphynx.id,
+      targetId: target.id,
+      abilityId: "trabalho-sombras-sphynx",
+    }));
+    expect(state.events.filter((event) =>
+      event.type === "damage" && event.attackerId === sphynx.id,
+    )).toHaveLength(1);
+    expect(targetState.effects).toContainEqual(expect.objectContaining({
+      kind: "bleed",
+      turnsLeft: 1,
+      sourceId: "trabalho-sombras-sphynx",
+    }));
+  });
+
+  it("prepares the Persian's hidden strike and grants PA for actual enemy bleed damage", () => {
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        combatant("gato-domestico-p", "a"),
+        plainCombatant("bleeding-opponent", "b", 0, [{ kind: "bleed", turns: 2 }]),
+      ],
+    });
+    const persian = state.combatants.find((candidate) => candidate.id === "gato-domestico-p")!;
+    const opponent = state.combatants.find((candidate) => candidate.id === "bleeding-opponent")!;
+    makeActive(state, persian.id);
+
+    applyAction(state, {
+      combatantId: persian.id,
+      kind: "ability",
+      abilityId: "ataque-sorrateiro-persian",
+      targetId: opponent.id,
+    });
+    expect(persian.pendingAttack).toMatchObject({
+      abilityId: "ataque-sorrateiro-persian",
+      targetId: opponent.id,
+      multiplier: 2,
+    });
+    expect(persian.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+    expect(state.events.some((event) => event.type === "damage" && event.attackerId === persian.id))
+      .toBe(false);
+
+    makeActive(state, persian.id);
+    applyAction(state, {
+      combatantId: persian.id,
+      kind: "ability",
+      abilityId: "ataque-sorrateiro-persian",
+      targetId: opponent.id,
+    });
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "damage",
+      attackerId: persian.id,
+      targetId: opponent.id,
+      abilityId: "ataque-sorrateiro-persian",
+    }));
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "effect-applied",
+      targetId: opponent.id,
+      effect: "bleed",
+    }));
+
+    makeActive(state, opponent.id);
+    const paBeforeBleed = persian.pa;
+    applyAction(state, { combatantId: opponent.id, kind: "pass" });
+    expect(persian.pa).toBe(paBeforeBleed + 1);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "passive-triggered",
+      combatantId: persian.id,
+      passiveId: "oportunista-persiano",
+      targetId: opponent.id,
+    }));
+
+    const guardedState = createBattle({
+      seed: 1,
+      combatants: [
+        combatant("gato-domestico-p", "a"),
+        plainCombatant("guarded-opponent", "b", 0, [
+          { kind: "bleed", turns: 2 },
+          { kind: "guard", turns: 1 },
+        ]),
+      ],
+    });
+    const guardedPersian = guardedState.combatants.find((candidate) =>
+      candidate.id === "gato-domestico-p",
+    )!;
+    const guardedOpponent = guardedState.combatants.find((candidate) =>
+      candidate.id === "guarded-opponent",
+    )!;
+    makeActive(guardedState, guardedOpponent.id);
+    applyAction(guardedState, { combatantId: guardedOpponent.id, kind: "pass" });
+    expect(guardedPersian.pa).toBe(0);
+  });
+
   it("places the Four Horsemen in the Fim do Mundo category", () => {
     expect(["morte", "guerra", "peste", "fome"].map((id) => enemyRecord(id).chapter))
       .toEqual(["Fim do Mundo", "Fim do Mundo", "Fim do Mundo", "Fim do Mundo"]);

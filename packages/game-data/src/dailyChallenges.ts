@@ -99,7 +99,7 @@ const dailyChallenges: BattleEncounter[] = [
 ];
 
 const featuredStats = ["hp", "attack", "imagination", "defense", "speed"] as const;
-const featuredEncounterCount = 10;
+const featuredEncounterCount = 20;
 
 function dateHash(date: Date): number {
   const dateKey = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;

@@ -1047,6 +1047,48 @@ function chooseSpecialEnemyAction(state: BattleState, enemy: CombatantState): Pl
 }
 
 export function chooseEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction {
+  if (enemy.spriteId === "camundongo-domestico") {
+    const allies = state.combatants.filter((combatant) =>
+      combatant.side === enemy.side
+      && combatant.id !== enemy.id
+      && combatant.alive
+      && combatant.hp > 0,
+    );
+    if (allies.length > 0) {
+      const cheese = enemy.abilities.find((ability) => ability.id === "comer-queijo");
+      const action: PlayerAction = {
+        combatantId: enemy.id,
+        kind: "ability",
+        abilityId: cheese?.id,
+        targetId: enemy.id,
+      };
+      return cheese && isLegalAction(state, action)
+        ? action
+        : { combatantId: enemy.id, kind: "pass" };
+    }
+
+    const opponents = state.combatants.filter((combatant) =>
+      combatant.side !== enemy.side
+      && combatant.alive
+      && combatant.hp > 0
+      && !combatant.effects.some((effect) => effect.kind === "hidden"),
+    );
+    const threatened = opponents.filter((combatant) =>
+      combatant.effects.some((effect) => effect.kind === "threat"),
+    );
+    const target = pickTarget(state, enemy, threatened.length > 0 ? threatened : opponents);
+    const attack = enemy.abilities.find((ability) => ability.id === "mao-leve");
+    const action: PlayerAction = {
+      combatantId: enemy.id,
+      kind: "ability",
+      abilityId: attack?.id,
+      targetId: target?.id,
+    };
+    return attack && target && isLegalAction(state, action)
+      ? action
+      : { combatantId: enemy.id, kind: "pass" };
+  }
+
   if (enemy.passives.includes("maple-bully")
     && !enemy.effects.some((effect) => effect.kind === "hidden")
     && enemy.lastHiddenExitRound !== state.round) {

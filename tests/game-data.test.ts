@@ -19,7 +19,46 @@ describe("game data catalog", () => {
     expect(weapons).toHaveLength(17);
     expect(hats).toHaveLength(25);
     expect(consumables).toHaveLength(18);
-    expect(enemies).toHaveLength(60);
+    expect(enemies).toHaveLength(63);
+  });
+
+  it("places the three new City enemies between the Mad Dog and Domestic Rabbit", () => {
+    const madDogIndex = enemies.findIndex((enemy) => enemy.id === "cao-raivoso");
+    const newEnemyIds = enemies.slice(madDogIndex + 1, madDogIndex + 4).map((enemy) => enemy.id);
+    const rabbitIndex = enemies.findIndex((enemy) => enemy.id === "coelho-domestico");
+
+    expect(newEnemyIds).toEqual([
+      "camundongo-domestico",
+      "gato-domestico-s",
+      "gato-domestico-p",
+    ]);
+    expect(rabbitIndex).toBe(madDogIndex + 4);
+    expect(enemies.slice(madDogIndex + 1, rabbitIndex)).toMatchObject([
+      {
+        race: "Rato",
+        class: "Ladino",
+        spriteId: "camundongo-domestico",
+        stats: { hp: 280, attack: 64, imagination: 18, defense: 34, speed: 4 },
+      },
+      {
+        race: "Gato",
+        class: "Ladino",
+        spriteId: "gato-domestico-s",
+        stats: { hp: 350, attack: 70, imagination: 10, defense: 15, speed: 6 },
+      },
+      {
+        race: "Gato",
+        class: "Aventureiro",
+        spriteId: "gato-domestico-p",
+        stats: { hp: 550, attack: 90, imagination: 10, defense: 15, speed: 4 },
+      },
+    ]);
+    expect(enemies.find((enemy) => enemy.id === "camundongo-domestico")?.transformation)
+      .toMatchObject({
+        name: "Rato Capanga",
+        spriteId: "rato-capanga",
+        spriteFolder: "enemies",
+      });
   });
 
   it("adds a stronger enemy Corvus between the investor crow and the patriarch", () => {
