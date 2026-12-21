@@ -374,7 +374,9 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     case "resource-spent": {
       const gained = event.type === "resource-gained";
       const resource = event.resource === "fury" ? "Fúria" : String(event.resource ?? "recurso");
-      const total = event.resource === "fury" ? ` (${String(event.total ?? 0)}/10)` : "";
+      const total = event.resource === "fury"
+        ? ` (${String(event.total ?? 0)}/${String(event.maximum ?? 10)})`
+        : "";
       return entry(`${gained ? "ganhou" : "gastou"} ${String(event.amount ?? 0)} ${resource}${total}.`, event.combatantId);
     }
     case "pa-gained":
@@ -4402,6 +4404,8 @@ function CombatScreen({
       durations: Set<string>;
     }>();
     const shownKinds = new Set<string>();
+    const hasFuryIncontida = combatant.passives.includes("furia-incontida")
+      || combatant.borrowedPassives.includes("furia-incontida");
     for (const effect of combatant.effects) {
       const marker = labels[effect.kind];
       if (marker) {
@@ -4417,7 +4421,7 @@ function CombatScreen({
             detail = ` · Nível ${effect.amount ?? 1}/3 · -${20 * (effect.amount ?? 1)}% atributos`;
             break;
           case "fury":
-            detail = ` · ${effect.amount ?? 0}/10 · +${10 * (effect.amount ?? 0)} ATQ`;
+            detail = ` · ${effect.amount ?? 0}/${hasFuryIncontida ? 26 : 10} · +${10 * (effect.amount ?? 0)} ATQ`;
             break;
           case "corrosion":
             detail = ` ${effect.amount ?? -10} DEF`;
@@ -4452,7 +4456,9 @@ function CombatScreen({
           : effect.kind === "plague"
             ? "plantar-praga"
             : effect.kind === "fury"
-              ? "progressao-conflito"
+              ? hasFuryIncontida
+                ? "furia-incontida"
+                : "progressao-conflito"
               : undefined;
         const statusAbility = statusAbilityId ? findAbilityRecord(statusAbilityId) : undefined;
         const durations = matchingEffects.map((activeEffect, index) => {
@@ -5123,6 +5129,9 @@ function CombatScreen({
                     const cost = ability.cost ?? 10;
                     const lowPa = active.pa < cost;
                     const flaskCanCoverCost = active.passives.includes("setup-laboratorio") && active.extraFlasks > 0;
+                    const fury = active.effects.find((effect) => effect.kind === "fury")?.amount ?? 0;
+                    const requiredFury = ability.id === "golpe-furia" ? 2 : ability.id === "arte-guerra" ? 1 : 0;
+                    const lowFury = fury < requiredFury;
                     const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
                     const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
                     const targetLabels = {
@@ -5229,13 +5238,16 @@ function CombatScreen({
                           ? `PA insuficiente; pode consumir 1 frasco extra (${active.extraFlasks} disponível(is))`
                           : `PA insuficiente: ${active.pa}/${cost}`
                         : "",
+                      lowFury
+                        ? `Fúria insuficiente: ${fury}/${requiredFury}`
+                        : "",
                     ].filter(Boolean).join("\n");
                     return (
                       <button
-                        className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
+                        className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold || lowFury ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
                         key={ability.id}
                         type="button"
-                        disabled={!belowHealthThreshold || onCooldown}
+                        disabled={!belowHealthThreshold || onCooldown || lowFury}
                         title={tooltip}
                         onClick={() => {
                           if (hasTarget) setPendingTargetAbilityId(ability.id);

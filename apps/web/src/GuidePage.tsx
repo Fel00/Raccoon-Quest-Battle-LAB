@@ -64,7 +64,7 @@ const effectDescriptions: GuideEffect[] = [
   { kind: "death-omen", name: "Presságio", description: "Marca aplicada por Morte. Permite o golpe adicional do Ceifador e elimina o alvo marcado se Morte for derrotada." },
   { kind: "plague", name: "Praga", description: "Começa no nível 1. Se o portador não passar, sobe até o nível 3; cada nível reduz atributos em 20%. Ao subir, pode infectar um aliado sem Praga, e cada cura recebida tem 50% de chance de removê-la." },
   { kind: "rules-of-pip", name: "Inventando regras", description: "Após um crítico de Pip, sua próxima habilidade ofensiva não pode errar e acerta um crítico; o efeito não pode ser ativado duas vezes seguidas." },
-  { kind: "fury", name: "Fúria", description: "Recurso acumulável de Guerra, limitado a 10. Cada acúmulo concede +10 Ataque; Golpe de Fúria consome 2 e Arte da Guerra consome toda a Fúria para determinar o dano." },
+  { kind: "fury", name: "Fúria", description: "Recurso acumulável que concede +10 Ataque por acúmulo. O limite e as formas de ganho variam por personagem: Guerra acumula até 10 ao receber dano ou derrotas de Cavaleiros e pode gastar Fúria em suas habilidades; o Touro Furioso acumula até 26 ao receber dano e não a gasta." },
 ];
 
 const sections: Array<{ id: GuideSection; label: string }> = [

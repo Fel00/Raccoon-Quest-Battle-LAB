@@ -275,8 +275,12 @@ function horsemanIndex(combatant: CombatantState): number {
   return index >= 0 ? index : horsemenOrder.indexOf(combatant.id);
 }
 
+function furyLimit(combatant: CombatantState): number {
+  return hasPassive(combatant, "furia-incontida") ? 26 : 10;
+}
+
 function furyCount(combatant: CombatantState): number {
-  return Math.min(10, Math.max(0, combatant.effects
+  return Math.min(furyLimit(combatant), Math.max(0, combatant.effects
     .find((effect) => effect.kind === "fury")?.amount ?? 0));
 }
 
@@ -288,7 +292,8 @@ function changeFury(
 ): number {
   const current = combatant.effects.find((effect) => effect.kind === "fury");
   const previous = furyCount(combatant);
-  const next = Math.min(10, Math.max(0, previous + amount));
+  const maximum = furyLimit(combatant);
+  const next = Math.min(maximum, Math.max(0, previous + amount));
   if (next === previous) return 0;
   if (next === 0) {
     combatant.effects = combatant.effects.filter((effect) => effect.kind !== "fury");
@@ -308,6 +313,7 @@ function changeFury(
     resource: "fury",
     amount: Math.abs(delta),
     total: next,
+    maximum,
     sourceId,
   });
   return delta;
@@ -4025,21 +4031,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               }
             }
             if (target.alive && hasPassive(target, "furia-incontida")) {
-              const existingFury = target.effects.find((effect) =>
-                effect.kind === "stat" && effect.stat === "attack" && effect.sourceId === "furia-incontida",
-              );
-              const nextBonus = Math.min(260, (existingFury?.amount ?? 0) + 10);
-              if (existingFury) existingFury.amount = nextBonus;
-              else applyEffect(
-                target,
-                { kind: "stat", stat: "attack", amount: nextBonus },
-                state.round,
-                "furia-incontida",
-              );
+              changeFury(state, target, 1, "furia-incontida");
               addEvent(state, "passive-triggered", {
                 combatantId: target.id,
                 passiveId: "furia-incontida",
-                attackBonus: nextBonus,
+                attackBonus: furyCount(target) * 10,
               });
             }
             for (const henrietta of state.combatants.filter((combatant) =>

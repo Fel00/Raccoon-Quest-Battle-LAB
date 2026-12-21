@@ -62,6 +62,9 @@ function isLegalAction(state: BattleState, action: PlayerAction): boolean {
   if (action.kind === "ability") {
     const ability = actor.abilities.find((a) => a.id === action.abilityId);
     if (!ability) return false;
+    const fury = actor.effects.find((effect) => effect.kind === "fury")?.amount ?? 0;
+    if (ability.id === "golpe-furia" && fury < 2) return false;
+    if (ability.id === "arte-guerra" && fury < 1) return false;
 
     // Check seal
     if (isSealed(actor, ability)) return false;

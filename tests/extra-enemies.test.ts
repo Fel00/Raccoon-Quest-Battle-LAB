@@ -577,6 +577,40 @@ describe("extra enemy implementations", () => {
     }));
   });
 
+  it("tracks the Touro Furioso's attack stacks as capped Fury", () => {
+    const attacker = plainCombatant("attacker", "a", 100);
+    attacker.abilities[0]!.hits = 2;
+    const state = startRound(createBattle({
+      seed: 3,
+      combatants: [
+        attacker,
+        combatant("touro-furioso", "b", {
+          startingEffects: [{ kind: "fury", amount: 24 }],
+        }),
+      ],
+    }));
+    makeActive(state, "attacker");
+
+    applyAction(state, {
+      combatantId: "attacker",
+      kind: "ability",
+      abilityId: "hit",
+      targetId: "touro-furioso",
+    });
+
+    const bull = state.combatants.find((candidate) => candidate.id === "touro-furioso")!;
+    expect(bull.effects).toContainEqual(expect.objectContaining({ kind: "fury", amount: 26 }));
+    expect(stat(bull, "attack")).toBe(400);
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "resource-gained",
+      combatantId: "touro-furioso",
+      resource: "fury",
+      amount: 1,
+      total: 26,
+      maximum: 26,
+    }));
+  });
+
   it("records the amount of healing that overflowed a full target's health", () => {
     const healer: CombatantSetup = {
       id: "healer",
