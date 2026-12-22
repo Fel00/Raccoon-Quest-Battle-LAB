@@ -43,10 +43,12 @@ export type CharacterSummon = {
   name: string;
   spriteId: string;
   race: string;
-  class: CharacterClass;
+  class?: CharacterClass;
   profile: string;
   stats: CharacterStats;
   abilities: CatalogAbility[];
+  spriteFolder?: "characters" | "enemies";
+  summonAbilityId?: string;
 };
 
 export type CharacterRecord = {
@@ -62,6 +64,7 @@ export type CharacterRecord = {
   notes?: string[];
   transformation?: CharacterTransformation;
   summon?: CharacterSummon;
+  summons?: CharacterSummon[];
 };
 
 export type PipVariation = CharacterRecord & {

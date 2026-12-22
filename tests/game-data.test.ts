@@ -387,4 +387,22 @@ describe("game data catalog", () => {
     expect(siegeBeast?.ascensions.find((ascension) => ascension.level === 10)?.description)
       .toContain("dura 6 turnos e tem 750 de Vida");
   });
+
+  it("lists Corvus and Melora's summons in their character details", () => {
+    const corvus = companions.find((character) => character.id === "corvus");
+    const melora = companions.find((character) => character.id === "melora");
+
+    expect(corvus?.summons?.map((summon) => summon.name)).toEqual([
+      "Gerente Alado",
+      "Contador Aviano",
+    ]);
+    expect(corvus?.summons?.map((summon) => summon.spriteFolder)).toEqual(["enemies", "enemies"]);
+    expect(melora?.summons?.map((summon) => summon.name)).toEqual([
+      "Colmeia Real",
+      "Enxame de Operários",
+      "Enxame de Zangões",
+    ]);
+    expect(melora?.summons?.map((summon) => summon.summonAbilityId))
+      .toEqual(["conjurar-colmeia", "conjurar-colmeia", "conjurar-colmeia"]);
+  });
 });

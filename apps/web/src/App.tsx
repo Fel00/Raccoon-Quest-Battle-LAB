@@ -1365,6 +1365,9 @@ function CatalogPicker({
   const selectedHat = hats.find((item) => item.id === draftMember.hatId);
   const selectedWeapon = weapons.find((item) => item.id === draftMember.weaponId);
   const statRows = character ? teamMemberStatRows(character, selectedHat, selectedWeapon) : [];
+  const characterSummons = character
+    ? [...(character.summon ? [character.summon] : []), ...(character.summons ?? [])]
+    : [];
   const transformationStatLabels: Record<string, string> = {
     hp: "Vida",
     attack: "Ataque",
@@ -1523,27 +1526,27 @@ function CatalogPicker({
                       </div>
                     </section>
                   )}
-                  {character.summon && (
-                    <section className="build-character-transformation" aria-label={`Summon: ${character.summon.name}`}>
+                  {characterSummons.map((summon) => (
+                    <section className="build-character-transformation" aria-label={`Summon: ${summon.name}`} key={summon.spriteId}>
                       <header>
-                        <Sprite id={character.summon.spriteId} name={character.summon.name} />
+                        <Sprite id={summon.spriteId} name={summon.name} folder={summon.spriteFolder} />
                         <div>
                           <span>Summon</span>
-                          <h4>{character.summon.name}</h4>
-                          <small>{character.summon.race} · {character.summon.class}</small>
+                          <h4>{summon.name}</h4>
+                          <small>{summon.class ? `${summon.race} · ${summon.class}` : summon.race}</small>
                         </div>
                       </header>
                       <p className="build-transformation-trigger">
-                        Invocado por {character.abilities.find((ability) => ability.id === "manifestar-sonho")?.name}.
+                        Invocado por {character.abilities.find((ability) => ability.id === summon.summonAbilityId)?.name}.
                       </p>
-                      <p>{character.summon.profile}</p>
+                      <p>{summon.profile}</p>
                       <div className="build-transformation-stats">
-                        {Object.entries(character.summon.stats).map(([stat, value]) => (
+                        {Object.entries(summon.stats).map(([stat, value]) => (
                           <span key={stat}>{transformationStatLabels[stat] ?? stat}<strong>{value}</strong></span>
                         ))}
                       </div>
                       <div className="build-transformation-abilities">
-                        {character.summon.abilities.map((ability) => (
+                        {summon.abilities.map((ability) => (
                           <article key={ability.id}>
                             <strong>{ability.name}</strong>
                             <p>{ability.description}</p>
@@ -1551,7 +1554,7 @@ function CatalogPicker({
                         ))}
                       </div>
                     </section>
-                  )}
+                  ))}
                 </div>
               </>
             ) : (

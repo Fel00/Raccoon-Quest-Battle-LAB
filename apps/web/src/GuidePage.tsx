@@ -192,6 +192,7 @@ function catalogAbilityRecords(character: CharacterRecord | Enemy) {
     ...character.abilities,
     ...(character.transformation?.abilities ?? []),
     ...(character.summon?.abilities ?? []),
+    ...(character.summons?.flatMap((summon) => summon.abilities) ?? []),
   ];
 }
 
@@ -290,13 +291,48 @@ function DetailDialog({
               <section className="field-guide-related">
                 <h3>Invocação: {detail.character.summon.name}</h3>
                 <div className="field-guide-detail-hero">
-                  <Sprite id={detail.character.summon.spriteId} name={detail.character.summon.name} />
-                  <p>{detail.character.summon.race} · {detail.character.summon.class}<br />{detail.character.summon.profile}</p>
+                  <Sprite
+                    id={detail.character.summon.spriteId}
+                    name={detail.character.summon.name}
+                    folder={detail.character.summon.spriteFolder
+                      ?? ("chapter" in detail.character ? "enemies" : "characters")}
+                  />
+                  <p>{detail.character.summon.class
+                    ? `${detail.character.summon.race} · ${detail.character.summon.class}`
+                    : detail.character.summon.race}<br />{detail.character.summon.profile}</p>
                 </div>
+                {detail.character.summon.summonAbilityId && (
+                  <p>Invocado por {detail.character.abilities.find(
+                    (ability) => ability.id === detail.character.summon?.summonAbilityId,
+                  )?.name}.</p>
+                )}
                 <CharacterStats character={detail.character.summon} />
                 <AbilityList character={detail.character.summon} />
               </section>
             )}
+            {detail.character.summons?.map((summon) => (
+              <section className="field-guide-related" key={summon.spriteId}>
+                <h3>Invocação: {summon.name}</h3>
+                <div className="field-guide-detail-hero">
+                  <Sprite
+                    id={summon.spriteId}
+                    name={summon.name}
+                    folder={summon.spriteFolder
+                      ?? ("chapter" in detail.character ? "enemies" : "characters")}
+                  />
+                  <p>{summon.class
+                    ? `${summon.race} · ${summon.class}`
+                    : summon.race}<br />{summon.profile}</p>
+                </div>
+                {summon.summonAbilityId && (
+                  <p>Invocado por {detail.character.abilities.find(
+                    (ability) => ability.id === summon.summonAbilityId,
+                  )?.name}.</p>
+                )}
+                <CharacterStats character={summon} />
+                <AbilityList character={summon} />
+              </section>
+            ))}
           </>
         )}
         {detail.kind === "equipment" && (
