@@ -213,7 +213,7 @@ export const companions: Companion[] = [
     ability("emergir", "Emergir", "Sai de Escondido e causa uma instância de 2x de dano físico baseado em sua Defesa por nível de Profundidade. Se emergir do nível 3, também ganha Ameaça até ficar Escondido novamente."),
     ability("base-subterranea", "Base subterrânea", "Começa o combate Escondido e com Profundidade 1.", "passive"),
     ability("caca-ao-tesouro", "Caça ao tesouro", "A Profundidade vai de 0 a 3. Sair de Escondido reduz a Profundidade a 0.", "passive")], 1),
-  hero("melora", "Melora", "Abelha", "Mago", "A rainha de uma colmeia que vive nos arredores da Fazenda. Melora é uma líder extremamente organizada, que acredita que nenhuma tarefa é pequena demais e que cada integrante da colmeia possui uma função indispensável.", 500, 23, 30, 15, 6,
+  hero("melora", "Melora", "Abelha", "Mago", "A rainha de uma colmeia que vive nos arredores da Fazenda. Melora é uma líder extremamente organizada, que acredita que nenhuma tarefa é pequena demais e que cada integrante da colmeia possui uma função indispensável.", 500, 23, 30, 15, 5,
     [ability("danca-da-colmeia", "Dança da Colmeia", "Causa 1x de dano imaginário a um oponente e gera 2 de Pólen."),
     ability("lanca-da-rainha", "Lança da Rainha", "Causa 1x de dano imaginário. Com 2 ou mais de Pólen, consome 2 para que cada Enxame de Zangões aliado ataque o alvo com uma instância de 1x de dano imaginário."),
     ability("conjurar-colmeia", "Conjurar Colmeia", "Invoca uma Colmeia Real se ainda não houver uma no lado aliado; caso já exista, invoca um Enxame de Zangões e um Enxame de Operários. Cada lado pode ter no máximo uma Colmeia Real e dois de cada Enxame."),
