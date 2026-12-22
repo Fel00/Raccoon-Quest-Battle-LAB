@@ -4569,7 +4569,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           && alive(combatant)
           && hasPassive(combatant, "trabalho-sombras"),
         )) {
-          const extraDamage = strikeDamage(stat(bass, "attack"), 1, stat(target, "defense"), false);
+          const extraDamage = strikeDamage(stat(bass, "attack"), 0.5, stat(target, "defense"), false);
           applyDefenses(state, target, extraDamage);
           addEvent(state, "damage", {
             attackerId: bass.id,
