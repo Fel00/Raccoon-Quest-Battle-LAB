@@ -515,7 +515,7 @@ function canUseExtraFlask(combatant: CombatantState): boolean {
 }
 
 function roundPaGain(combatant: CombatantState): number {
-  if (combatant.spriteId === "boneco-treinamento") return 0;
+  if (combatant.spriteId === "boneco-treinamento") return 10;
   return paGain(stat(combatant, "speed"))
     + (hasPassive(combatant, "corvus-automatic-summon") ? 1 : 0);
 }
@@ -1238,7 +1238,6 @@ function orderEligible(
 ): { ordered: CombatantState[]; rng: number } {
   const eligible = combatants.filter((combatant) =>
     alive(combatant)
-    && combatant.spriteId !== "boneco-treinamento"
     && (combatant.pa >= 10 || canUseExtraFlask(combatant)),
   );
   const randomRanks = new Map<string, number>();

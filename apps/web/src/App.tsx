@@ -2478,7 +2478,7 @@ function App() {
         maxHp: trainingDummyMaxHp,
         attack: 0,
         imagination: 0,
-        defense: 0,
+        defense: 50,
         speed: 0,
         precision: 0,
         critRate: 0,
