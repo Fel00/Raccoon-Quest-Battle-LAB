@@ -92,8 +92,15 @@ import {
   type SiegeProgress,
 } from "./siegeProgress.js";
 import { GuidePage } from "./GuidePage.js";
+import {
+  formatDamageTestValue,
+  summarizeDamageTest,
+  trainingDummyId,
+  trainingDummyMaxHp,
+  type DamageTestRound,
+} from "./damageTest.js";
 
-type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "guide" | "combat";
+type Screen = "menu" | "pvp" | "team" | "encounters" | "siege" | "damage-test" | "guide" | "combat";
 type GuideSection = "fundamentos" | "efeitos" | "personagens" | "inimigos" | "equipamentos";
 type PvpEntryRequest =
   | { kind: "create" }
@@ -105,6 +112,20 @@ type SiegeRun = {
   ascension: number;
   team: TeamSelection["members"];
 };
+
+function canConjureMelora(state: BattleState, melora: CombatantState): boolean {
+  const allies = state.combatants.filter((combatant) =>
+    combatant.side === melora.side && combatant.alive && combatant.hp > 0,
+  );
+  const hiveAlive = allies.some((combatant) => combatant.spriteId === "colmeia-real");
+  if (!hiveAlive) return true;
+  return allies.filter((combatant) => combatant.spriteId === "enxame-operarios").length < 2
+    || allies.filter((combatant) => combatant.spriteId === "enxame-zangoes").length < 2;
+}
+
+function isDamageTestBattle(battle: BattleState | null | undefined): boolean {
+  return battle?.combatants.some((combatant) => combatant.spriteId === trainingDummyId) ?? false;
+}
 
 function formatMatchmakingDuration(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
@@ -186,11 +207,25 @@ function combatantSpriteId(combatant: CombatantState): string {
 }
 
 const bossEnemySpriteIds = new Set([
+  "maple",
+  "corvus-chefe",
+  "corvus-coroa-chefe",
   "castor-patriarca",
-  "rei-rato-chefe",
   "besta-chefe",
+  "crocodilo-esgoto",
+  "hazard-chefe",
+  "rei-rato-chefe",
   "serpente-chefe",
+  "guardia-lago",
+  "porco-primogenito",
+  "porco-meio",
+  "porco-cacula",
+  "touro-furioso",
   "falso-profeta-fazenda",
+  "morte",
+  "guerra",
+  "peste",
+  "fome",
 ]);
 
 function isBossEnemy(combatant: CombatantState): boolean {
@@ -419,6 +454,7 @@ const spriteExtensions = ["png", "webp", "jpg", "jpeg", "svg"];
 function spriteSources(id: string, folder: SpriteFolder): string[] {
   const base = import.meta.env.BASE_URL;
 
+  if (id === trainingDummyId) return [`${base}sprites/enemies/${trainingDummyId}.png`];
   return [
     ...spriteExtensions.map((extension) => `${base}sprites/${folder}/${id}.${extension}`),
     ...spriteExtensions.map((extension) => `${base}sprites/${id}.${extension}`),
@@ -454,6 +490,23 @@ function Sprite({
         })}
       />
     </div>
+  );
+}
+
+function DamageTestRoundHistory({ rounds }: { rounds: DamageTestRound[] }) {
+  if (rounds.length === 0) return <p className="damage-test-empty-history">Nenhuma rodada concluída ainda.</p>;
+  return (
+    <ol className="damage-test-round-list" aria-label="Dano causado por rodada">
+      {rounds.map((entry) => (
+        <li key={entry.round}>
+          <span className="damage-test-round-label">Rodada {String(entry.round).padStart(2, "0")}</span>
+          <span className="damage-test-bar" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, entry.damage / trainingDummyMaxHp * 100)}%` }} />
+          </span>
+          <strong>{formatDamageTestValue(entry.damage)}</strong>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -1568,7 +1621,7 @@ function App() {
   const matchmakingAttemptRef = useRef(0);
   const matchmakingPairIdRef = useRef<string | null>(null);
   const pvpBattleStartedRef = useRef(false);
-  const [teamEditorContext, setTeamEditorContext] = useState<"pve" | "pvp">("pve");
+  const [teamEditorContext, setTeamEditorContext] = useState<"pve" | "pvp" | "damage-test">("pve");
   const [pvpTeamError, setPvpTeamError] = useState("");
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [currentEncounterTitle, setCurrentEncounterTitle] = useState("");
@@ -2204,7 +2257,7 @@ function App() {
 
   function exitTeamBuilder() {
     setTeamBuilderNotice("");
-    setScreen(teamEditorContext === "pvp" ? "pvp" : "menu");
+    setScreen(teamEditorContext === "pvp" ? "pvp" : teamEditorContext === "damage-test" ? "damage-test" : "menu");
   }
 
   function persistSavedTeams(teams: SavedTeam[]): boolean {
@@ -2411,6 +2464,31 @@ function App() {
     );
   }
 
+  function startDamageTest() {
+    if (!resolved) return;
+    setSiegeRun(null);
+    launchBattle(
+      "Estação de Testes de Combate",
+      [{
+        id: trainingDummyId,
+        spriteId: trainingDummyId,
+        spriteFolder: "enemies",
+        name: "Boneco de Treinamento",
+        side: "b",
+        maxHp: trainingDummyMaxHp,
+        attack: 0,
+        imagination: 0,
+        defense: 0,
+        speed: 0,
+        precision: 0,
+        critRate: 0,
+        abilities: [],
+      }],
+      "barnlab.png",
+      "Raccoon Quest (Forest).mp3",
+    );
+  }
+
   function startSiegeBattle(bossId: string, ascension: number) {
     if (!resolved) return;
     const boss = siegeBosses.find((candidate) => candidate.id === bossId);
@@ -2550,6 +2628,12 @@ function App() {
       setScreen("pvp");
       return;
     }
+    if (battle && isDamageTestBattle(battle)) {
+      if (battle.phase !== "ended" && !window.confirm("Deseja encerrar o teste de dano e voltar à estação?")) return;
+      if (battleMusic) stopBattleMusic();
+      setScreen("damage-test");
+      return;
+    }
     if (battle?.phase !== "ended" && !window.confirm("Deseja abandonar o combate? Sair agora contará como desistência.")) {
       return;
     }
@@ -2586,6 +2670,7 @@ function App() {
     const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
     if (!active || active.side !== "a"
       || active.passives.includes("corvus-automatic-summon")
+      || active.passives.includes("melora-automatic-summon")
       || active.passives.includes("sono-eterno")
       || active.passives.includes("sono-eterno-chefe")) return;
 
@@ -2639,8 +2724,9 @@ function App() {
     }
 
     const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
-    const automaticCorvusSummon = active?.summonOwnerId !== undefined
-      && active.passives.includes("corvus-automatic-summon");
+    const automaticSummon = active?.summonOwnerId !== undefined
+      && (active.passives.includes("corvus-automatic-summon")
+        || active.passives.includes("melora-automatic-summon"));
     const stunned = active?.effects.some((effect) => effect.kind === "stun") === true;
     if (stunned || active?.pendingAttack) {
       const timer = window.setTimeout(() => {
@@ -2665,7 +2751,7 @@ function App() {
     }
 
     const aiControlled = active?.side === "b"
-      || automaticCorvusSummon
+      || automaticSummon
       || active?.passives.includes("sono-eterno")
       || active?.passives.includes("sono-eterno-chefe");
     if (!active || !aiControlled) return;
@@ -2771,6 +2857,16 @@ function App() {
             <button className="main-menu-link" type="button" onClick={() => setScreen("siege")}>
               <strong>Cerco</strong>
             </button>
+            <button
+              className="main-menu-link"
+              type="button"
+              onClick={() => {
+                updateMode("pve");
+                setScreen("damage-test");
+              }}
+            >
+              <strong>Teste de dano</strong>
+            </button>
             <button className="main-menu-link" type="button" onClick={() => setScreen("pvp")}>
               <strong>PvP</strong>
             </button>
@@ -2812,6 +2908,68 @@ function App() {
               </button>
             )}
           </section>
+        </section>
+      )}
+
+      {screen === "damage-test" && (
+        <section
+          className="damage-test-station"
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(14, 25, 16, .86), rgba(20, 32, 20, .55) 54%, rgba(12, 21, 14, .82)), url("${import.meta.env.BASE_URL}sprites/backgrounds/barnlab.png")`,
+          }}
+        >
+          <header className="damage-test-station-header">
+            <button className="back" type="button" onClick={() => setScreen("menu")}>← Menu principal</button>
+            <div>
+              <p className="eyebrow">Raccoon Workshop · Oficina de combate</p>
+              <h1>Estação de Testes</h1>
+              <p>Treine sua equipe contra um boneco artesanal que só está aqui para receber golpes.</p>
+            </div>
+            <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
+          </header>
+          <div className="damage-test-station-layout">
+            <section className="damage-test-target-card" aria-label="Adversário de treinamento">
+              <div className="damage-test-dummy-portrait">
+                <Sprite id={trainingDummyId} name="Boneco de Treinamento" folder="enemies" />
+              </div>
+              <div>
+                <p className="eyebrow">Alvo da oficina</p>
+                <h2>Boneco de Treinamento</h2>
+                <p>10.000 HP · Não ataca. Teste habilidades, combinações e o dano da equipe em uma batalha normal.</p>
+              </div>
+            </section>
+            <aside className="damage-test-team-card" aria-label="Equipe do teste">
+              <div>
+                <p className="eyebrow">Preparação</p>
+                <h2>Sua equipe</h2>
+              </div>
+              {resolved ? (
+                <ul className="damage-test-party">
+                  {resolved.members.map((member) => (
+                    <li key={member.characterId}>
+                      <Sprite id={member.characterId} name={member.characterName} />
+                      <span>{member.characterName}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Monte uma equipe válida para iniciar a tentativa.</p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setTeamEditorContext("damage-test");
+                  setTeamBuilderNotice("");
+                  setScreen("team");
+                }}
+              >
+                Montar equipe
+              </button>
+              <button className="primary" type="button" disabled={!resolved} onClick={startDamageTest}>
+                Iniciar teste
+              </button>
+            </aside>
+          </div>
         </section>
       )}
 
@@ -3249,9 +3407,11 @@ function App() {
 
       {screen === "team" && (
         <section
-          className={`team-screen team-formation-screen${teamEditorContext === "pvp" ? " pvp-team-screen" : ""}`}
+          className={`team-screen team-formation-screen${teamEditorContext === "pvp" ? " pvp-team-screen" : ""}${teamEditorContext === "damage-test" ? " damage-test-team-screen" : ""}`}
           style={{
-            backgroundImage: `linear-gradient(rgba(9, 17, 15, .66), rgba(9, 17, 15, .8)), url("${import.meta.env.BASE_URL}sprites/backgrounds/menus/team_back.png")`,
+            backgroundImage: teamEditorContext === "damage-test"
+              ? `linear-gradient(rgba(9, 17, 15, .72), rgba(9, 17, 15, .86)), url("${import.meta.env.BASE_URL}sprites/backgrounds/barnlab.png")`
+              : `linear-gradient(rgba(9, 17, 15, .66), rgba(9, 17, 15, .8)), url("${import.meta.env.BASE_URL}sprites/backgrounds/menus/team_back.png")`,
           }}
         >
           <header className="topbar">
@@ -3260,10 +3420,11 @@ function App() {
               type="button"
               onClick={exitTeamBuilder}
             >
-              {teamEditorContext === "pvp" ? "← Voltar ao lobby" : "← Voltar"}
+              {teamEditorContext === "pvp" ? "← Voltar ao lobby"
+                : teamEditorContext === "damage-test" ? "← Estação de Testes" : "← Voltar"}
             </button>
             <div>
-              <h1>Montagem da equipe</h1>
+              <h1>{teamEditorContext === "damage-test" ? "Equipe de Teste" : "Montagem da equipe"}</h1>
             </div>
             {teamEditorContext === "pvp" && <PvpConnectionStatus status={pvpStatus} />}
             <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} compact />
@@ -3461,6 +3622,13 @@ function App() {
                 onClick={savePvpTeam}
               >
                 Enviar equipe ao lobby
+              </button>
+            </footer>
+          )}
+          {teamEditorContext === "damage-test" && (
+            <footer className="team-start-bar">
+              <button className="primary" type="button" disabled={!editorResolved} onClick={startDamageTest}>
+                Iniciar teste de dano
               </button>
             </footer>
           )}
@@ -3862,6 +4030,8 @@ function App() {
       {screen === "combat" && combatScreenBattle && (
         <CombatScreen
           battle={combatScreenBattle}
+          isDamageTest={isDamageTestBattle(combatScreenBattle)}
+          onRepeatDamageTest={startDamageTest}
           encounterTitle={currentEncounterTitle}
           background={currentEncounterBackground}
           applyAction={applyPlayerAction}
@@ -3911,6 +4081,8 @@ function App() {
 
 function CombatScreen({
   battle,
+  isDamageTest,
+  onRepeatDamageTest,
   encounterTitle,
   background,
   applyAction,
@@ -3931,6 +4103,8 @@ function CombatScreen({
   onContinueSiege,
 }: {
   battle: BattleState;
+  isDamageTest: boolean;
+  onRepeatDamageTest: () => void;
   encounterTitle: string;
   background?: string;
   applyAction: (abilityId: string | null, targetId?: string) => void;
@@ -3957,14 +4131,17 @@ function CombatScreen({
   onContinueSiege?: () => void;
 }) {
   const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
-  const automaticCorvusSummon = active?.summonOwnerId !== undefined
-    && active.passives.includes("corvus-automatic-summon");
+  const damageTestSummary = isDamageTest ? summarizeDamageTest(battle) : null;
+  const automaticSummon = active?.summonOwnerId !== undefined
+    && (active.passives.includes("corvus-automatic-summon")
+      || active.passives.includes("melora-automatic-summon"));
   const battleHistoryRef = useRef<HTMLOListElement | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectedCombatantId, setInspectedCombatantId] = useState<string | null>(battle.activeId);
   const [showLiveStatusChanges, setShowLiveStatusChanges] = useState(false);
   const [siegeProgressCollapsed, setSiegeProgressCollapsed] = useState(false);
-  const shouldRevealHighlights = battle.phase === "ended"
+  const shouldRevealHighlights = !isDamageTest
+    && battle.phase === "ended"
     && battle.winner !== null;
   const [revealedVictorySeed, setRevealedVictorySeed] = useState<number | null>(null);
   useEffect(() => {
@@ -4369,6 +4546,26 @@ function CombatScreen({
         compactText: `🪙${combatant.marketCoins}`,
       });
     }
+    if (combatant.passives.includes("caca-ao-tesouro")) {
+      const depth = combatant.charleyDepth ?? 0;
+      statuses.push({
+        key: "charley-depth",
+        text: `⛏ Profundidade ${depth}/3`,
+        title: "Sair de Escondido redefine a Profundidade para 0.",
+        category: "special",
+        compactText: `⛏${depth}/3`,
+      });
+    }
+    if (combatant.passives.includes("estoque-real")) {
+      const pollen = combatant.meloraPollen ?? 0;
+      statuses.push({
+        key: "melora-pollen",
+        text: `🐝 Pólen ${pollen}`,
+        title: "Melora e seus servos utilizam o Pólen acumulado.",
+        category: "benefit",
+        compactText: `🐝${pollen}`,
+      });
+    }
     if (options.compact && combatant.passives.includes("setup-laboratorio")) {
       statuses.push({
         key: "setup-laboratorio",
@@ -4585,9 +4782,18 @@ function CombatScreen({
     );
   }
 
+  function renderMeloraResources(combatant: CombatantState) {
+    if (!combatant.passives.includes("estoque-real")) return null;
+    return (
+      <div className="fighter-resource" aria-label={`Pólen ${combatant.meloraPollen ?? 0}`}>
+        🐝 Pólen {combatant.meloraPollen ?? 0}
+      </div>
+    );
+  }
+
   return (
     <section
-      className={`combat-screen${isPvp ? " pvp-combat-transition" : ""}`}
+      className={`combat-screen${isPvp ? " pvp-combat-transition" : ""}${isDamageTest ? " damage-test-combat" : ""}`}
       style={{
         backgroundColor: "#000",
         backgroundImage: backgroundUrl
@@ -4599,15 +4805,18 @@ function CombatScreen({
     >
       <header className="combat-header">
         <button className="back" type="button" onClick={onExit}>
-          {isPvp ? "← Sala PvP" : siegeRun ? "← Cerco" : "← Cenários"}
+          {isPvp ? "← Sala PvP" : isDamageTest ? "← Estação de Testes" : siegeRun ? "← Cerco" : "← Cenários"}
         </button>
         <div>
           <p className="eyebrow">
             {isPvp ? `PvP Online · Rodada ${battle.round}`
-              : siegeRun ? `Cerco · Ascensão ${siegeRun.ascension} · Rodada ${battle.round}`
-                : `Expedição · Rodada ${battle.round}`}
+              : isDamageTest ? `Teste de Dano · Rodada ${String(battle.round).padStart(2, "0")}`
+                : siegeRun ? `Cerco · Ascensão ${siegeRun.ascension} · Rodada ${battle.round}`
+                  : `Expedição · Rodada ${battle.round}`}
           </p>
-          <h1>{battle.phase === "ended" ? "Combate encerrado" : encounterTitle}</h1>
+          <h1>{isDamageTest
+            ? battle.phase === "ended" ? "Teste concluído" : "Teste de Dano"
+            : battle.phase === "ended" ? "Combate encerrado" : encounterTitle}</h1>
         </div>
         {isPvp && <PvpConnectionStatus status={pvpStatus} />}
         {battleMusicNeedsGesture && (
@@ -4617,6 +4826,39 @@ function CombatScreen({
         )}
         <MusicVolumeControl volume={musicVolume} onChange={setMusicVolume} />
       </header>
+
+      {isDamageTest && damageTestSummary && (
+        <section className="damage-test-hud" aria-label="Desempenho do teste de dano">
+          <div className="damage-test-hud-stats">
+            <div>
+              <span>Dano total</span>
+              <strong>{formatDamageTestValue(damageTestSummary.totalDamage)}</strong>
+            </div>
+            <div>
+              <span>Dano médio / rodada</span>
+              <strong>{damageTestSummary.averageDamage === null
+                ? "—"
+                : formatDamageTestValue(damageTestSummary.averageDamage)}</strong>
+            </div>
+            <div>
+              <span>{battle.phase === "ended" ? "Rodadas concluídas" : "Rodada atual"}</span>
+              <strong>{String(battle.phase === "ended"
+                ? damageTestSummary.completedRounds.length
+                : battle.round).padStart(2, "0")}</strong>
+            </div>
+          </div>
+          {battle.phase !== "ended" && (
+            <p className="damage-test-provisional">
+              Dano provisório da rodada {String(battle.round).padStart(2, "0")}:
+              <strong>{formatDamageTestValue(damageTestSummary.currentRoundDamage)}</strong>
+            </p>
+          )}
+          <div className="damage-test-hud-history">
+            <h2>Dano por rodada</h2>
+            <DamageTestRoundHistory rounds={damageTestSummary.completedRounds} />
+          </div>
+        </section>
+      )}
 
       <section className="turn-forecast-section" aria-label="Previsão da ordem dos turnos">
         <div
@@ -4864,10 +5106,46 @@ function CombatScreen({
           ))}
         </div>
       </div>
-      <footer className={`action-bar${battle.phase === "ended" ? " is-result" : " is-command-deck"}${siegeRun && siegeProgressCollapsed ? " is-siege-result-collapsed" : ""}`}>
+      <footer className={`action-bar${battle.phase === "ended" ? " is-result" : " is-command-deck"}${isDamageTest && battle.phase === "ended" ? " is-damage-test-result" : ""}${siegeRun && siegeProgressCollapsed ? " is-siege-result-collapsed" : ""}`}>
         {battle.phase === "ended" ? (
-          <div className={`result${siegeRun ? " siege-result" : ""}`}>
-            {siegeRun ? (
+          <div className={`result${siegeRun ? " siege-result" : ""}${isDamageTest ? " damage-test-result" : ""}`}>
+            {isDamageTest && damageTestSummary ? (
+              <section className="damage-test-result-panel" aria-label="Resultado do teste de dano">
+                <header>
+                  <p className="eyebrow">Estação de Testes</p>
+                  <strong>TESTE CONCLUÍDO</strong>
+                  <span>{battle.winner === "a"
+                    ? "Boneco de Treinamento derrotado"
+                    : battle.winner === "b"
+                      ? "Teste interrompido: equipe derrotada"
+                      : "Teste encerrado sem vencedor"}</span>
+                </header>
+                <div className="damage-test-result-stats">
+                  <div>
+                    <span>Dano total</span>
+                    <strong>{formatDamageTestValue(damageTestSummary.totalDamage)}</strong>
+                  </div>
+                  <div>
+                    <span>Dano médio / rodada</span>
+                    <strong>{damageTestSummary.averageDamage === null
+                      ? "—"
+                      : formatDamageTestValue(damageTestSummary.averageDamage)}</strong>
+                  </div>
+                  <div>
+                    <span>Rodadas</span>
+                    <strong>{damageTestSummary.completedRounds.length}</strong>
+                  </div>
+                </div>
+                <section className="damage-test-result-history">
+                  <h2>Dano por rodada</h2>
+                  <DamageTestRoundHistory rounds={damageTestSummary.completedRounds} />
+                </section>
+                <div className="damage-test-result-actions">
+                  <button className="primary" type="button" onClick={onRepeatDamageTest}>Repetir teste</button>
+                  <button type="button" onClick={onExit}>Voltar à estação</button>
+                </div>
+              </section>
+            ) : siegeRun ? (
               <>
                 <button
                   className="siege-result-toggle"
@@ -5028,6 +5306,10 @@ function CombatScreen({
                 </div>
                 <div className="character-panel-resources">
                   {renderCorvusResources(inspectedCombatant)}
+                  {renderMeloraResources(inspectedCombatant)}
+                  {inspectedCombatant.passives.includes("caca-ao-tesouro") && (
+                    <span>⛏ Profundidade {inspectedCombatant.charleyDepth ?? 0}/3</span>
+                  )}
                   {inspectedCombatant.passives.includes("setup-laboratorio") && (
                     <span>🧪 Frascos Extras {inspectedCombatant.extraFlasks}/3</span>
                   )}
@@ -5099,7 +5381,7 @@ function CombatScreen({
               )}
               {(!isPvp || canAct)
                 && active?.side === playerSide
-                && !automaticCorvusSummon
+                && !automaticSummon
                 && !active.passives.includes("sono-eterno")
                 && !active.passives.includes("sono-eterno-chefe") ? (
                 <>
@@ -5132,6 +5414,13 @@ function CombatScreen({
                     const fury = active.effects.find((effect) => effect.kind === "fury")?.amount ?? 0;
                     const requiredFury = ability.id === "golpe-furia" ? 2 : ability.id === "arte-guerra" ? 1 : 0;
                     const lowFury = fury < requiredFury;
+                    const charleyNeedsDepth = ability.id === "emergir"
+                      && active.passives.includes("caca-ao-tesouro")
+                      && (active.charleyDepth ?? 0) <= 0;
+                    const meloraSummonsFull = ability.id === "conjurar-colmeia"
+                      && active.passives.includes("estoque-real")
+                      && !canConjureMelora(battle, active);
+                    const unavailable = !belowHealthThreshold || lowFury || charleyNeedsDepth || meloraSummonsFull;
                     const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
                     const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
                     const targetLabels = {
@@ -5241,13 +5530,15 @@ function CombatScreen({
                       lowFury
                         ? `Fúria insuficiente: ${fury}/${requiredFury}`
                         : "",
+                      charleyNeedsDepth ? "Indisponível: precisa de Profundidade maior que 0." : "",
+                      meloraSummonsFull ? "Indisponível: limite de colmeia e enxames atingido." : "",
                     ].filter(Boolean).join("\n");
                     return (
                       <button
-                        className={`skill-button${onCooldown ? " on-cooldown" : ""}${!belowHealthThreshold || lowFury ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
+                        className={`skill-button${onCooldown ? " on-cooldown" : ""}${unavailable ? " unavailable" : ""}${lowPa ? " low-pa" : ""}`}
                         key={ability.id}
                         type="button"
-                        disabled={!belowHealthThreshold || onCooldown || lowFury}
+                        disabled={unavailable || onCooldown}
                         title={tooltip}
                         onClick={() => {
                           if (hasTarget) setPendingTargetAbilityId(ability.id);
@@ -5302,7 +5593,7 @@ function CombatScreen({
                   )}
                 </>
               ) : null}
-              {(!isPvp || canAct) && active?.side === playerSide && automaticCorvusSummon && (
+              {(!isPvp || canAct) && active?.side === playerSide && automaticSummon && (
                 <p className="pending-abilities" aria-live="polite">
                   {active.name} realizará sua ação automaticamente.
                 </p>

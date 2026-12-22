@@ -366,7 +366,9 @@ function advanceAutomaticTurns(state: BattleState): void {
       || active.pendingAttack !== undefined
       || active.passives.includes("sono-eterno")
       || active.passives.includes("sono-eterno-chefe")
-      || (active.summonOwnerId !== undefined && active.passives.includes("corvus-automatic-summon"));
+      || (active.summonOwnerId !== undefined
+        && (active.passives.includes("corvus-automatic-summon")
+          || active.passives.includes("melora-automatic-summon")));
     if (!automatic) return;
     const action = stunned
       ? { combatantId: active.id, kind: "pass" as const }

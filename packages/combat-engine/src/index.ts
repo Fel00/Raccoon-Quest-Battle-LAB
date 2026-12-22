@@ -506,6 +506,7 @@ function removeHidden(state: BattleState, combatant: CombatantState): void {
   if (!combatant.effects.some((effect) => effect.kind === "hidden")) return;
   combatant.effects = combatant.effects.filter((effect) => effect.kind !== "hidden");
   combatant.lastHiddenExitRound = state.round;
+  if (hasPassive(combatant, "caca-ao-tesouro")) combatant.charleyDepth = 0;
   addEvent(state, "effect-ended", { combatantId: combatant.id, effect: "hidden" });
 }
 
@@ -514,6 +515,7 @@ function canUseExtraFlask(combatant: CombatantState): boolean {
 }
 
 function roundPaGain(combatant: CombatantState): number {
+  if (combatant.spriteId === "boneco-treinamento") return 0;
   return paGain(stat(combatant, "speed"))
     + (hasPassive(combatant, "corvus-automatic-summon") ? 1 : 0);
 }
@@ -657,6 +659,9 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     ...(setup.passives?.includes("maple-bully")
       ? [{ kind: "hidden" as const, sourceId: "maple-bully" }]
       : []),
+    ...(setup.passives?.includes("base-subterranea")
+      ? [{ kind: "hidden" as const, sourceId: "base-subterranea" }]
+      : []),
   ];
   return {
     id: setup.id,
@@ -712,6 +717,8 @@ function setupCombatant(setup: CombatantSetup): CombatantState {
     marketGems: setup.marketGems ?? 0,
     marketCoins: setup.marketCoins ?? 0,
     marketCrown: setup.marketCrown ?? false,
+    charleyDepth: setup.passives?.includes("base-subterranea") ? 1 : 0,
+    meloraPollen: 0,
     nextAttackCritBonus: 0,
     abilityReadyRounds: {},
     nextRoundPaBonus: 0,
@@ -790,6 +797,123 @@ function availableSummonSlots(state: BattleState, actor: CombatantState, ability
       (summon.teamMaxAlive ?? Infinity) - teamCount,
     ),
   );
+}
+
+function meloraOwnerFor(state: BattleState, servant: CombatantState): CombatantState | undefined {
+  if (!servant.summonOwnerId) return undefined;
+  return state.combatants.find((combatant) =>
+    combatant.id === servant.summonOwnerId
+    && combatant.side === servant.side
+    && hasPassive(combatant, "estoque-real"),
+  );
+}
+
+function changeMeloraPollen(state: BattleState, owner: CombatantState, amount: number): void {
+  const previous = owner.meloraPollen ?? 0;
+  const current = Math.max(0, Math.min(10, previous + amount));
+  if (current === previous) return;
+  owner.meloraPollen = current;
+  addEvent(state, "resource-changed", {
+    combatantId: owner.id,
+    resource: "pollen",
+    amount: current - previous,
+    value: current,
+  });
+}
+
+function meloraSummonFor(state: BattleState, actor: CombatantState): NonNullable<AbilityDef["summon"]> {
+  const hiveAlreadyAlive = state.combatants.some((combatant) =>
+    combatant.side === actor.side
+    && combatant.spriteId === "colmeia-real"
+    && alive(combatant),
+  );
+  const templates: CombatantSetup[] = hiveAlreadyAlive
+    ? [
+      {
+        id: "enxame-zangoes",
+        spriteFolder: "characters",
+        name: "Enxame de Zangões",
+        side: actor.side,
+        maxHp: 300,
+        attack: 0,
+        imagination: 0,
+        defense: 0,
+        speed: 5,
+        abilities: [{
+          id: "trabalho-da-guarda",
+          name: "Trabalho da Guarda",
+          target: "enemy",
+          power: "imaginary",
+          powerOwnerStat: "imagination",
+          multiplier: 0.5,
+        }],
+        passives: ["melora-automatic-summon", "melora-drone"],
+      },
+      {
+        id: "enxame-operarios",
+        spriteFolder: "characters",
+        name: "Enxame de Operários",
+        side: actor.side,
+        maxHp: 200,
+        attack: 0,
+        imagination: 0,
+        defense: 0,
+        speed: 6,
+        abilities: [{
+          id: "trabalho-operario",
+          name: "Trabalho Operário",
+          target: "none",
+        }],
+        passives: ["melora-automatic-summon", "melora-worker"],
+      },
+    ]
+    : [{
+      id: "colmeia-real",
+      spriteFolder: "characters",
+      name: "Colmeia Real",
+      side: actor.side,
+      maxHp: 600,
+      attack: 0,
+      imagination: 0,
+      defense: 0,
+      speed: 6,
+      abilities: [{
+        id: "gerar-polen",
+        name: "Produzir Pólen",
+        target: "none",
+      }],
+      passives: ["melora-automatic-summon", "melora-hive"],
+    }];
+  const globalTemplateLimits: Record<string, number> = {
+    "colmeia-real": 1,
+    "enxame-operarios": 2,
+    "enxame-zangoes": 2,
+  };
+  const availableTemplates = templates.filter((template) => {
+    const templateId = template.spriteId ?? template.id;
+    const existingCount = state.combatants.filter((combatant) =>
+      combatant.side === actor.side
+      && combatant.alive
+      && (combatant.summonTemplateId ?? combatant.spriteId) === templateId,
+    ).length;
+    return existingCount < globalTemplateLimits[templateId]!;
+  });
+  return hiveAlreadyAlive
+    ? {
+      templates: availableTemplates,
+      count: availableTemplates.length,
+      maxAlive: 5,
+      maxAlivePerTemplate: 2,
+      summonEachTemplate: true,
+      teamMaxAlive: 4,
+    }
+    : {
+      templates: availableTemplates,
+      count: availableTemplates.length,
+      maxAlive: 1,
+      maxAlivePerTemplate: 1,
+      teamMaxAlive: 1,
+    };
 }
 
 function clearReplaceableSerpentMark(combatant: CombatantState): void {
@@ -1113,7 +1237,9 @@ function orderEligible(
   initialRng: number,
 ): { ordered: CombatantState[]; rng: number } {
   const eligible = combatants.filter((combatant) =>
-    alive(combatant) && (combatant.pa >= 10 || canUseExtraFlask(combatant)),
+    alive(combatant)
+    && combatant.spriteId !== "boneco-treinamento"
+    && (combatant.pa >= 10 || canUseExtraFlask(combatant)),
   );
   const randomRanks = new Map<string, number>();
   let rng = initialRng;
@@ -2663,6 +2789,7 @@ function endOfActorAction(
   effectsAtActionStart: ReadonlySet<ActiveEffect>,
   preserveHidden: boolean,
 ): void {
+  const startedHidden = [...effectsAtActionStart].some((effect) => effect.kind === "hidden");
   if (actor.effects.some((effect) => effect.kind === "bleed")) {
     const bleedBonus = actor.effects
       .filter((effect) => effect.kind === "bleed")
@@ -2707,6 +2834,11 @@ function endOfActorAction(
     || effect.turnsLeft === undefined
     || effect.turnsLeft > 0,
   );
+  if (startedHidden
+    && !actor.effects.some((effect) => effect.kind === "hidden")
+    && hasPassive(actor, "caca-ao-tesouro")) {
+    actor.charleyDepth = 0;
+  }
   if (actor.summonTurnsRemaining !== undefined) {
     actor.summonTurnsRemaining -= 1;
     if (actor.summonTurnsRemaining <= 0 && alive(actor)) {
@@ -3130,6 +3262,21 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     const selectedAbility = actor.abilities.find((candidate) => candidate.id === action.abilityId);
     if (!selectedAbility) throw new IllegalActionError(`Unknown ability: ${action.abilityId}`);
     let ability = selectedAbility;
+    if (selectedAbility.id === "cavar-tunel" && hasPassive(actor, "caca-ao-tesouro")) {
+      if (actor.effects.some((effect) => effect.kind === "hidden")) {
+        ability = { ...selectedAbility, power: undefined, multiplier: undefined, selfEffects: [] };
+      }
+    } else if (selectedAbility.id === "emergir" && hasPassive(actor, "caca-ao-tesouro")) {
+      const depth = actor.charleyDepth ?? 0;
+      if (depth <= 0) throw new IllegalActionError("Charley needs at least 1 depth level to emerge.");
+      ability = {
+        ...selectedAbility,
+        hits: depth,
+        selfEffects: depth === 3 ? [{ kind: "threat" }] : [],
+      };
+    } else if (selectedAbility.id === "conjurar-colmeia" && hasPassive(actor, "estoque-real")) {
+      ability = { ...selectedAbility, summon: meloraSummonFor(state, actor) };
+    }
     let furyToSpend = 0;
     if (selectedAbility.id === "golpe-furia") {
       if (furyCount(actor) < 2) throw new IllegalActionError("Golpe de Fúria requires at least 2 Fury.");
@@ -3145,6 +3292,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     let coinsToSpend = 0;
     let crownedOfferSpearArea = false;
     let offerSpearBaseHit = false;
+    let pollenToSpend = 0;
     if (isCorvus(actor)
       && selectedAbility.id === "lanca-da-oferta"
       && actor.marketCrown
@@ -3180,6 +3328,32 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         coinsToSpend = 10;
       } else {
         ability = { ...selectedAbility, summon: undefined };
+      }
+    }
+    if (selectedAbility.id === "lanca-da-rainha" && hasPassive(actor, "estoque-real")) {
+      const livingDrones = state.combatants.filter((combatant) =>
+        combatant.side === actor.side
+        && combatant.summonOwnerId === actor.id
+        && combatant.spriteId === "enxame-zangoes"
+        && alive(combatant),
+      );
+      if ((actor.meloraPollen ?? 0) >= 2 && livingDrones.length > 0) {
+        pollenToSpend = 2;
+        ability = {
+          ...ability,
+          hits: livingDrones.length + 1,
+          conditionalHit: { always: true, multiplier: 1, power: "imaginary" },
+        };
+      }
+    } else if (selectedAbility.id === "trabalho-da-guarda") {
+      const owner = meloraOwnerFor(state, actor);
+      if (owner && (owner.meloraPollen ?? 0) >= 1) {
+        pollenToSpend = 1;
+        ability = {
+          ...ability,
+          hits: 2,
+          conditionalHit: { always: true, multiplier: 1, power: "imaginary" },
+        };
       }
     }
     let equipmentSummon = false;
@@ -3245,7 +3419,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         ],
       };
     }
-    if (hasEquipment(actor, "capa-submundo") && ability.power === undefined && !ability.summon) {
+    if (hasEquipment(actor, "capa-submundo")
+      && ability.power === undefined
+      && ability.id !== "cavar-tunel"
+      && !ability.summon) {
       equipmentSummon = true;
       ability = {
         ...ability,
@@ -3297,7 +3474,12 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     if (ability.id === "dar-parte" && actor.hp <= actor.maxHp * 0.2) {
       throw new IllegalActionError("Fome needs more than 20% of its maximum Life to use Dar Parte.");
     }
+    const pollenOwner = hasPassive(actor, "estoque-real") ? actor : meloraOwnerFor(state, actor);
+    if (pollenToSpend > 0 && (!pollenOwner || (pollenOwner.meloraPollen ?? 0) < pollenToSpend)) {
+      throw new IllegalActionError("There is not enough Pollen for this attack.");
+    }
     payActionCost(state, actor, ability.cost ?? 10);
+    if (pollenToSpend > 0 && pollenOwner) changeMeloraPollen(state, pollenOwner, -pollenToSpend);
     if (ability.cooldownRounds) {
       actor.abilityReadyRounds[ability.id] = state.round + ability.cooldownRounds;
     }
@@ -3539,6 +3721,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     );
     if (actorStartedHidden
       && actor.effects.some((effect) => effect.kind === "hidden")
+      && !(ability.id === "cavar-tunel" && hasPassive(actor, "caca-ao-tesouro"))
       && (!passesTurn || actor.spriteId === "oliver")) {
       removeHidden(state, actor);
     }
@@ -3586,12 +3769,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       if (ability.power && ability.multiplier) {
         const conditionalHitActive = Boolean(
           ability.conditionalHit
-          && (
-            (ability.conditionalHit.targetEffect !== undefined
+          && (ability.conditionalHit.always === true
+            || (ability.conditionalHit.targetEffect !== undefined
               && target.effects.some((effect) => effect.kind === ability.conditionalHit?.targetEffect))
             || (ability.conditionalHit.targetHealthBelowFraction !== undefined
-              && target.hp / target.maxHp < ability.conditionalHit.targetHealthBelowFraction)
-          ),
+              && target.hp / target.maxHp < ability.conditionalHit.targetHealthBelowFraction)),
         );
         const markedBelowHalf = Boolean(
           ability.conditionalHit?.guaranteeCriticalBelowHealthFraction !== undefined
@@ -3798,11 +3980,20 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               triggerPipCrownHidden(state, actor, hidden);
             }
           }
+          const powerOwner = ability.powerOwnerStat && actor.summonOwnerId
+            ? state.combatants.find((combatant) =>
+              combatant.id === actor.summonOwnerId && combatant.side === actor.side,
+            ) ?? actor
+            : actor;
           const power = isCartolaSpeedHit
             ? fieldStat(state, actor, "speed")
             : ability.combineAttackAndImagination
               ? fieldStat(state, actor, "attack") + fieldStat(state, actor, "imagination")
-              : fieldStat(state, actor, ability.powerStat ?? (hitPower === "physical" ? "attack" : "imagination"));
+              : fieldStat(
+                state,
+                powerOwner,
+                ability.powerOwnerStat ?? ability.powerStat ?? (hitPower === "physical" ? "attack" : "imagination"),
+              );
           const defense = target.effects.some((effect) => effect.kind === "imagination-defense")
             ? fieldStat(state, target, "imagination") + fieldStat(state, target, "defense")
             : fieldStat(state, target, "defense");
@@ -4564,6 +4755,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         );
         if (target.effects.length !== previousLength) {
           addEvent(state, "effect-ended", { combatantId: target.id, effect: ability.removeTargetEffect });
+          if (ability.removeTargetEffect === "hidden" && hasPassive(target, "caca-ao-tesouro")) {
+            target.charleyDepth = 0;
+          }
           if (ability.removeTargetEffect === "bleed") triggerSiegeBeastBleedCleanse(state);
         }
       }
@@ -4691,6 +4885,42 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       const applied = applyCombatEffect(state, actor, effectToApply, state.round, ability.id, ++state.effectSequence, actor.side, actor);
       if (applied) addEvent(state, "effect-applied", { targetId: actor.id, effect: applied.kind });
     }
+    if (ability.id === "cavar-tunel" && hasPassive(actor, "caca-ao-tesouro")
+      && actor.effects.some((effect) => effect.kind === "hidden")) {
+      actor.charleyDepth = Math.min(3, (actor.charleyDepth ?? 0) + 1);
+      const previousThreats = actor.effects.length;
+      actor.effects = actor.effects.filter((effect) =>
+        !(effect.kind === "threat" && effect.sourceId === "emergir"),
+      );
+      if (actor.effects.length !== previousThreats) {
+        addEvent(state, "effect-ended", { combatantId: actor.id, effect: "threat" });
+      }
+    }
+    if (ability.id === "danca-da-colmeia" && hasPassive(actor, "estoque-real")) {
+      changeMeloraPollen(state, actor, 2);
+    } else if (ability.id === "gerar-polen") {
+      const owner = meloraOwnerFor(state, actor);
+      if (owner) changeMeloraPollen(state, owner, 2);
+    } else if (ability.id === "trabalho-operario") {
+      const owner = meloraOwnerFor(state, actor);
+      if (owner) {
+        const target = state.combatants
+          .filter((combatant) =>
+            combatant.side === actor.side
+            && alive(combatant)
+            && combatant.hp / combatant.maxHp < 0.75,
+          )
+          .sort((left, right) =>
+            (right.maxHp - right.hp) - (left.maxHp - left.hp),
+          )[0];
+        if (target && (owner.meloraPollen ?? 0) >= 1) {
+          changeMeloraPollen(state, owner, -1);
+          heal(state, target, fieldStat(state, owner, "imagination"), owner);
+        } else {
+          changeMeloraPollen(state, owner, 1);
+        }
+      }
+    }
     if (ability.consumeActorEffect) {
       const previousLength = actor.effects.length;
       actor.effects = actor.effects.filter((effect) => effect.kind !== ability.consumeActorEffect);
@@ -4698,7 +4928,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         addEvent(state, "effect-ended", { combatantId: actor.id, effect: ability.consumeActorEffect });
       }
     }
-    if (ability.power === undefined && hasEquipment(actor, "coador-pano")) {
+    if (ability.power === undefined
+      && ability.id !== "cavar-tunel"
+      && hasEquipment(actor, "coador-pano")) {
       const applied = applyEffect(
         actor,
         { kind: "stat", stat: "imagination", amount: 10, turns: 2 },
@@ -4812,7 +5044,12 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     addEvent(state, "passive-triggered", { combatantId: actor.id, passiveId: "acao-suporte" });
   }
   if (!passesTurn && !forcedStunnedPass) advancePlague(state, actor);
-  endOfActorAction(state, actor, effectsAtActionStart, passesTurn);
+  const preserveHidden = passesTurn
+    || (action.kind === "ability"
+      && action.abilityId === "cavar-tunel"
+      && actorStartedHidden
+      && hasPassive(actor, "caca-ao-tesouro"));
+  endOfActorAction(state, actor, effectsAtActionStart, preserveHidden);
   if (action.kind === "ability" && actionAbility?.power) {
     const ratKing = state.combatants.find((combatant) =>
       combatant.side === actor.side

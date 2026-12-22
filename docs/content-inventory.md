@@ -2,7 +2,7 @@
 
 Fonte: `docs/source/RACCOON QUEST.pdf`. Nada aqui foi inventado para preencher lacuna. Onde o PDF não dá um número, o campo fica em branco e a pendência aponta para `docs/rule-register.md`.
 
-DLC: o PDF não tem seção de DLC. Este inventário é o jogo base inteiro que o documento contém.
+DLC: o PDF não tem seção de DLC. Este inventário inclui o jogo base e os personagens extras fornecidos em `Personagensextras.pdf`.
 
 A Vara de Pescar Infantil (Tridente da Maré da Dama do Lago) é conteúdo original adicionado ao catálogo, não consta no PDF. Em roleplay, a Guardiã do Lago a entrega ao grupo para deter o Falso Profeta; no sistema, fica disponível no catálogo sem exigir vitória prévia no confronto.
 
@@ -36,7 +36,7 @@ Sala da brincadeira custa 20 PA (R-021). Sequência de golpes sérios está em P
 
 ## 4. Companheiros jogáveis
 
-Dezenove. Os quatro últimos entram por desbloqueio de cerco, mas a ficha jogável já está no PDF e entra no catálogo. Não são a mesma ficha do chefe (P-27).
+Vinte e um. Os quatro últimos entram por desbloqueio de cerco, mas a ficha jogável já está no PDF e entra no catálogo. Não são a mesma ficha do chefe (P-27).
 
 | Personagem | Raça | Classe | Vida | Atq | Ima | Def | Vel | Ativas | Passivas |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -55,6 +55,8 @@ Dezenove. Os quatro últimos entram por desbloqueio de cerco, mas a ficha jogáv
 | Henrietta | Galinha | Aventureira | 800 | 20 | 40 | 30 | 3 | Ovo Explosivo; Estilhaços de Casca; Chocar Estratégia (Ovo ×2 e +40% crítico) | Mãe Furiosa (+20% Taxa Crítica) |
 | Rufus | Cachorro (Golden Retriever) | Guerreiro | 800 | 30 | 40 | 50 | 2 | Mordida Sagrada; Aura de Inspiração; Guardião Fiel (Ameaça e contra-ataque por 3 turnos) | Luz Guia; Caçador de Demônios (dano ×2 contra Demônios) |
 | Clare | Ovelha | Bardo | 500 | 10 | 60 | 20 | 4 | Canção de Cura; Hino de Proteção; Canto do Coral (50% de chance de atordoar Demônios) | Voz Divina; Fé Transbordante |
+| Charley | Toupeira | Aventureiro | 600 | 32 | 37 | 65 | 4 | Golpe com Pá; Cavar Túnel; Emergir | Base subterrânea; Caça ao tesouro |
+| Melora | Abelha | Mago | 500 | 23 | 40 | 15 | 6 | Dança da Colmeia; Lança da Rainha; Conjurar Colmeia | Estoque Real |
 | Skunk | Gambá | Mago | 450 | 20 | 40 | 20 | 4 | Frasco de Solvente; Catalisador Instável; Reação Explosiva | Alquimia Avançada; Setup de Laboratório |
 | A Besta | Urso | Demônio | 1200 | 80 | 0 | 30 | 2 | Ronco; Garra da fera; Abocanhar | O sono eterno; Sangue para o Deus do sangue; Competição por domínio. Desbloqueio: ascensão 4 da Besta. O jogador não controla as ações. |
 | O Falso Profeta | Bode | Demônio | 1000 | 10 | 10 | 50 | 2 | Barreira do Destino; Sopro do Vazio; Oração Sombria | Profecia Inevitável; Competição por domínio. Desbloqueio: ascensão 4. |

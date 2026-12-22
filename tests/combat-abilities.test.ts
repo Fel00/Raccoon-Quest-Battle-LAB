@@ -1028,6 +1028,58 @@ describe("catalog combat ability mapping", () => {
     });
   });
 
+  it("makes Canção Sobre Coragem cost half of Bartholomew's max HP for +4 speed over 10 turns", () => {
+    const barth = companions.find((character) => character.id === "bartholomew")!;
+    const courageSong = toCombatAbility(barth.abilities.find((ability) =>
+      ability.id === "cancao-sobre-coragem",
+    )!)!;
+    const state = createBattle({
+      seed: 1,
+      combatants: [
+        {
+          id: "barth",
+          name: barth.name,
+          side: "a",
+          combatClass: barth.class,
+          maxHp: 1000,
+          attack: 30,
+          imagination: 30,
+          defense: 10,
+          speed: 4,
+          precision: 100,
+          critRate: 0,
+          abilities: [courageSong],
+        },
+        {
+          id: "target",
+          name: "Target",
+          side: "b",
+          maxHp: 1000,
+          attack: 10,
+          imagination: 10,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    });
+
+    startRound(state);
+    state.queue = ["barth"];
+    state.activeId = "barth";
+    state.combatants[0]!.pa = 10;
+    applyAction(state, {
+      combatantId: "barth",
+      kind: "ability",
+      abilityId: courageSong.id,
+      targetId: "barth",
+    });
+
+    expect(state.combatants[0]!.hp).toBe(500);
+    expect(state.combatants[0]!.effects).toContainEqual(
+      expect.objectContaining({ kind: "stat", stat: "speed", amount: 4, turnsLeft: 10 }),
+    );
+  });
+
   it("preserves descriptions on Justiceiro's transformed attacks", () => {
     const barth = companions.find((character) => character.id === "bartholomew")!;
     const finalBlow = barth.transformation!.abilities.find((ability) => ability.id === "golpe-final")!;

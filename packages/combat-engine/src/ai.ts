@@ -1046,7 +1046,140 @@ function chooseSpecialEnemyAction(state: BattleState, enemy: CombatantState): Pl
   return null;
 }
 
+function chooseCharleyAction(state: BattleState, charley: CombatantState): PlayerAction {
+  const opponents = state.combatants.filter((combatant) =>
+    combatant.side !== charley.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const threatened = opponents.filter((combatant) =>
+    combatant.effects.some((effect) => effect.kind === "threat"),
+  );
+  const ability = (id: string) => charley.abilities.find((candidate) => candidate.id === id);
+  const use = (id: string): PlayerAction | null => {
+    const selected = ability(id);
+    if (!selected) return null;
+    const candidates = selected.ignoreThreat || threatened.length === 0 ? opponents : threatened;
+    const target = pickTarget(state, charley, candidates);
+    const action: PlayerAction = {
+      combatantId: charley.id,
+      kind: "ability",
+      abilityId: selected.id,
+      targetId: selected.target === "self" ? charley.id : target?.id,
+    };
+    return isLegalAction(state, action) ? action : null;
+  };
+  const hidden = charley.effects.some((effect) => effect.kind === "hidden");
+  const depth = charley.charleyDepth ?? 0;
+  if (depth > 0 && (depth === 3 || !hidden)) {
+    const emerge = use("emergir");
+    if (emerge) return emerge;
+  }
+  if (hidden || depth === 0) {
+    if (!hidden && !charley.effects.some((effect) =>
+      effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === "golpe-com-pa",
+    )) {
+      const shovel = use("golpe-com-pa");
+      if (shovel) return shovel;
+    }
+    const tunnel = use("cavar-tunel");
+    if (tunnel) return tunnel;
+  }
+  const shovel = use("golpe-com-pa");
+  if (shovel) return shovel;
+  return { combatantId: charley.id, kind: "pass" };
+}
+
+function chooseMeloraAction(state: BattleState, melora: CombatantState): PlayerAction {
+  const ability = (id: string) => melora.abilities.find((candidate) => candidate.id === id);
+  const action = (id: string, targetId?: string): PlayerAction | null => {
+    const selected = ability(id);
+    if (!selected) return null;
+    const candidate: PlayerAction = {
+      combatantId: melora.id,
+      kind: "ability",
+      abilityId: selected.id,
+      targetId: selected.target === "self" ? melora.id : targetId,
+    };
+    return isLegalAction(state, candidate) ? candidate : null;
+  };
+  const sideCombatants = state.combatants.filter((combatant) =>
+    combatant.side === melora.side && combatant.alive && combatant.hp > 0,
+  );
+  const hiveAlive = sideCombatants.some((combatant) => combatant.spriteId === "colmeia-real");
+  const workerCount = sideCombatants.filter((combatant) => combatant.spriteId === "enxame-operarios").length;
+  const droneCount = sideCombatants.filter((combatant) => combatant.spriteId === "enxame-zangoes").length;
+  if (!hiveAlive || workerCount < 2 || droneCount < 2) {
+    const summon = action("conjurar-colmeia");
+    if (summon) return summon;
+  }
+  const opponents = state.combatants.filter((combatant) =>
+    combatant.side !== melora.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const threatened = opponents.filter((combatant) =>
+    combatant.effects.some((effect) => effect.kind === "threat"),
+  );
+  const targets = threatened.length > 0 ? threatened : opponents;
+  const target = pickTarget(state, melora, targets);
+  if (!target) return { combatantId: melora.id, kind: "pass" };
+  const ownedDrones = sideCombatants.filter((combatant) =>
+    combatant.summonOwnerId === melora.id && combatant.spriteId === "enxame-zangoes",
+  );
+  if ((melora.meloraPollen ?? 0) >= 2 && ownedDrones.length > 0) {
+    const spear = action("lanca-da-rainha", target.id);
+    if (spear) return spear;
+  }
+  const dance = action("danca-da-colmeia", target.id);
+  return dance ?? { combatantId: melora.id, kind: "pass" };
+}
+
+function chooseMeloraServantAction(state: BattleState, servant: CombatantState): PlayerAction {
+  const ability = servant.abilities[0];
+  if (!ability) return { combatantId: servant.id, kind: "pass" };
+  if (servant.passives.includes("melora-hive") || servant.passives.includes("melora-worker")) {
+    const action: PlayerAction = {
+      combatantId: servant.id,
+      kind: "ability",
+      abilityId: ability.id,
+    };
+    return isLegalAction(state, action) ? action : { combatantId: servant.id, kind: "pass" };
+  }
+  const opponents = state.combatants.filter((combatant) =>
+    combatant.side !== servant.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const threatened = opponents.filter((combatant) =>
+    combatant.effects.some((effect) => effect.kind === "threat"),
+  );
+  const targets = threatened.length > 0 ? threatened : opponents;
+  const target = [...targets].sort((left, right) => left.hp - right.hp)[0];
+  const action: PlayerAction = {
+    combatantId: servant.id,
+    kind: "ability",
+    abilityId: ability.id,
+    targetId: target?.id,
+  };
+  return target && isLegalAction(state, action)
+    ? action
+    : { combatantId: servant.id, kind: "pass" };
+}
+
 export function chooseEnemyAction(state: BattleState, enemy: CombatantState): PlayerAction {
+  if (enemy.passives.includes("melora-automatic-summon")) {
+    return chooseMeloraServantAction(state, enemy);
+  }
+  if (enemy.passives.includes("caca-ao-tesouro")) {
+    return chooseCharleyAction(state, enemy);
+  }
+  if (enemy.passives.includes("estoque-real")) {
+    return chooseMeloraAction(state, enemy);
+  }
   if (enemy.spriteId === "camundongo-domestico") {
     const allies = state.combatants.filter((combatant) =>
       combatant.side === enemy.side

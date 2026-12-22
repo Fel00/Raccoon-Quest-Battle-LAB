@@ -70,6 +70,7 @@ export interface AbilityDef {
   target: "enemy" | "ally" | "any" | "self" | "enemies" | "allies" | "none";
   power?: "physical" | "imaginary";
   powerStat?: StatName;
+  powerOwnerStat?: StatName;
   combineAttackAndImagination?: boolean;
   /** Multiplicador do atributo de dano. Cada golpe rola erro e crítico. */
   multiplier?: number;
@@ -101,6 +102,7 @@ export interface AbilityDef {
   conditionalEffects?: { targetEffect: EffectKind; effects: EffectDef[] };
   classConditionalEffects?: { targetClass: string; effects: EffectDef[] };
   conditionalHit?: {
+    always?: boolean;
     targetEffect?: EffectKind;
     targetHealthBelowFraction?: number;
     multiplier: number;
@@ -303,6 +305,8 @@ export interface CombatantState {
   summonSourceId?: string;
   summonTemplateId?: string;
   summonTurnsRemaining?: number;
+  charleyDepth?: number;
+  meloraPollen?: number;
 }
 
 export type Phase = "round-start" | "awaiting" | "ended";

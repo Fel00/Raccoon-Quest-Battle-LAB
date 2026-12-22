@@ -115,7 +115,41 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "cancao-sobre-coragem": {
     target: "self",
-    selfEffects: [{ kind: "stat", stat: "speed", amount: 3, turns: 7 }],
+    selfEffects: [{ kind: "stat", stat: "speed", amount: 4, turns: 10 }],
+    selfDamageFraction: 0.5,
+  },
+  "golpe-com-pa": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1.5,
+    selfEffects: [{ kind: "stat", stat: "defense", amount: 20, turns: 10 }],
+  },
+  "cavar-tunel": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1,
+    selfEffects: [{ kind: "hidden", turns: 1 }],
+  },
+  emergir: {
+    target: "enemy",
+    power: "physical",
+    powerStat: "defense",
+    multiplier: 2,
+    hits: 1,
+    ignoreThreat: true,
+  },
+  "danca-da-colmeia": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+  },
+  "lanca-da-rainha": {
+    target: "enemy",
+    power: "imaginary",
+    multiplier: 1,
+  },
+  "conjurar-colmeia": {
+    target: "none",
   },
   "golpe-cruzado": {
     target: "enemy",
