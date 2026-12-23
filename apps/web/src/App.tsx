@@ -2683,8 +2683,12 @@ function App() {
     } else {
       const ability = active.abilities.find((candidate) => candidate.id === abilityId);
       if (!ability) return;
-      const actionTargetId = requestedTargetId
-        ?? (ability.target === "self" ? active.id : undefined);
+      const charleyTunnelSelfTarget = ability.id === "cavar-tunel"
+        && active.passives.includes("caca-ao-tesouro")
+        && active.effects.some((effect) => effect.kind === "hidden");
+      const actionTargetId = charleyTunnelSelfTarget
+        ? active.id
+        : requestedTargetId ?? (ability.target === "self" ? active.id : undefined);
       const crownedOfferSpearSelfAim = ability.id === "lanca-da-oferta"
         && active.passives.includes("asa-invisivel-mercado")
         && active.marketCrown
@@ -2692,7 +2696,8 @@ function App() {
         && active.marketCoins >= 50
         && actionTargetId === active.id;
       if ((ability.target === "enemy" || ability.target === "ally" || ability.target === "any") && !actionTargetId) return;
-      if ((ability.target === "enemy" || ability.target === "any") && !battle.combatants.some(
+      if (!charleyTunnelSelfTarget
+        && (ability.target === "enemy" || ability.target === "any") && !battle.combatants.some(
         (combatant) =>
           combatant.id === actionTargetId
           && (ability.target === "any" || combatant.side === "b" || crownedOfferSpearSelfAim)
@@ -5424,7 +5429,11 @@ function CombatScreen({
                       && active.passives.includes("estoque-real")
                       && !canConjureMelora(battle, active);
                     const unavailable = !belowHealthThreshold || lowFury || charleyNeedsDepth || meloraSummonsFull;
-                    const hasTarget = ability.target === "enemy" || ability.target === "ally" || ability.target === "any";
+                    const charleyTunnelSelfTarget = ability.id === "cavar-tunel"
+                      && active.passives.includes("caca-ao-tesouro")
+                      && active.effects.some((effect) => effect.kind === "hidden");
+                    const hasTarget = (ability.target === "enemy" || ability.target === "ally" || ability.target === "any")
+                      && !charleyTunnelSelfTarget;
                     const source = activeCharacter?.abilities.find((entry) => entry.id === ability.id);
                     const targetLabels = {
                       enemy: "um inimigo",
@@ -5435,6 +5444,9 @@ function CombatScreen({
                       allies: "todos os aliados",
                       none: "sem alvo",
                     };
+                    const targetLabel = charleyTunnelSelfTarget
+                      ? "si mesmo"
+                      : targetLabels[ability.target];
                     const effectLabels: Record<string, string> = {
                       bleed: "Sangramento",
                       stun: "Atordoamento",
@@ -5504,7 +5516,7 @@ function CombatScreen({
                       ability.name,
                       source?.description ?? ability.description,
                       `Custo: ${cost} PA`,
-                      `Alvo: ${targetLabels[ability.target]}`,
+                      `Alvo: ${targetLabel}`,
                       effectDescriptions.length + additionalEffects.length > 0
                         ? `Efeitos: ${[...effectDescriptions, ...additionalEffects].join("; ")}`
                         : "",
@@ -5545,7 +5557,10 @@ function CombatScreen({
                         title={tooltip}
                         onClick={() => {
                           if (hasTarget) setPendingTargetAbilityId(ability.id);
-                          else applyAction(ability.id, ability.target === "self" ? active.id : undefined);
+                          else applyAction(
+                            ability.id,
+                            ability.target === "self" || charleyTunnelSelfTarget ? active.id : undefined,
+                          );
                         }}
                       >
                         <span className={`skill-icon ${ability.power ?? ability.target}`} aria-hidden="true">

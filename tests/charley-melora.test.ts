@@ -4,6 +4,7 @@ import {
   chooseEnemyAction,
   createBattle,
   startRound,
+  stat,
 } from "../packages/combat-engine/src/index.js";
 import { companions } from "../packages/game-data/src/index.js";
 import { toCombatAbility } from "../packages/combat-engine/src/catalogAdapter.js";
@@ -75,11 +76,14 @@ describe("Charley and Melora", () => {
       combatantId: "charley",
       kind: "ability",
       abilityId: "cavar-tunel",
-      targetId: "enemy",
     });
     expect(enemy.hp).toBe(startingHp);
     expect(charley.charleyDepth).toBe(2);
     expect(charley.effects.some((effect) => effect.kind === "hidden")).toBe(true);
+    expect(stat(charley, "defense")).toBe(charley.base.defense + 10);
+    expect(charley.effects.find((effect) =>
+      effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === "cavar-tunel",
+    )?.turnsLeft).toBe(4);
 
     activate(state, "charley");
     applyAction(state, {
@@ -93,6 +97,62 @@ describe("Charley and Melora", () => {
     )).toHaveLength(2);
     expect(charley.charleyDepth).toBe(0);
     expect(charley.effects.some((effect) => effect.kind === "hidden")).toBe(false);
+  });
+
+  it("auto-targets Charley while tunneling and caps the four-turn defense stacks at four", () => {
+    const state = startRound(createBattle({
+      seed: 15,
+      combatants: [
+        { ...companionSetup("charley", "charley"), side: "b" as const },
+        {
+          id: "enemy",
+          side: "a",
+          maxHp: 5000,
+          attack: 1,
+          imagination: 1,
+          defense: 0,
+          speed: 1,
+        },
+      ],
+    }));
+    const charley = state.combatants.find((entry) => entry.id === "charley")!;
+    const enemy = state.combatants.find((entry) => entry.id === "enemy")!;
+    const startingHp = enemy.hp;
+
+    activate(state, "charley");
+    const action = chooseEnemyAction(state, charley);
+    expect(action).toMatchObject({
+      abilityId: "cavar-tunel",
+      targetId: "charley",
+    });
+    applyAction(state, action);
+
+    for (let use = 1; use < 4; use += 1) {
+      activate(state, "charley");
+      applyAction(state, {
+        combatantId: "charley",
+        kind: "ability",
+        abilityId: "cavar-tunel",
+      });
+    }
+
+    const defenseStacks = () => charley.effects.filter((effect) =>
+      effect.kind === "stat" && effect.stat === "defense" && effect.sourceId === "cavar-tunel",
+    );
+    expect(defenseStacks()).toHaveLength(4);
+    expect(defenseStacks().every((effect) => effect.turnsLeft !== undefined && effect.turnsLeft > 0)).toBe(true);
+    expect(defenseStacks().reduce((total, effect) => total + (effect.amount ?? 0), 0)).toBe(40);
+    expect(stat(charley, "defense")).toBe(charley.base.defense + 40);
+    expect(enemy.hp).toBe(startingHp);
+
+    activate(state, "charley");
+    applyAction(state, {
+      combatantId: "charley",
+      kind: "ability",
+      abilityId: "cavar-tunel",
+    });
+    expect(defenseStacks()).toHaveLength(3);
+    expect(stat(charley, "defense")).toBe(charley.base.defense + 30);
   });
 
   it("lets Emergir target past Ameaça and makes Charley's AI choose an unthreatened target", () => {

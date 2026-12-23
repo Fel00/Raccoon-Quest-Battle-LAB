@@ -62,6 +62,9 @@ function isLegalAction(state: BattleState, action: PlayerAction): boolean {
   if (action.kind === "ability") {
     const ability = actor.abilities.find((a) => a.id === action.abilityId);
     if (!ability) return false;
+    const charleyTunnelSelfTarget = ability.id === "cavar-tunel"
+      && actor.passives.includes("caca-ao-tesouro")
+      && actor.effects.some((effect) => effect.kind === "hidden");
     const fury = actor.effects.find((effect) => effect.kind === "fury")?.amount ?? 0;
     if (ability.id === "golpe-furia" && fury < 2) return false;
     if (ability.id === "arte-guerra" && fury < 1) return false;
@@ -96,13 +99,15 @@ function isLegalAction(state: BattleState, action: PlayerAction): boolean {
       if (!target.alive || target.hp <= 0) return false;
 
       // Hidden check
-      if (target.effects.some((e) => e.kind === "hidden") && !ability.canTargetHidden) {
+      if (target.effects.some((e) => e.kind === "hidden")
+        && !ability.canTargetHidden
+        && !charleyTunnelSelfTarget) {
         // Exception: abilities that can target hidden
         if (!ability.canTargetHidden && ability.target !== "self") return false;
       }
 
       // Target side validation
-      if (ability.target === "enemy" && target.side === actor.side) return false;
+      if (ability.target === "enemy" && target.side === actor.side && !charleyTunnelSelfTarget) return false;
       if (ability.target === "ally" && target.side !== actor.side) return false;
       if (ability.target === "self" && target.id !== actor.id) return false;
 
@@ -126,6 +131,7 @@ function isLegalAction(state: BattleState, action: PlayerAction): boolean {
     }
 
     if (ability.target === "enemy"
+      && !charleyTunnelSelfTarget
       && !ability.ignoreThreat
       && !actor.passives.includes("fanatico")
       && !actor.borrowedPassives.includes("fanatico")) {
@@ -1062,11 +1068,12 @@ function chooseCharleyAction(state: BattleState, charley: CombatantState): Playe
     if (!selected) return null;
     const candidates = selected.ignoreThreat || threatened.length === 0 ? opponents : threatened;
     const target = pickTarget(state, charley, candidates);
+    const tunnelSelfTarget = id === "cavar-tunel" && hidden;
     const action: PlayerAction = {
       combatantId: charley.id,
       kind: "ability",
       abilityId: selected.id,
-      targetId: selected.target === "self" ? charley.id : target?.id,
+      targetId: selected.target === "self" || tunnelSelfTarget ? charley.id : target?.id,
     };
     return isLegalAction(state, action) ? action : null;
   };

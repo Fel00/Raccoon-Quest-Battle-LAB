@@ -3262,8 +3262,27 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     if (!selectedAbility) throw new IllegalActionError(`Unknown ability: ${action.abilityId}`);
     let ability = selectedAbility;
     if (selectedAbility.id === "cavar-tunel" && hasPassive(actor, "caca-ao-tesouro")) {
+      const tunnelDefenseStacks = actor.effects.filter((effect) =>
+        effect.kind === "stat"
+        && effect.stat === "defense"
+        && effect.sourceId === "cavar-tunel",
+      ).length;
+      const tunnelDefenseEffect = tunnelDefenseStacks < 4
+        ? [{ kind: "stat" as const, stat: "defense" as const, amount: 10, turns: 4 }]
+        : [];
       if (actor.effects.some((effect) => effect.kind === "hidden")) {
-        ability = { ...selectedAbility, power: undefined, multiplier: undefined, selfEffects: [] };
+        ability = {
+          ...selectedAbility,
+          target: "self",
+          power: undefined,
+          multiplier: undefined,
+          selfEffects: tunnelDefenseEffect,
+        };
+      } else {
+        ability = {
+          ...selectedAbility,
+          selfEffects: [...(selectedAbility.selfEffects ?? []), ...tunnelDefenseEffect],
+        };
       }
     } else if (selectedAbility.id === "emergir" && hasPassive(actor, "caca-ao-tesouro")) {
       const depth = actor.charleyDepth ?? 0;
