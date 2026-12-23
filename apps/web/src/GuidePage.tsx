@@ -382,8 +382,25 @@ export function GuidePage({
   Sprite: SpriteComponent;
 }) {
   const [query, setQuery] = useState("");
+  const [speciesFilter, setSpeciesFilter] = useState("all");
+  const [classFilter, setClassFilter] = useState("all");
   const [equipmentKind, setEquipmentKind] = useState("all");
   const [detail, setDetail] = useState<GuideDetail | null>(null);
+
+  const characterSource = useMemo(
+    () => active === "inimigos" ? enemies : allCharacters,
+    [active],
+  );
+  const speciesOptions = useMemo(
+    () => [...new Set(characterSource.map((character) => character.race))]
+      .sort((left, right) => left.localeCompare(right, "pt-BR")),
+    [characterSource],
+  );
+  const classOptions = useMemo(
+    () => [...new Set(characterSource.map((character) => character.class))]
+      .sort((left, right) => left.localeCompare(right, "pt-BR")),
+    [characterSource],
+  );
 
   const mappedEffectKinds = useMemo(() => {
     const kinds = new Set<EffectKind>();
@@ -410,20 +427,25 @@ export function GuidePage({
 
   useEffect(() => {
     setQuery("");
+    setSpeciesFilter("all");
+    setClassFilter("all");
     setEquipmentKind("all");
   }, [active]);
 
   const filteredCharacters = useMemo(() => {
-    const source = active === "inimigos" ? enemies : allCharacters;
-    return source.filter((character) => matchesSearch(query, [
-      character.name,
-      character.race,
-      character.class,
-      character.profile,
-      ...character.abilities.map((ability) => `${ability.name} ${ability.description}`),
-      ...("chapter" in character ? [character.chapter] : []),
-    ]));
-  }, [active, query]);
+    return characterSource.filter((character) =>
+      (speciesFilter === "all" || character.race === speciesFilter)
+      && (classFilter === "all" || character.class === classFilter)
+      && matchesSearch(query, [
+        character.name,
+        character.race,
+        character.class,
+        character.profile,
+        ...character.abilities.map((ability) => `${ability.name} ${ability.description}`),
+        ...("chapter" in character ? [character.chapter] : []),
+      ]),
+    );
+  }, [characterSource, classFilter, query, speciesFilter]);
 
   const filteredEffects = useMemo(
     () => availableEffects.filter((effect) => matchesSearch(query, [effect.name, effect.description])),
@@ -543,7 +565,24 @@ export function GuidePage({
             <div className="field-guide-page">
               <p className="field-guide-eyebrow">{active === "personagens" ? "Aliados da jornada" : "Habitantes do mundo"}</p>
               <h2>{active === "personagens" ? "Personagens" : "Inimigos"}</h2>
-              <div className="field-guide-toolbar"><SearchBox value={query} onChange={setQuery} label={`Buscar ${active === "personagens" ? "personagem" : "inimigo"}`} /><span>{filteredCharacters.length} registros</span></div>
+              <div className="field-guide-toolbar">
+                <SearchBox value={query} onChange={setQuery} label={`Buscar ${active === "personagens" ? "personagem" : "inimigo"}`} />
+                <label className="field-guide-filter">
+                  <span>Espécie</span>
+                  <select aria-label="Filtrar por espécie" value={speciesFilter} onChange={(event) => setSpeciesFilter(event.target.value)}>
+                    <option value="all">Todas</option>
+                    {speciesOptions.map((species) => <option key={species} value={species}>{species}</option>)}
+                  </select>
+                </label>
+                <label className="field-guide-filter">
+                  <span>Classe</span>
+                  <select aria-label="Filtrar por classe" value={classFilter} onChange={(event) => setClassFilter(event.target.value)}>
+                    <option value="all">Todas</option>
+                    {classOptions.map((characterClass) => <option key={characterClass} value={characterClass}>{characterClass}</option>)}
+                  </select>
+                </label>
+                <span>{filteredCharacters.length} registros</span>
+              </div>
               {filteredCharacters.length === 0 ? <p className="field-guide-empty">Nenhum registro encontrado. Tente outro termo.</p> : (
                 <div className="field-guide-characters">
                   {filteredCharacters.map((character) => (
