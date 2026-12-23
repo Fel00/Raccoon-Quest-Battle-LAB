@@ -1465,61 +1465,65 @@ function CatalogPicker({
             {character ? (
               <>
                 <div className="build-character-information">
-                  <header className="build-character-identity">
+                  <header className="field-guide-detail-hero">
                     <Sprite id={character.id} name={character.name} />
-                    <div className="build-character-identity-copy">
-                      <p className="eyebrow">Espécie · {character.race}</p>
-                      <h3>{character.name}</h3>
-                      <p>{character.class}</p>
+                    <div>
+                      <p className="field-guide-eyebrow">Ficha de personagem</p>
+                      <h2>{character.name}</h2>
+                      <p>{character.race} · {character.class}</p>
                     </div>
                   </header>
-                  <p className="build-character-profile">{character.profile}</p>
-                  <section className="build-character-stats">
-                    <h4>Status</h4>
-                    <div>
-                      {statRows.map((row) => (
-                        <span key={row.key}>
-                          {row.label}
-                          <strong>{row.value}</strong>
-                        </span>
-                      ))}
-                    </div>
-                  </section>
-                  <section className="build-character-abilities">
-                    <h4>Habilidades</h4>
+                  <p className="field-guide-detail-profile">{character.profile}</p>
+                  <h3>Status</h3>
+                  <dl className="field-guide-stats">
+                    {statRows.map((row) => (
+                      <div key={row.key}>
+                        <dt>{row.label}</dt>
+                        <dd>{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <h3>Habilidades</h3>
+                  <div className="field-guide-abilities">
                     {character.abilities.map((ability) => (
-                      <article className={ability.kind} key={ability.id}>
-                        <header>
+                      <article className={`field-guide-ability ${ability.kind}`} key={ability.id}>
+                        <div className="field-guide-ability-heading">
                           <strong>{ability.name}</strong>
                           <span>{ability.kind === "passive" ? "Passiva" : ability.paCost ? `${ability.paCost} PA` : "Ativa"}</span>
-                        </header>
+                        </div>
                         <p>{ability.description}</p>
                       </article>
                     ))}
-                  </section>
+                  </div>
                   {character.transformation && (
-                    <section className="build-character-transformation" aria-label={`Transformação: ${character.transformation.name}`}>
-                      <header>
-                        <Sprite id={character.transformation.spriteId} name={character.transformation.name} />
-                        <div>
-                          <span>Transformação</span>
-                          <h4>{character.transformation.name}</h4>
-                          <small>{character.transformation.race} · {character.transformation.class}</small>
-                        </div>
-                      </header>
-                      <p className="build-transformation-trigger">
+                    <section className="field-guide-related build-character-related" aria-label={`Transformação: ${character.transformation.name}`}>
+                      <h3>Transformação: {character.transformation.name}</h3>
+                      <div className="field-guide-detail-hero">
+                        <Sprite
+                          id={character.transformation.spriteId}
+                          name={character.transformation.name}
+                          folder={character.transformation.spriteFolder ?? "characters"}
+                        />
+                        <p>{character.transformation.race} · {character.transformation.class}<br />{character.transformation.profile}</p>
+                      </div>
+                      <p className="build-related-trigger">
                         {character.abilities.find((ability) => ability.kind === "passive")?.description}
                       </p>
-                      <p>{character.transformation.profile}</p>
-                      <div className="build-transformation-stats">
+                      <dl className="field-guide-stats">
                         {Object.entries(character.transformation.stats).map(([stat, value]) => (
-                          <span key={stat}>{transformationStatLabels[stat] ?? stat}<strong>{value}</strong></span>
+                          <div key={stat}>
+                            <dt>{transformationStatLabels[stat] ?? stat}</dt>
+                            <dd>{value}{stat === "precision" || stat === "critRate" ? "%" : ""}</dd>
+                          </div>
                         ))}
-                      </div>
-                      <div className="build-transformation-abilities">
+                      </dl>
+                      <div className="field-guide-abilities">
                         {character.transformation.abilities.map((ability) => (
-                          <article key={ability.id}>
-                            <strong>{ability.name}</strong>
+                          <article className={`field-guide-ability ${ability.kind}`} key={ability.id}>
+                            <div className="field-guide-ability-heading">
+                              <strong>{ability.name}</strong>
+                              <span>{ability.kind === "passive" ? "Passiva" : ability.paCost ? `${ability.paCost} PA` : "Ativa"}</span>
+                            </div>
                             <p>{ability.description}</p>
                           </article>
                         ))}
@@ -1527,28 +1531,34 @@ function CatalogPicker({
                     </section>
                   )}
                   {characterSummons.map((summon) => (
-                    <section className="build-character-transformation" aria-label={`Summon: ${summon.name}`} key={summon.spriteId}>
-                      <header>
-                        <Sprite id={summon.spriteId} name={summon.name} folder={summon.spriteFolder} />
-                        <div>
-                          <span>Summon</span>
-                          <h4>{summon.name}</h4>
-                          <small>{summon.class ? `${summon.race} · ${summon.class}` : summon.race}</small>
-                        </div>
-                      </header>
-                      <p className="build-transformation-trigger">
-                        Invocado por {character.abilities.find((ability) => ability.id === summon.summonAbilityId)?.name}.
-                      </p>
-                      <p>{summon.profile}</p>
-                      <div className="build-transformation-stats">
-                        {Object.entries(summon.stats).map(([stat, value]) => (
-                          <span key={stat}>{transformationStatLabels[stat] ?? stat}<strong>{value}</strong></span>
-                        ))}
+                    <section className="field-guide-related build-character-related" aria-label={`Invocação: ${summon.name}`} key={summon.spriteId}>
+                      <h3>Invocação: {summon.name}</h3>
+                      <div className="field-guide-detail-hero">
+                        <Sprite
+                          id={summon.spriteId}
+                          name={summon.name}
+                          folder={summon.spriteFolder ?? "characters"}
+                        />
+                        <p>{summon.class ? `${summon.race} · ${summon.class}` : summon.race}<br />{summon.profile}</p>
                       </div>
-                      <div className="build-transformation-abilities">
+                      {summon.summonAbilityId && (
+                        <p>Invocado por {character.abilities.find((ability) => ability.id === summon.summonAbilityId)?.name}.</p>
+                      )}
+                      <dl className="field-guide-stats">
+                        {Object.entries(summon.stats).map(([stat, value]) => (
+                          <div key={stat}>
+                            <dt>{transformationStatLabels[stat] ?? stat}</dt>
+                            <dd>{value}{stat === "precision" || stat === "critRate" ? "%" : ""}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <div className="field-guide-abilities">
                         {summon.abilities.map((ability) => (
-                          <article key={ability.id}>
-                            <strong>{ability.name}</strong>
+                          <article className={`field-guide-ability ${ability.kind}`} key={ability.id}>
+                            <div className="field-guide-ability-heading">
+                              <strong>{ability.name}</strong>
+                              <span>{ability.kind === "passive" ? "Passiva" : ability.paCost ? `${ability.paCost} PA` : "Ativa"}</span>
+                            </div>
                             <p>{ability.description}</p>
                           </article>
                         ))}
