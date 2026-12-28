@@ -60,10 +60,28 @@ export function stat(combatant: CombatantState, name: StatName): number {
   const plaguePercent = combatant.effects
     .filter((effect) => effect.kind === "plague")
     .reduce((sum, effect) => sum - 20 * (effect.amount ?? 1), 0);
-  const furyBonus = name === "attack"
+  const wearsTournamentTrophy = combatant.passives.includes("equipment-trofeu-torneio")
+    || combatant.borrowedPassives.includes("equipment-trofeu-torneio");
+  const furyBonus = name === "attack" && !wearsTournamentTrophy
     ? combatant.effects
       .filter((effect) => effect.kind === "fury")
       .reduce((sum, effect) => sum + 10 * (effect.amount ?? 0), 0)
+    : 0;
+  const pipHeat = name === "critRate"
+    && (combatant.passives.includes("equipment-chapeu-fantasia")
+      || combatant.borrowedPassives.includes("equipment-chapeu-fantasia"))
+    && (combatant.spriteId.startsWith("pip-") || combatant.pipDisguise !== undefined)
+    ? Math.min(10, combatant.effects.find((effect) =>
+      effect.kind === "heat" && effect.sourceId === "equipment-chapeu-fantasia",
+    )?.amount ?? 0) * 5
+    : 0;
+  const fullHealthWizardHatBonus = name === "imagination"
+    && combatant.hp === combatant.maxHp
+    && !combatant.spriteId.startsWith("pip-")
+    && combatant.pipDisguise === undefined
+    && (combatant.passives.includes("equipment-chapeu-fantasia")
+      || combatant.borrowedPassives.includes("equipment-chapeu-fantasia"))
+    ? 30
     : 0;
   const hasBeaverCrown = combatant.passives.includes("equipment-elmo-rei-castor")
     || combatant.borrowedPassives.includes("equipment-elmo-rei-castor");
@@ -84,7 +102,8 @@ export function stat(combatant: CombatantState, name: StatName): number {
     ? 10
     : 0;
   const result = base + flat + base * (percent + plaguePercent) / 100
-    + furyBonus + beaverCrownBonus + speedScaling + threatCritBonus;
+    + furyBonus + beaverCrownBonus + speedScaling + threatCritBonus
+    + pipHeat + fullHealthWizardHatBonus;
   const finalValue = name === "speed" ? Math.floor(result) : result;
 
   // Store in cache

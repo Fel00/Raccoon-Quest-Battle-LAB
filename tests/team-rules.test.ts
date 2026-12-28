@@ -110,6 +110,33 @@ describe("phase 4 team rules", () => {
     });
   });
 
+  it("resolves Raider of Tombs from the Fedora and enforces each new hat's class restriction", () => {
+    const team = validTeam();
+    team.members[0] = { characterId: "pip-adventure", hatId: "fedora-rasgado" };
+    const resolved = resolveTeam(team);
+
+    expect(resolved?.members[0]).toMatchObject({
+      characterId: "pip-raider",
+      class: "Aventureiro",
+      stats: { hp: 780, attack: 50, imagination: 50, defense: 40, speed: 5 },
+    });
+
+    for (const hatId of [
+      "fedora-rasgado",
+      "trofeu-torneio",
+      "mascara-caveira",
+      "chapeu-fantasia",
+      "chapeu-aniversario",
+    ]) {
+      const changed = setTeamMember(team, 0, { characterId: "pip-adventure", hatId });
+      expect(changed.members[0]?.hatId).toBe(hatId);
+      expect(validateTeam(changed).some((issue) => issue.code === "class-restricted")).toBe(false);
+    }
+
+    team.members[1] = { characterId: "chirp", hatId: "fedora-rasgado" };
+    expect(validateTeam(team).some((issue) => issue.code === "class-restricted")).toBe(true);
+  });
+
   it("keeps compatible equipment when a companion changes", () => {
     const team = validTeam();
     team.members[1] = { characterId: "chirp", weaponId: "galho-retorcido", hatId: "fone-ouvido" };

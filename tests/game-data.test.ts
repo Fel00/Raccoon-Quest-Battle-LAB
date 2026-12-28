@@ -14,10 +14,10 @@ import {
 
 describe("game data catalog", () => {
   it("registers the documented top-level content counts", () => {
-    expect(pipVariations).toHaveLength(5);
+    expect(pipVariations).toHaveLength(6);
     expect(companions).toHaveLength(21);
     expect(weapons).toHaveLength(17);
-    expect(hats).toHaveLength(25);
+    expect(hats).toHaveLength(30);
     expect(consumables).toHaveLength(18);
     expect(enemies).toHaveLength(63);
   });
@@ -114,6 +114,31 @@ describe("game data catalog", () => {
       stats: { attack: 25, imagination: 15, defense: 10 },
     });
     expect(weapons.find(({ id }) => id === "tridente-mare-lago")?.restrictions).toBeUndefined();
+  });
+
+  it("groups the five new Tier 3 hats before Tier 4 and enables Raider of Tombs only with its Fedora", () => {
+    expect(hats.slice(20, 25).map(({ number, id, tier }) => ({ number, id, tier }))).toEqual([
+      { number: 21, id: "fedora-rasgado", tier: 3 },
+      { number: 22, id: "trofeu-torneio", tier: 3 },
+      { number: 23, id: "mascara-caveira", tier: 3 },
+      { number: 24, id: "chapeu-fantasia", tier: 3 },
+      { number: 25, id: "chapeu-aniversario", tier: 3 },
+    ]);
+    expect(hats.slice(25).map(({ number, tier }) => ({ number, tier }))).toEqual([
+      { number: 26, tier: 4 },
+      { number: 27, tier: 4 },
+      { number: 28, tier: 4 },
+      { number: 29, tier: 4 },
+      { number: 30, tier: 4 },
+    ]);
+    expect(pipVariations.find(({ id }) => id === "pip-raider")).toMatchObject({
+      class: "Aventureiro",
+      stats: { hp: 600, attack: 50, imagination: 50, defense: 25, speed: 4 },
+      enablingHatIds: ["fedora-rasgado"],
+    });
+    expect(hats.filter(({ enablesPipVariation }) => enablesPipVariation === "pip-raider")
+      .map(({ id }) => id)).toEqual(["fedora-rasgado"]);
+    expect(validateCatalog()).toEqual([]);
   });
 
   it("adds the Crocodile and Pig Brothers as area bosses in their zones", () => {

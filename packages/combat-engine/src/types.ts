@@ -42,6 +42,8 @@ export type EffectKind =
   | "death-omen"
   | "plague"
   | "fury"
+  | "heat"
+  | "rhythm"
 
 /**
  * Duração em turnos cai na ação seguinte do portador (não na ação que aplicou).
@@ -281,6 +283,13 @@ export interface CombatantState {
   surviveLethalOnce: boolean;
   surviveLethalUsed: boolean;
   transformation?: CombatantTransformationSetup;
+  pipDisguise?: {
+    name: string;
+    spriteId: string;
+    spriteFolder?: "characters" | "enemies";
+    combatClass?: string;
+    abilities: AbilityDef[];
+  };
   classBorrowedAbilityIds: string[];
   underworldReviveUsed: boolean;
   deathExplosionUsed: boolean;

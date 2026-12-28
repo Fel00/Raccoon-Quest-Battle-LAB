@@ -82,6 +82,43 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     multiplier: 1,
     selfEffects: [{ kind: "hidden", chance: 0.3, turns: 1 }],
   },
+  "chicote-explorador": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 1.25,
+    conditionalHit: {
+      targetHealthBelowFraction: 0.5,
+      multiplier: 1,
+      power: "imaginary",
+    },
+  },
+  "armadilha-ancestral": {
+    target: "none",
+    summon: {
+      maxAlive: 2,
+      initialEffects: [{ kind: "hidden" }],
+      templates: [{
+        id: "armadilha-ancestral",
+        spriteFolder: "characters",
+        name: "Armadilha Ancestral",
+        side: "a",
+        combatClass: "Aventureiro",
+        maxHp: 1,
+        attack: 0,
+        imagination: 0,
+        defense: 0,
+        speed: 0,
+        abilities: [],
+        passives: ["raider-trap"],
+      }],
+    },
+  },
+  "tesouro-amaldicoado": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.75,
+    precisionDelta: -10,
+  },
   emboscada: {
     target: "enemy",
     power: "imaginary",
@@ -512,7 +549,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "bomba-fumaca": {
     target: "ally",
     targetMustHaveClass: "Ladino",
-    heal: { stat: "attack", multiplier: 2 },
+    heal: { stat: "attack", multiplier: 1 },
     effects: [{ kind: "hidden", turns: 2 }],
   },
   "fuga-tatica": {

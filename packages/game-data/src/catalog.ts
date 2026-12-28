@@ -62,7 +62,7 @@ export const pipVariations: PipVariation[] = [
   {
     kind: "pip", id: "pip-trash-knight", name: "Pip (Trash Knight)", race: "Guaxinim", class: "Guerreiro",
     profile: "Um guaxinim amigável. Ele anseia pela aventura. Carregando a lança do vento cortante (um cabo de guarda-chuva quebrado) e o escudo da lua negra (uma tampa de lixo enferrujada), Pip se torna um paladino da sujeira.",
-    stats: { hp: 700, attack: 40, imagination: 60, defense: 40, speed: 2, precision: 100, critRate: 10 },
+    stats: { hp: 700, attack: 40, imagination: 60, defense: 40, speed: 3, precision: 100, critRate: 10 },
     abilities: [
       { id: "golpe-vento", name: "Golpe do vento cortante", kind: "active", description: "Causa três instâncias de 0.3x de dano físico e aumenta a Imaginação de Pip em 20 por um turno. A Precisão desta habilidade não pode ser reduzida." },
       { id: "sequencia-golpes", name: "Sequência de golpes sérios", kind: "active", description: "Causa cinco instâncias de 0.2x de dano imaginário, cada uma calculada a partir da soma do Ataque e da Imaginação de Pip. Em seguida, a Imaginação de Pip é reduzida em 30 por dois turnos." },
@@ -95,6 +95,20 @@ export const pipVariations: PipVariation[] = [
       { id: "uma-banda-grandiosa", name: "Uma banda grandiosa", kind: "passive", description: "Com dois bardos, a equipe ganha +1 de Velocidade. Com três, sempre que um Bardo usar uma habilidade de suporte, um aliado aleatório recupera 3 PA e todos se tornam imunes a Atordoamento." },
     ],
     enablingHatIds: ["fone-ouvido", "cartola-magico"],
+    sourcePage: 5,
+  },
+  {
+    kind: "pip", id: "pip-raider", name: "Pip (Raider of Tombs)", race: "Guaxinim", class: "Aventureiro",
+    profile: "Um guaxinim amigável que anseia por aventura. Após conquistar templos, enfrentar bandidos e salvar inocentes, torna-se um aventureiro lendário.",
+    stats: { hp: 600, attack: 50, imagination: 50, defense: 25, speed: 4, precision: 100, critRate: 10 },
+    abilities: [
+      { id: "chicote-explorador", name: "Chicote do Explorador", kind: "active", description: "Causa 1,25x de dano físico. Se o alvo estiver com menos de 50% de Vida, causa uma segunda instância de 1x de dano imaginário." },
+      { id: "armadilha-ancestral", name: "Armadilha Ancestral", kind: "active", description: "Invoca uma armadilha Escondida ao lado da equipe. Quando um inimigo acerta um aliado, ela causa 1x de dano físico baseado no Ataque de Pip e tem 50% de chance de Atordoar por 1 turno. Desaparece ao ativar, perder Escondido ou ser atacada. Até duas armadilhas podem existir em campo." },
+      { id: "tesouro-amaldicoado", name: "Tesouro Amaldiçoado", kind: "active", description: "Causa 0,75x de dano físico. Se o alvo tiver um efeito negativo, causa também 2x de dano imaginário. Esta habilidade tem Precisão reduzida em 10%." },
+      { id: "imaginacao-fertil", name: "Imaginação fértil", kind: "passive", description: "A classe de Pip, assim como suas habilidades e status, mudam de acordo com seu chapéu. Sem um chapéu compatível, Pip volta para a variação Adventure." },
+      { id: "saqueador-implacavel", name: "Saqueador Implacável", kind: "passive", description: "Sempre que Pip derrotar um inimigo, recebe +3 PA e +10 de Ataque por 3 turnos." },
+    ],
+    enablingHatIds: ["fedora-rasgado"],
     sourcePage: 5,
   },
 ];
@@ -210,7 +224,7 @@ export const companions: Companion[] = [
   },
   hero("bass", "Bass", "Bassariscus", "Ladino", "O primo mais velho de Pip que mora na cidade grande. Ele ensina malandragens que o interior não conhece.", 400, 50, 20, 30, 5,
     [ability("batedor-carteiras", "Batedor de Carteiras", "Causa 1x de dano físico e reduz a Defesa do alvo em 10 por 2 turnos."),
-    ability("bomba-fumaca", "Bomba de Fumaça", "Bass cura um Ladino aliado em 2x seu Ataque e o deixa Escondido por 2 turnos."),
+    ability("bomba-fumaca", "Bomba de Fumaça", "Bass cura um Ladino aliado em 1x seu Ataque e o deixa Escondido por 2 turnos."),
     ability("fuga-tatica", "Fuga Tática", "Bass passa o turno, permanece Escondido sem limite de duração e recebe +100% de Taxa Crítica por 2 turnos."),
     ability("trabalho-sombras", "Trabalho nas Sombras", "Sempre que um aliado ataca a partir do status Escondido, Bass realiza um ataque extra gratuito de 0.5x de dano físico no mesmo alvo.", "passive")], 11),
   hero("rei-rato", "O Rei Rato", "Rato", "Ladino", "Rezam as lendas sobre o senhor do submundo, que todos os animais de rua temem.", 800, 30, 10, 40, 3,
@@ -453,6 +467,8 @@ for (const companion of companions) {
 const pipPassiveDescriptions: Record<string, string> = {
   "imaginacao-fertil":
     "A classe de Pip, assim como suas habilidades e status, mudam de acordo com seu chapéu. Caso Pip não possua nenhum chapéu compatível com uma de suas fantasias, ele voltará para a variação Adventure.",
+  "saqueador-implacavel":
+    "Sempre que Pip derrotar um inimigo, recebe +3 PA e +10 de Ataque por 3 turnos.",
   "inventando-regras":
     "Causar um golpe crítico fará com que a próxima habilidade de Pip não possa errar e acerte um golpe crítico. Este efeito não pode ser ativado duas vezes seguidas.",
   "constante-ameaca":
@@ -502,7 +518,7 @@ export const weapons: Equipment[] = [
   weapon(14, "giz-cera", "O Giz de Cera Preto Inteiro", "Cajado do Eclipse Calcinado", { imagination: 22 }, "Passiva — Borrar a Realidade: aumenta em exatamente 1 rodada a duração de qualquer debuff aplicado por este usuário.", 3, 19, ["Mago", "Demônio"]),
   weapon(15, "engrenagem-dourada", "A Engrenagem Dourada", "Coração Mecânico do Cronometrista", { attack: 15, imagination: 15 }, "Passiva — Legado Engrenado: no início do combate, o usuário ganha permanentemente +1 de Velocidade até o fim da batalha.", 3, 19),
   weapon(16, "machado-desmatador", "Machado do Desmatador", "Ceifador das Madeiras Nobres", { attack: 30, imagination: 10 }, "Passiva — Corte Estratégico: dano físico reduz a Defesa do inimigo em 15% por 2 turnos, acumulável até 3 vezes. Com defesa reduzida em 30% ou mais, o ataque ignora 30% da defesa restante.", 4, 20, ["Guerreiro", "Aventureiro"], true),
-  weapon(17, "tridente-mare-lago", "A Vara de Pescar Infantil", "Tridente da Maré da Dama do Lago", { attack: 20, imagination: 20, defense: 10 }, "Passiva — Maré Contrária: para cada acúmulo de Prova, aumenta a Taxa Crítica do usuário em +3%, até +40%. Esta arma não é fonte de Prova e não inicia seus acúmulos por si só. Em Pip (Trash Knight), além disso, Golpe do vento cortante também concede +15 de Imaginação por 2 turnos; os efeitos se acumulam.", 4, 20, undefined, true),
+  weapon(17, "tridente-mare-lago", "A Vara de Pescar Infantil", "Tridente da Maré da Dama do Lago", { attack: 15, imagination: 15, defense: 15 }, "Passiva — Maré Contrária: para cada acúmulo de Prova, aumenta a Taxa Crítica do usuário em +3%, até +40%. Esta arma não é fonte de Prova e não inicia seus acúmulos por si só. Em Pip (Trash Knight), além disso, Golpe do vento cortante também concede +15 de Imaginação por 2 turnos; os efeitos se acumulam.", 4, 20, undefined, true),
 ];
 
 const hat = (
@@ -516,9 +532,10 @@ const hat = (
   sourcePage: number,
   enablesPipVariation?: string,
   bannedFromPvP = false,
+  restrictions?: Equipment["restrictions"],
 ): Equipment => ({
   id, number, name, mundaneName, kind: "hat", tier, stats, passiveOrActive,
-  enablesPipVariation, bannedFromPvP, sourcePage,
+  enablesPipVariation, bannedFromPvP, restrictions, sourcePage,
 });
 
 export const hats: Equipment[] = [
@@ -542,11 +559,16 @@ export const hats: Equipment[] = [
   hat(18, "cartola-magico", "A Cartola de Mágico de Feltro", "Tiara do Maestro do Caos", { hp: 140, defense: 15, speed: 2 }, "Passiva: em Pip, Melodia Criativa também concede +2 de Velocidade a toda a equipe por 2 turnos, e Absurdo de Alto causa uma segunda instância de dano em área igual a 5x sua Velocidade. Em outros Herois, a Taxa Crítica do usuário aumenta em 2% para cada ponto de Velocidade.", 3, 23, "pip-melodies"),
   hat(19, "coroa-fast-food", "A Coroa de Fast-Food Amassada", "Tiara do Falso Soberano", { hp: 200, defense: 10, speed: 1 }, "Passiva: em Pip, Arranhão Explorador tem 80% de chance de torná-lo Escondido; entrar em Escondido concede +10 PA e +100% de Taxa Crítica enquanto durar. Em outros heróis, uma vez por combate, dano letal deixa o portador com 1 HP e Escondido por 1 rodada.", 3, 23, "pip-adventure"),
   hat(20, "gorro-la", "O Gorro de Lã com Pompom", "Capuz do Guardião Invernal", { hp: 300, defense: 25 }, "Passiva: em Pip, utilizar Alta Proteção aumenta todo dano causado em 50% durante 3 turnos. Em outros heróis, ao fim da rodada, se o personagem passou o turno ou não realizou ação ofensiva, purifica um debuff negativo e recupera 8% da Vida máxima.", 3, 23, "pip-trash-knight"),
-  hat(21, "elmo-rei-castor", "Elmo do Rei Castor", "Coroa da Obra", { hp: 220, defense: 18, speed: 1 }, "Passiva — Domínio Florestal: no início do combate, o usuário ganha +20 Ataque e +20 Imaginação enquanto estiver acima de 50% de Vida.", 4, 24, "pip-adventure", true),
-  hat(22, "pele-besta", "Pele da Fera Imortal", "Manto da Fúria Primordial", { hp: 300, defense: 20 }, "Passiva — Sangue Primordial: o usuário ganha +15 Ataque permanente e +1 PA ao atingir oponente sangrando, acumulando até +60. Na Besta, remove o pulo de turno.", 4, 24, "pip-trash-knight", true),
-  hat(23, "capa-submundo", "Capa do Submundo", "Manto do Comandante de Esgotos", { hp: 180, defense: 12, speed: 2 }, "Passiva — Comando da Ralé: ao usar uma habilidade que não causa dano, como Bomba de Fumaça ou Camuflar, invoca um Rato Capanga até o fim do combate. Máximo de 2 ratos vivos.", 4, 24, "pip-fool", true),
-  hat(24, "olhos-serpente", "Olhos da Serpente", "Visor da Corrupção", { hp: 140, defense: 15, speed: 2 }, "Passiva — Marca da Perdição: começa o combate com Marca da Serpente (+20 Ataque e +20 Imaginação), que permanece até o portador receber cura ou ser atingido pelo Beijo de Judas da Serpente. Cada crítico concede 4 PA e reaplica a marca.", 4, 24, "pip-old-sage", true),
-  hat(25, "manto-arauto", "Manto do Arauto", "Vestimenta do Fim dos Tempos", { hp: 200, defense: 25 }, "Passiva — Destino Inexorável: conta como fonte da Prova compartilhada enquanto o portador estiver em campo. O portador ganha +5 Defesa por acúmulo de Prova, até +30.", 4, 25, "pip-adventure", true),
+  hat(21, "fedora-rasgado", "O Fedora Rasgado", "Fedora do Saqueador de Tumbas", { hp: 180, defense: 15, speed: 1 }, "Passiva: contra um oponente com a Vida cheia, ataques do portador causam +30 de dano que ignora a Defesa.", 3, 23, "pip-raider", false, ["Aventureiro"]),
+  hat(22, "trofeu-torneio", "O Troféu do Torneio de Combate", "Elmo do Troféu de Valhalla", { hp: 250, defense: 22 }, "Passiva: em Pip, acumula até 10 de Fúria: +1 ao receber dano, +5 quando um aliado é derrotado e +2 ao usar Golpe do vento cortante. Sequência de golpes sérios consome 5 de Fúria para dobrar o dano; Alta proteção consome 5 para curar 20% da Vida máxima. Em outros heróis, receber dano enquanto estiver sob Ameaça concede +30 de Ataque não acumulável por 1 turno.", 3, 23, "pip-trash-knight", false, ["Guerreiro"]),
+  hat(23, "mascara-caveira", "A Máscara de Caveira de Halloween", "Face do Executor", { hp: 120, defense: 12, speed: 2 }, "Passiva: em Pip, Roubo de táticas agora só funciona em oponentes, copia sua aparência e habilidades ativas até Pip receber dano direto; então ele volta à forma anterior, mantendo as passivas copiadas. Em outros heróis, quando um Ladino aliado entra em Escondido, o portador recebe +10 de Ataque por acúmulo, até +30, por 1 turno. Se o portador entrar em Escondido, esse bônus é removido.", 3, 23, "pip-fool", false, ["Ladino"]),
+  hat(24, "chapeu-fantasia", "O Chapéu Velho de Fantasia", "Chapéu de Veludo do Arquimago", { hp: 180, speed: 2 }, "Passiva: em Pip, Explosão Instável não o Atordoa ao falhar um crítico. Cada crítico gera 1 Calor, aumentando sua Taxa Crítica em 5% por acúmulo até 50%; ao chegar a 11 de Calor, Pip fica Atordoado por 3 turnos. Golpes não críticos reduzem Calor em 1 e passar o turno reduz em 2. Em outros heróis, com a Vida cheia, concede +30 de Imaginação.", 3, 23, "pip-old-sage", false, ["Mago"]),
+  hat(25, "chapeu-aniversario", "O Chapéu de Aniversário", "Gorro da Performance de Aniversário", { hp: 140, defense: 15, speed: 2 }, "Passiva: em Pip, cada ação de outro Bardo gera 1 Ritmo, até 10. Mudança de ritmo consome o Ritmo e reduz a Defesa dos oponentes em 3 por acúmulo, por 2 turnos, até -30. Em outros heróis, curar um aliado concede +2 de Velocidade por 1 turno, sem acumular.", 3, 23, "pip-melodies", false, ["Bardo"]),
+  hat(26, "elmo-rei-castor", "Elmo do Rei Castor", "Coroa da Obra", { hp: 220, defense: 18, speed: 1 }, "Passiva — Domínio Florestal: no início do combate, o usuário ganha +20 Ataque e +20 Imaginação enquanto estiver acima de 50% de Vida.", 4, 24, "pip-adventure", true),
+  hat(27, "pele-besta", "Pele da Fera Imortal", "Manto da Fúria Primordial", { hp: 300, defense: 20 }, "Passiva — Sangue Primordial: o usuário ganha +15 Ataque permanente e +1 PA ao atingir oponente sangrando, acumulando até +60. Na Besta, remove o pulo de turno.", 4, 24, "pip-trash-knight", true),
+  hat(28, "capa-submundo", "Capa do Submundo", "Manto do Comandante de Esgotos", { hp: 180, defense: 12, speed: 2 }, "Passiva — Comando da Ralé: ao usar uma habilidade que não causa dano, como Bomba de Fumaça ou Camuflar, invoca um Rato Capanga até o fim do combate. Máximo de 2 ratos vivos.", 4, 24, "pip-fool", true),
+  hat(29, "olhos-serpente", "Olhos da Serpente", "Visor da Corrupção", { hp: 140, defense: 15, speed: 2 }, "Passiva — Marca da Perdição: começa o combate com Marca da Serpente (+20 Ataque e +20 Imaginação), que permanece até o portador receber cura ou ser atingido pelo Beijo de Judas da Serpente. Cada crítico concede 4 PA e reaplica a marca.", 4, 24, "pip-old-sage", true),
+  hat(30, "manto-arauto", "Manto do Arauto", "Vestimenta do Fim dos Tempos", { hp: 200, defense: 25 }, "Passiva — Destino Inexorável: conta como fonte da Prova compartilhada enquanto o portador estiver em campo. O portador ganha +5 Defesa por acúmulo de Prova, até +30.", 4, 25, "pip-adventure", true),
 ];
 
 export const consumables: Consumable[] = [

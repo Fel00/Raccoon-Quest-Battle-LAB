@@ -65,6 +65,8 @@ const effectDescriptions: GuideEffect[] = [
   { kind: "plague", name: "Praga", description: "Começa no nível 1. Se o portador não passar, sobe até o nível 3; cada nível reduz atributos em 20%. Ao subir, pode infectar um aliado sem Praga, e cada cura recebida tem 50% de chance de removê-la." },
   { kind: "rules-of-pip", name: "Inventando regras", description: "Após um crítico de Pip, sua próxima habilidade ofensiva não pode errar e acerta um crítico; o efeito não pode ser ativado duas vezes seguidas." },
   { kind: "fury", name: "Fúria", description: "Recurso acumulável que concede +10 Ataque por acúmulo. O limite e as formas de ganho variam por personagem: Guerra acumula até 10 ao receber dano ou derrotas de Cavaleiros e pode gastar Fúria em suas habilidades; o Touro Furioso acumula até 26 ao receber dano e não a gasta." },
+  { kind: "heat", name: "Calor", description: "Recurso do Pip com o Chapéu Velho de Fantasia: cada acúmulo concede +5% de Taxa Crítica até 50%. Um 11º acúmulo Atordoa Pip por 3 turnos; críticos geram Calor, golpes não críticos removem 1 e passar o turno remove 2." },
+  { kind: "rhythm", name: "Ritmo", description: "Recurso do Pip com o Chapéu de Aniversário: cada ação de outro Bardo gera 1 Ritmo, até 10. Mudança de ritmo consome todo o Ritmo para reduzir a Defesa dos oponentes em 3 por acúmulo, por 2 turnos, até -30." },
 ];
 
 const sections: Array<{ id: GuideSection; label: string }> = [
@@ -99,6 +101,8 @@ const passiveEffectKinds = new Set<EffectKind>([
   "physical-reflection",
   "critical-immunity",
   "fury",
+  "heat",
+  "rhythm",
 ]);
 
 function matchesSearch(query: string, values: Array<string | number | undefined>): boolean {

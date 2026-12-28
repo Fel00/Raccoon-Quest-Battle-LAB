@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createBattle } from "../packages/combat-engine/src/index.js";
 
-function copyTargetPassives(targetClass: string, passives: string[]) {
+function copyTargetPassives(
+  targetClass: string,
+  passives: string[],
+  targetBorrowedPassives: string[] = [],
+) {
   const state = createBattle({
     seed: 1,
     combatants: [
@@ -36,6 +40,7 @@ function copyTargetPassives(targetClass: string, passives: string[]) {
       },
     ],
   });
+  state.combatants[1]!.borrowedPassives = targetBorrowedPassives;
   state.combatants[0]!.pa = 10;
   state.queue = ["pip"];
   state.queueIndex = 0;
@@ -58,5 +63,13 @@ describe("Pip Fool's Roubo de Táticas", () => {
 
   it("continues copying passives from non-Demon targets", () => {
     expect(copyTargetPassives("Bardo", ["inventando-regras"])).toEqual(["inventando-regras"]);
+  });
+
+  it("copies natural passives but excludes equipment and previously borrowed passives", () => {
+    expect(copyTargetPassives(
+      "Mago",
+      ["inventando-regras", "equipment-chapeu-fantasia"],
+      ["passiva-roubada", "equipment-galho-retorcido"],
+    )).toEqual(["inventando-regras"]);
   });
 });

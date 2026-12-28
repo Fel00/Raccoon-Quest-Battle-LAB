@@ -276,6 +276,7 @@ function horsemanIndex(combatant: CombatantState): number {
 }
 
 function furyLimit(combatant: CombatantState): number {
+  if (hasEquipment(combatant, "trofeu-torneio")) return 10;
   return hasPassive(combatant, "furia-incontida") ? 26 : 10;
 }
 
@@ -317,6 +318,148 @@ function changeFury(
     sourceId,
   });
   return delta;
+}
+
+function heatCount(combatant: CombatantState): number {
+  return Math.max(0, combatant.effects.find((effect) =>
+    effect.kind === "heat" && effect.sourceId === "equipment-chapeu-fantasia",
+  )?.amount ?? 0);
+}
+
+function changeHeat(state: BattleState, combatant: CombatantState, amount: number): void {
+  const current = combatant.effects.find((effect) =>
+    effect.kind === "heat" && effect.sourceId === "equipment-chapeu-fantasia",
+  );
+  const previous = heatCount(combatant);
+  const next = Math.min(11, Math.max(0, previous + amount));
+  if (next === previous) return;
+  if (next === 0) {
+    combatant.effects = combatant.effects.filter((effect) =>
+      !(effect.kind === "heat" && effect.sourceId === "equipment-chapeu-fantasia"),
+    );
+  } else if (current) {
+    current.amount = next;
+  } else {
+    combatant.effects.push({
+      id: `${combatant.id}-heat`,
+      kind: "heat",
+      amount: next,
+      sourceId: "equipment-chapeu-fantasia",
+    });
+  }
+  addEvent(state, next > previous ? "resource-gained" : "resource-spent", {
+    combatantId: combatant.id,
+    resource: "heat",
+    amount: Math.abs(next - previous),
+    total: next,
+    maximum: 11,
+    sourceId: "equipment-chapeu-fantasia",
+  });
+  if (previous < 11 && next === 11) {
+    const applied = applyEffect(
+      combatant,
+      { kind: "stun", turns: 3 },
+      state.round,
+      "equipment-chapeu-fantasia",
+      ++state.effectSequence,
+    );
+    if (applied) addEvent(state, "effect-applied", { targetId: combatant.id, effect: "stun" });
+    addEvent(state, "passive-triggered", {
+      combatantId: combatant.id,
+      passiveId: "equipment-chapeu-fantasia",
+    });
+  }
+}
+
+function rhythmCount(combatant: CombatantState): number {
+  return Math.max(0, combatant.effects.find((effect) =>
+    effect.kind === "rhythm" && effect.sourceId === "equipment-chapeu-aniversario",
+  )?.amount ?? 0);
+}
+
+function changeRhythm(state: BattleState, combatant: CombatantState, amount: number): void {
+  const current = combatant.effects.find((effect) =>
+    effect.kind === "rhythm" && effect.sourceId === "equipment-chapeu-aniversario",
+  );
+  const previous = rhythmCount(combatant);
+  const next = Math.min(10, Math.max(0, previous + amount));
+  if (next === previous) return;
+  if (next === 0) {
+    combatant.effects = combatant.effects.filter((effect) =>
+      !(effect.kind === "rhythm" && effect.sourceId === "equipment-chapeu-aniversario"),
+    );
+  } else if (current) {
+    current.amount = next;
+  } else {
+    combatant.effects.push({
+      id: `${combatant.id}-rhythm`,
+      kind: "rhythm",
+      amount: next,
+      sourceId: "equipment-chapeu-aniversario",
+    });
+  }
+  addEvent(state, next > previous ? "resource-gained" : "resource-spent", {
+    combatantId: combatant.id,
+    resource: "rhythm",
+    amount: Math.abs(next - previous),
+    total: next,
+    maximum: 10,
+    sourceId: "equipment-chapeu-aniversario",
+  });
+}
+
+function destroyRaiderTrap(state: BattleState, trap: CombatantState, reason: string): void {
+  if (!trap.alive) return;
+  trap.hp = 0;
+  trap.alive = false;
+  trap.pa = 0;
+  trap.defeatHandled = true;
+  addEvent(state, "combatant-expired", { combatantId: trap.id, reason });
+}
+
+function triggerRaiderTraps(
+  state: BattleState,
+  attacker: CombatantState,
+  attackedAlly: CombatantState,
+): void {
+  const traps = state.combatants.filter((combatant) =>
+    combatant.side === attackedAlly.side
+    && combatant.alive
+    && hasPassive(combatant, "raider-trap")
+    && combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  for (const trap of traps) {
+    const owner = state.combatants.find((combatant) => combatant.id === trap.summonOwnerId);
+    if (!owner) throw new Error(`Raider trap ${trap.id} has no Pip owner.`);
+    const damage = strikeDamage(stat(owner, "attack"), 1, stat(attacker, "defense"), false);
+    applyDefenses(state, attacker, damage);
+    addEvent(state, "damage", {
+      attackerId: trap.id,
+      targetId: attacker.id,
+      abilityId: "armadilha-ancestral",
+      amount: damage,
+      critical: false,
+      power: "physical",
+    });
+    const stunRoll = roll(state.rng, 0.5);
+    state.rng = stunRoll.state;
+    if (stunRoll.hit) {
+      const applied = applyEffect(
+        attacker,
+        { kind: "stun", turns: 1 },
+        state.round,
+        "armadilha-ancestral",
+        ++state.effectSequence,
+      );
+      if (applied) addEvent(state, "effect-applied", { targetId: attacker.id, effect: "stun" });
+    }
+    addEvent(state, "passive-triggered", {
+      combatantId: owner.id,
+      passiveId: "armadilha-ancestral",
+      targetId: attacker.id,
+    });
+    destroyRaiderTrap(state, trap, "trap-triggered");
+  }
 }
 
 function advanceHorsemenRotation(state: BattleState): void {
@@ -463,7 +606,7 @@ function replaceableSerpentMarks(state: BattleState): Array<{
 }
 
 function isPip(combatant: CombatantState): boolean {
-  return combatant.spriteId.startsWith("pip-");
+  return combatant.spriteId.startsWith("pip-") || combatant.pipDisguise !== undefined;
 }
 
 const proofPassiveIds = [
@@ -551,6 +694,13 @@ function removeKOs(
   state: BattleState,
   suppressedGuardianPassiveIds: Set<string> = new Set(),
 ): void {
+  for (const trap of state.combatants.filter((combatant) =>
+    combatant.alive
+    && hasPassive(combatant, "raider-trap")
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  )) {
+    destroyRaiderTrap(state, trap, "hidden-removed");
+  }
   const newlyDefeated: CombatantState[] = [];
   const pressagioDefeats = new Set<string>();
   for (const combatant of state.combatants) {
@@ -605,12 +755,45 @@ function removeKOs(
     const killerId = lastImpact?.type === "damage" && typeof lastImpact.attackerId === "string"
       ? lastImpact.attackerId
       : undefined;
+    const killer = killerId
+      ? state.combatants.find((combatant) => combatant.id === killerId)
+      : undefined;
+    if (killer
+      && killer.side !== defeated.side
+      && hasPassive(killer, "saqueador-implacavel")) {
+      killer.pa += 3;
+      const attackBonus = applyEffect(
+        killer,
+        { kind: "stat", stat: "attack", amount: 10, turns: 3 },
+        state.round,
+        "saqueador-implacavel",
+      );
+      addEvent(state, "pa-gained", {
+        targetId: killer.id,
+        amount: 3,
+        sourceId: "saqueador-implacavel",
+      });
+      if (attackBonus) addEvent(state, "effect-applied", { targetId: killer.id, effect: "stat" });
+      addEvent(state, "passive-triggered", {
+        combatantId: killer.id,
+        passiveId: "saqueador-implacavel",
+        targetId: defeated.id,
+      });
+    }
     addEvent(state, "combatant-defeated", {
       combatantId: defeated.id,
       ...(killerId ? { killerId } : {}),
     });
   }
   for (const defeated of newlyDefeated) {
+    for (const pip of state.combatants.filter((combatant) =>
+      alive(combatant)
+      && isPip(combatant)
+      && combatant.side === defeated.side
+      && hasEquipment(combatant, "trofeu-torneio"),
+    )) {
+      changeFury(state, pip, 5, "equipment-trofeu-torneio");
+    }
     if (horsemanIndex(defeated) >= 0) {
       for (const war of state.combatants.filter((combatant) =>
         alive(combatant)
@@ -1605,6 +1788,23 @@ function transformCombatant(state: BattleState, combatant: CombatantState): bool
   return true;
 }
 
+function restorePipDisguise(state: BattleState, combatant: CombatantState): void {
+  const disguise = combatant.pipDisguise;
+  if (!disguise) return;
+  combatant.name = disguise.name;
+  combatant.spriteId = disguise.spriteId;
+  combatant.spriteFolder = disguise.spriteFolder;
+  combatant.combatClass = disguise.combatClass;
+  combatant.abilities = disguise.abilities;
+  combatant.pipDisguise = undefined;
+  addEvent(state, "combatant-transformed", {
+    combatantId: combatant.id,
+    name: combatant.name,
+    combatClass: combatant.combatClass,
+  });
+  refreshClassSynergies(state);
+}
+
 function applyDefenses(state: BattleState, combatant: CombatantState, amount: number): number {
   if (amount > 0 && combatant.effects.some((effect) => effect.kind === "damage-immunity")) {
     return 0;
@@ -2091,6 +2291,28 @@ function applyEffect(
       return refreshed;
     }
   }
+  if (effect.kind === "stat"
+    && effect.stat === "defense"
+    && sourceId === "equipment-chapeu-aniversario") {
+    const index = combatant.effects.findIndex((current) =>
+      current.kind === "stat"
+      && current.stat === "defense"
+      && current.sourceId === sourceId,
+    );
+    if (index >= 0) {
+      const current = combatant.effects[index]!;
+      const refreshed: ActiveEffect = {
+        ...current,
+        amount: Math.max(-30, (current.amount ?? 0) + (effect.amount ?? 0)),
+        turnsLeft: effect.turns,
+        roundsLeft: effect.rounds,
+        sourceId,
+        sequence,
+      };
+      combatant.effects[index] = refreshed;
+      return refreshed;
+    }
+  }
   if (effect.kind === "malediction") {
     const index = combatant.effects.findIndex((current) =>
       current.kind === "malediction" && current.sourceId === sourceId,
@@ -2265,6 +2487,57 @@ function triggerPipCrownHidden(
   combatant: CombatantState,
   hidden: ActiveEffect,
 ): void {
+  if (!isPip(combatant) && hasEquipment(combatant, "mascara-caveira")) {
+    const hadAttackBonus = combatant.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "attack"
+      && effect.sourceId === "equipment-mascara-caveira",
+    );
+    combatant.effects = combatant.effects.filter((effect) =>
+      !(effect.kind === "stat"
+        && effect.stat === "attack"
+        && effect.sourceId === "equipment-mascara-caveira"),
+    );
+    if (hadAttackBonus) {
+      addEvent(state, "effect-ended", {
+        combatantId: combatant.id,
+        effect: "stat",
+      });
+    }
+  }
+  if (combatant.combatClass === "Ladino") {
+    for (const wearer of state.combatants.filter((candidate) =>
+      alive(candidate)
+      && candidate.side === combatant.side
+      && candidate.id !== combatant.id
+      && !isPip(candidate)
+      && hasEquipment(candidate, "mascara-caveira"),
+    )) {
+      const currentAttackBonus = wearer.effects.find((effect) =>
+        effect.kind === "stat"
+        && effect.stat === "attack"
+        && effect.sourceId === "equipment-mascara-caveira",
+      )?.amount ?? 0;
+      wearer.effects = wearer.effects.filter((effect) =>
+        !(effect.kind === "stat"
+          && effect.stat === "attack"
+          && effect.sourceId === "equipment-mascara-caveira"),
+      );
+      const attackBonus = applyEffect(
+        wearer,
+        { kind: "stat", stat: "attack", amount: Math.min(30, currentAttackBonus + 10), turns: 1 },
+        state.round,
+        "equipment-mascara-caveira",
+        ++state.effectSequence,
+      );
+      if (attackBonus) addEvent(state, "effect-applied", { targetId: wearer.id, effect: "stat" });
+      addEvent(state, "passive-triggered", {
+        combatantId: wearer.id,
+        passiveId: "equipment-mascara-caveira",
+        targetId: combatant.id,
+      });
+    }
+  }
   if (!isPip(combatant) || !hasEquipment(combatant, "coroa-fast-food")) return;
 
   combatant.pa += 10;
@@ -2478,6 +2751,12 @@ function applyAbilityEffect(
   sequence?: number,
   assignSequenceWhenApplied = false,
 ): ActiveEffect | null {
+  const effectSourceId = sourceId === "mudanca-ritmo"
+    && effect.kind === "stat"
+    && effect.stat === "defense"
+    && hasEquipment(actor, "chapeu-aniversario")
+    ? "equipment-chapeu-aniversario"
+    : sourceId;
   let shouldApply = true;
   if (effect.chance !== undefined) {
     const effectRoll = roll(state.rng, effect.chance);
@@ -2493,7 +2772,7 @@ function applyAbilityEffect(
       target,
       effect,
       state.round,
-      effect.kind === "death-omen" ? effect.sourceId ?? sourceId : sourceId,
+      effect.kind === "death-omen" ? effect.sourceId ?? effectSourceId : effectSourceId,
       sequence,
       actor.side,
       actor,
@@ -2506,8 +2785,8 @@ function applyAbilityEffect(
     effect.fallbackOnFailure,
     state.round,
     effect.fallbackOnFailure.kind === "death-omen"
-      ? effect.fallbackOnFailure.sourceId ?? sourceId
-      : sourceId,
+      ? effect.fallbackOnFailure.sourceId ?? effectSourceId
+      : effectSourceId,
     sequence,
     actor.side,
     actor,
@@ -2709,6 +2988,26 @@ function heal(
     critical,
     overflow,
   });
+  if (actual > 0
+    && healer.id !== combatant.id
+    && !isPip(healer)
+    && hasEquipment(healer, "chapeu-aniversario")) {
+    healer.effects = healer.effects.filter((effect) =>
+      effect.sourceId !== "equipment-chapeu-aniversario",
+    );
+    const speedBonus = applyEffect(
+      healer,
+      { kind: "stat", stat: "speed", amount: 2, turns: 1 },
+      state.round,
+      "equipment-chapeu-aniversario",
+      ++state.effectSequence,
+    );
+    if (speedBonus) addEvent(state, "effect-applied", { targetId: healer.id, effect: "stat" });
+    addEvent(state, "passive-triggered", {
+      combatantId: healer.id,
+      passiveId: "equipment-chapeu-aniversario",
+    });
+  }
   if (hasPassive(combatant, "tomar-consumir")) {
     combatant.effects = combatant.effects.filter((effect) => effect.kind !== "critical-immunity");
     const immunity = applyEffect(
@@ -3296,6 +3595,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       ability = { ...selectedAbility, summon: meloraSummonFor(state, actor) };
     }
     let furyToSpend = 0;
+    let rhythmToSpend = 0;
     if (selectedAbility.id === "golpe-furia") {
       if (furyCount(actor) < 2) throw new IllegalActionError("Golpe de Fúria requires at least 2 Fury.");
       furyToSpend = 2;
@@ -3303,6 +3603,54 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       furyToSpend = furyCount(actor);
       if (furyToSpend < 1) throw new IllegalActionError("Arte da Guerra requires Fury.");
       ability = { ...selectedAbility, multiplier: 0.4 * furyToSpend };
+    } else if (selectedAbility.id === "sequencia-golpes"
+      && isPip(actor)
+      && hasEquipment(actor, "trofeu-torneio")) {
+      if (furyCount(actor) < 5) throw new IllegalActionError("Pip needs at least 5 Fury for Sequência de golpes sérios.");
+      furyToSpend = 5;
+      ability = { ...selectedAbility, multiplier: (selectedAbility.multiplier ?? 1) * 2 };
+    } else if (selectedAbility.id === "alta-protecao"
+      && isPip(actor)
+      && hasEquipment(actor, "trofeu-torneio")) {
+      if (furyCount(actor) < 5) throw new IllegalActionError("Pip needs at least 5 Fury for Alta proteção.");
+      furyToSpend = 5;
+      ability = { ...selectedAbility, healFractionOfMaxHp: 0.2 };
+    }
+    if (selectedAbility.id === "tesouro-amaldicoado" && action.targetId) {
+      const target = getCombatant(state, action.targetId);
+      if (target.effects.some(isNegativeEffect)) {
+        ability = {
+          ...ability,
+          conditionalHit: { always: true, multiplier: 2, power: "imaginary" },
+        };
+      }
+    }
+    if (selectedAbility.id === "mudanca-ritmo"
+      && isPip(actor)
+      && hasEquipment(actor, "chapeu-aniversario")) {
+      rhythmToSpend = rhythmCount(actor);
+      if (rhythmToSpend > 0) {
+        ability = {
+          ...ability,
+          effects: [
+            ...(ability.effects ?? []),
+            { kind: "stat", stat: "defense", amount: -3 * rhythmToSpend, turns: 2 },
+          ],
+        };
+      }
+    }
+    if (selectedAbility.id === "explosao-instavel"
+      && isPip(actor)
+      && hasEquipment(actor, "chapeu-fantasia")) {
+      ability = { ...ability, onNonCriticalSelfEffects: [] };
+    }
+    if (ability.copyTargetPassives
+      && isPip(actor)
+      && hasEquipment(actor, "mascara-caveira")) {
+      if (!action.targetId) throw new IllegalActionError("Roubo de táticas requires an opponent.");
+      if (getCombatant(state, action.targetId).side === actor.side) {
+        throw new IllegalActionError("The Face of the Executor can only copy an opponent.");
+      }
     }
     let extraDemandHealing = false;
     let extraDemandSummonHealing = false;
@@ -3683,9 +4031,10 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       }
     }
     if (ability.copyTargetPassives && targets[0]) {
+      if (isPip(actor) && actor.pipDisguise) restorePipDisguise(state, actor);
       const targetPassives = targets[0].combatClass === "Demônio"
         ? []
-        : [...targets[0].passives, ...targets[0].borrowedPassives];
+        : targets[0].passives.filter((passiveId) => !passiveId.startsWith("equipment-"));
       actor.borrowedPassives = [...new Set(targetPassives)];
       if (actor.spriteId === "pip-fool"
         && ability.id === "roubo-taticas"
@@ -3708,6 +4057,32 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           preserveAbilities: true,
         };
         transformCombatant(state, actor);
+      }
+      if (isPip(actor) && hasEquipment(actor, "mascara-caveira")) {
+        actor.pipDisguise = {
+          name: actor.name,
+          spriteId: actor.spriteId,
+          spriteFolder: actor.spriteFolder,
+          combatClass: actor.combatClass,
+          abilities: actor.abilities,
+        };
+        const copiedAbilities = targets[0].abilities.filter((targetAbility) =>
+          !targetAbility.id.startsWith("equip-"),
+        );
+        const pipEquipmentAbilities = actor.abilities.filter((pipAbility) =>
+          pipAbility.id.startsWith("equip-"),
+        );
+        actor.name = targets[0].name;
+        actor.spriteId = targets[0].spriteId;
+        actor.spriteFolder = targets[0].spriteFolder;
+        actor.combatClass = targets[0].combatClass;
+        actor.abilities = [...copiedAbilities, ...pipEquipmentAbilities];
+        addEvent(state, "combatant-transformed", {
+          combatantId: actor.id,
+          name: actor.name,
+          combatClass: actor.combatClass,
+        });
+        refreshClassSynergies(state);
       }
       addEvent(state, "passives-copied", {
         combatantId: actor.id,
@@ -3941,6 +4316,9 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           if (isCritical && ability.criticalHealFractionOfMaxHp) {
             heal(state, actor, actor.maxHp * ability.criticalHealFractionOfMaxHp, actor);
           }
+          if (isPip(actor) && hasEquipment(actor, "chapeu-fantasia")) {
+            changeHeat(state, actor, isCritical ? 1 : -1);
+          }
           if (isCritical
             && hasEquipment(actor, "olhos-serpente")
             && actor.lastSerpentVisorPaGainAction !== state.actions.length) {
@@ -4070,6 +4448,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             && hasEquipment(actor, "chapeu-palha")) {
             damage += 30;
           }
+          if (target.side !== actor.side
+            && target.hp === target.maxHp
+            && hasEquipment(actor, "fedora-rasgado")) {
+            damage += 30;
+          }
           if (hitPower === "imaginary") {
             const barrier = target.effects.find((effect) => effect.kind === "imaginary-barrier");
             if (barrier) damage *= Math.max(0, 1 - (barrier.amount ?? 20) / 100);
@@ -4106,6 +4489,31 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           const targetHpBefore = target.hp;
           applyDefenses(state, target, damage);
           const damageReceived = targetHpBefore - target.hp;
+          if (damageReceived > 0
+            && isPip(target)
+            && hasEquipment(target, "trofeu-torneio")) {
+            changeFury(state, target, 1, "equipment-trofeu-torneio");
+          }
+          if (damageReceived > 0
+            && !isPip(target)
+            && hasEquipment(target, "trofeu-torneio")
+            && target.effects.some((effect) => effect.kind === "threat")) {
+            target.effects = target.effects.filter((effect) =>
+              effect.sourceId !== "equipment-trofeu-torneio",
+            );
+            const attackBonus = applyEffect(
+              target,
+              { kind: "stat", stat: "attack", amount: 30, turns: 1 },
+              state.round,
+              "equipment-trofeu-torneio",
+              ++state.effectSequence,
+            );
+            if (attackBonus) addEvent(state, "effect-applied", { targetId: target.id, effect: "stat" });
+            addEvent(state, "passive-triggered", {
+              combatantId: target.id,
+              passiveId: "equipment-trofeu-torneio",
+            });
+          }
           if (ability.id === "corte-lendario" && hit === 0) {
             changeFury(state, actor, 1, "corte-lendario");
           }
@@ -4340,6 +4748,14 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             critical: isCritical,
             power: hitPower,
           });
+          if (target.pipDisguise) restorePipDisguise(state, target);
+          if (target.passives.includes("raider-trap")
+            && actor.side !== target.side
+            && connected) {
+            destroyRaiderTrap(state, target, "directly-attacked");
+          } else if (actor.side !== target.side && connected) {
+            triggerRaiderTraps(state, actor, target);
+          }
           if (connected && target.side !== actor.side && target.alive) {
             const patriarch = state.combatants.find((combatant) =>
               combatant.side === actor.side
@@ -5038,6 +5454,18 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       });
     }
     if (furyToSpend > 0) changeFury(state, actor, -furyToSpend, ability.id);
+    if (rhythmToSpend > 0) {
+      changeRhythm(state, actor, -rhythmToSpend);
+      addEvent(state, "passive-triggered", {
+        combatantId: actor.id,
+        passiveId: "equipment-chapeu-aniversario",
+      });
+    }
+    if (selectedAbility.id === "golpe-vento"
+      && isPip(actor)
+      && hasEquipment(actor, "trofeu-torneio")) {
+      changeFury(state, actor, 2, "equipment-trofeu-torneio");
+    }
     if (ability.passTurn) {
       addEvent(state, "turn-passed", { combatantId: actor.id });
       onAllyPassed(state, actor);
@@ -5068,6 +5496,19 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       && actorStartedHidden
       && hasPassive(actor, "caca-ao-tesouro"));
   endOfActorAction(state, actor, effectsAtActionStart, preserveHidden);
+  if (passesTurn && isPip(actor) && hasEquipment(actor, "chapeu-fantasia")) {
+    changeHeat(state, actor, -2);
+  }
+  if (actor.combatClass === "Bardo") {
+    for (const pip of state.combatants.filter((combatant) =>
+      alive(combatant)
+      && combatant.id !== actor.id
+      && isPip(combatant)
+      && hasEquipment(combatant, "chapeu-aniversario"),
+    )) {
+      changeRhythm(state, pip, 1);
+    }
+  }
   if (action.kind === "ability" && actionAbility?.power) {
     const ratKing = state.combatants.find((combatant) =>
       combatant.side === actor.side

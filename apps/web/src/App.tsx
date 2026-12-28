@@ -185,6 +185,8 @@ const combatEffectNames: Record<string, string> = {
   "death-omen": "Presságio",
   plague: "Praga",
   fury: "Fúria",
+  heat: "Calor",
+  rhythm: "Ritmo",
   stat: "Alteração de atributo",
 };
 
@@ -356,6 +358,8 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     "death-omen": "Presságio",
     plague: "Praga",
     fury: "Fúria",
+    heat: "Calor",
+    rhythm: "Ritmo",
   };
   const abilityName = (id: unknown) => {
     const abilityId = String(id ?? "");
@@ -408,8 +412,13 @@ function describeBattleEvent(event: BattleState["events"][number]): { descriptio
     case "resource-gained":
     case "resource-spent": {
       const gained = event.type === "resource-gained";
-      const resource = event.resource === "fury" ? "Fúria" : String(event.resource ?? "recurso");
-      const total = event.resource === "fury"
+      const resourceNames: Record<string, string> = {
+        fury: "Fúria",
+        heat: "Calor",
+        rhythm: "Ritmo",
+      };
+      const resource = resourceNames[String(event.resource)] ?? String(event.resource ?? "recurso");
+      const total = event.total !== undefined
         ? ` (${String(event.total ?? 0)}/${String(event.maximum ?? 10)})`
         : "";
       return entry(`${gained ? "ganhou" : "gastou"} ${String(event.amount ?? 0)} ${resource}${total}.`, event.combatantId);
@@ -1334,7 +1343,9 @@ function CatalogPicker({
   const compatibleWithCharacter = (item: Equipment, member: TeamSelection["members"][number]) => {
     const character = teamMemberCharacter(member, picker.index);
     return (mode !== "pvp" || !item.bannedFromPvP)
-      && (!item.restrictions || Boolean(character && item.restrictions.includes(character.class)));
+      && ((pipSlot && item.kind === "hat")
+        || !item.restrictions
+        || Boolean(character && item.restrictions.includes(character.class)));
   };
   const normalizeMember = (member: TeamSelection["members"][number]) => ({
     ...member,
@@ -4465,6 +4476,8 @@ function CombatScreen({
       "death-omen": { icon: "☠", label: "Presságio" },
       plague: { icon: "🦋", label: "Praga" },
       fury: { icon: "🔥", label: "Fúria" },
+      heat: { icon: "🌡", label: "Calor" },
+      rhythm: { icon: "🎵", label: "Ritmo" },
       guard: { icon: "🛡", label: "Protegido" },
       "damage-immunity": { icon: "🛡", label: "Imune a dano" },
       corrosion: { icon: "🧪", label: "Corrosão" },
@@ -4638,6 +4651,12 @@ function CombatScreen({
           case "fury":
             detail = ` · ${effect.amount ?? 0}/${hasFuryIncontida ? 26 : 10} · +${10 * (effect.amount ?? 0)} ATQ`;
             break;
+          case "heat":
+            detail = ` · ${effect.amount ?? 0} · +${Math.min(10, effect.amount ?? 0) * 5}% CRIT`;
+            break;
+          case "rhythm":
+            detail = ` · ${effect.amount ?? 0}/10`;
+            break;
           case "corrosion":
             detail = ` ${effect.amount ?? -10} DEF`;
             break;
@@ -4695,6 +4714,10 @@ function CombatScreen({
               ? `🦋${effect.amount ?? 1}`
               : effect.kind === "fury"
                 ? `🔥${effect.amount ?? 0}`
+                : effect.kind === "heat"
+                  ? `🌡${effect.amount ?? 0}`
+                  : effect.kind === "rhythm"
+                    ? `🎵${effect.amount ?? 0}`
                 : effect.kind === "bleed"
                   ? (effect.amount ?? 0) >= 5 ? "🩸3" : (effect.amount ?? 0) >= 3 ? "🩸2" : "🩸"
                   : marker.icon;
@@ -5489,6 +5512,8 @@ function CombatScreen({
                       "death-omen": "Presságio",
                       plague: "Praga",
                       fury: "Fúria",
+                      heat: "Calor",
+                      rhythm: "Ritmo",
                       stat: "Alteração de atributo",
                     };
                     const effectDescriptions = [...(ability.effects ?? []), ...(ability.selfEffects ?? [])]
