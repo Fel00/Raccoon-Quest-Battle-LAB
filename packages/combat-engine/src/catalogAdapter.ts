@@ -544,7 +544,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "barreira-magica": {
     target: "allies",
-    effects: [{ kind: "imaginary-barrier", amount: 20, turns: 4 }],
+    effects: [{ kind: "imaginary-barrier", amount: 40, turns: 4 }],
   },
   "bomba-fumaca": {
     target: "ally",
@@ -666,8 +666,8 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     effects: [
       { kind: "malediction", amount: 40, rounds: 4 },
-      { kind: "healing-reduction", amount: 20, rounds: 4 },
-      { kind: "stat", stat: "attack", amount: -10, rounds: 4 },
+      { kind: "healing-reduction", amount: 50, rounds: 4 },
+      { kind: "stat", stat: "attack", amount: -30, rounds: 4 },
       { kind: "stat", stat: "precision", amount: -20, percentage: true, rounds: 4 },
     ],
   },

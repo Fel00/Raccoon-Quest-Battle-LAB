@@ -4669,6 +4669,8 @@ function CombatScreen({
             detail = ` -${effect.amount ?? 35}% Precisão`;
             break;
           case "imaginary-barrier":
+            detail = ` ${effect.amount ?? 40}%`;
+            break;
           case "next-damage-reduction":
             detail = ` ${effect.amount ?? 20}%`;
             break;

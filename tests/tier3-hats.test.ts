@@ -348,7 +348,12 @@ describe("class-specific Tier 3 passives", () => {
         selfEffects: [{ kind: "hidden", turns: 1 }],
       }],
     });
-    const hiddenRogues = ["hidden-rogue-1", "hidden-rogue-2", "hidden-rogue-3"].map((id) =>
+    const hiddenRogues = [
+      "hidden-rogue-1",
+      "hidden-rogue-2",
+      "hidden-rogue-3",
+      "hidden-rogue-4",
+    ].map((id) =>
       unit(id, "a", {
         combatClass: "Ladino",
         abilities: [{
@@ -360,7 +365,7 @@ describe("class-specific Tier 3 passives", () => {
       }),
     );
     const maskState = battle(wearer, ...hiddenRogues, unit("enemy", "b"));
-    for (const [index, rogue] of hiddenRogues.entries()) {
+    for (const [index, rogue] of hiddenRogues.slice(0, 3).entries()) {
       activate(maskState, rogue.id);
       applyAction(maskState, { combatantId: rogue.id, kind: "ability", abilityId: "hide" });
       expect(stat(maskState.combatants[0]!, "attack")).toBe(30 + (index + 1) * 10);
@@ -371,6 +376,14 @@ describe("class-specific Tier 3 passives", () => {
 
     activate(maskState, "mask-wearer");
     applyAction(maskState, { combatantId: "mask-wearer", kind: "ability", abilityId: "hide" });
+    expect(stat(maskState.combatants[0]!, "attack")).toBe(30);
+    expect(maskState.combatants[0]!.effects.some((effect) =>
+      effect.sourceId === "equipment-mascara-caveira",
+    )).toBe(false);
+
+    const hiddenAlly = hiddenRogues[3]!;
+    activate(maskState, hiddenAlly.id);
+    applyAction(maskState, { combatantId: hiddenAlly.id, kind: "ability", abilityId: "hide" });
     expect(stat(maskState.combatants[0]!, "attack")).toBe(30);
     expect(maskState.combatants[0]!.effects.some((effect) =>
       effect.sourceId === "equipment-mascara-caveira",

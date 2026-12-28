@@ -116,12 +116,19 @@ describe("game data catalog", () => {
     expect(weapons.find(({ id }) => id === "tridente-mare-lago")?.restrictions).toBeUndefined();
   });
 
-  it("groups the five new Tier 3 hats before Tier 4 and enables Raider of Tombs only with its Fedora", () => {
-    expect(hats.slice(20, 25).map(({ number, id, tier }) => ({ number, id, tier }))).toEqual([
-      { number: 21, id: "fedora-rasgado", tier: 3 },
-      { number: 22, id: "trofeu-torneio", tier: 3 },
+  it("orders Tier 3 hats by Pip variation and enables Raider of Tombs only with its Fedora", () => {
+    expect(hats.slice(13, 25).map(({ number, id, tier }) => ({ number, id, tier }))).toEqual([
+      { number: 14, id: "boina-vovo", tier: 3 },
+      { number: 15, id: "coroa-fast-food", tier: 3 },
+      { number: 16, id: "fedora-rasgado", tier: 3 },
+      { number: 17, id: "capacete-moto", tier: 3 },
+      { number: 18, id: "gorro-la", tier: 3 },
+      { number: 19, id: "trofeu-torneio", tier: 3 },
+      { number: 20, id: "armacao-abajur", tier: 3 },
+      { number: 21, id: "chapeu-fantasia", tier: 3 },
+      { number: 22, id: "mascara-gas", tier: 3 },
       { number: 23, id: "mascara-caveira", tier: 3 },
-      { number: 24, id: "chapeu-fantasia", tier: 3 },
+      { number: 24, id: "cartola-magico", tier: 3 },
       { number: 25, id: "chapeu-aniversario", tier: 3 },
     ]);
     expect(hats.slice(25).map(({ number, tier }) => ({ number, tier }))).toEqual([

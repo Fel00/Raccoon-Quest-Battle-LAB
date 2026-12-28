@@ -2131,7 +2131,7 @@ function applyInstabilityReaction(
         false,
       );
       const barrier = target.effects.find((effect) => effect.kind === "imaginary-barrier");
-      if (barrier) damage *= Math.max(0, 1 - (barrier.amount ?? 20) / 100);
+      if (barrier) damage *= Math.max(0, 1 - (barrier.amount ?? 40) / 100);
       applyDefenses(state, target, damage);
       addEvent(state, "damage", {
         attackerId: actor.id,
@@ -2510,6 +2510,7 @@ function triggerPipCrownHidden(
       alive(candidate)
       && candidate.side === combatant.side
       && candidate.id !== combatant.id
+      && !candidate.effects.some((effect) => effect.kind === "hidden")
       && !isPip(candidate)
       && hasEquipment(candidate, "mascara-caveira"),
     )) {
@@ -4455,7 +4456,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           }
           if (hitPower === "imaginary") {
             const barrier = target.effects.find((effect) => effect.kind === "imaginary-barrier");
-            if (barrier) damage *= Math.max(0, 1 - (barrier.amount ?? 20) / 100);
+            if (barrier) damage *= Math.max(0, 1 - (barrier.amount ?? 40) / 100);
           }
           if (hitPower === "physical" && hasPassive(target, "barreira-la")) {
             damage *= 0.8;

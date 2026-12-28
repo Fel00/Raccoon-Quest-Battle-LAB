@@ -2232,24 +2232,34 @@ describe("catalog combat ability mapping", () => {
     const player = state.combatants[0]!;
     const enemy = state.combatants[1]!;
     enemy.pa = 10;
+    state.queue = [enemy.id];
+    state.queueIndex = 0;
+    state.activeId = enemy.id;
 
     const curse = chooseEnemyAction(state, enemy);
     expect(curse).toMatchObject({ abilityId: "maldicao", targetId: player.id });
-    state.queue = [enemy.id];
-    state.activeId = enemy.id;
     applyAction(state, curse);
     expect(player.effects.some((effect) =>
-      effect.kind === "healing-reduction" && effect.amount === 20,
+      effect.kind === "healing-reduction" && effect.amount === 50,
+    )).toBe(true);
+    expect(player.effects.some((effect) =>
+      effect.kind === "stat" && effect.stat === "attack" && effect.amount === -30,
+    )).toBe(true);
+    expect(player.effects.some((effect) =>
+      effect.kind === "stat" && effect.stat === "precision" && effect.amount === -20,
     )).toBe(true);
 
     enemy.pa = 10;
     state.queue = [enemy.id];
+    state.queueIndex = 0;
     state.activeId = enemy.id;
     const barrier = chooseEnemyAction(state, enemy);
     expect(barrier).toMatchObject({ abilityId: "barreira-magica" });
     applyAction(state, barrier);
-    expect(enemy.effects.some((effect) => effect.kind === "imaginary-barrier")).toBe(true);
-    expect(state.combatants[2]!.effects.some((effect) => effect.kind === "imaginary-barrier")).toBe(true);
+    expect(enemy.effects.some((effect) => effect.kind === "imaginary-barrier" && effect.amount === 40)).toBe(true);
+    expect(state.combatants[2]!.effects.some((effect) =>
+      effect.kind === "imaginary-barrier" && effect.amount === 40,
+    )).toBe(true);
   });
 
   it("chooses a documented heal when the enemy is below its health threshold", () => {
