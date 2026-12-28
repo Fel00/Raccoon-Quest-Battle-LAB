@@ -2783,6 +2783,91 @@ function applyAbilityEffect(
   );
 }
 
+function applyConditionalAreaHit(
+  state: BattleState,
+  actor: CombatantState,
+  ability: AbilityDef,
+  areaHit: NonNullable<AbilityDef["conditionalAreaHit"]>,
+): void {
+  for (const target of targetCandidates(state, actor, "enemies")) {
+    const camouflagePenalty = target.effects
+      .filter((effect) => effect.kind === "camouflage")
+      .reduce((sum, effect) => sum + (effect.amount ?? 0), 0);
+    const dancePenalty = hasPassive(target, "dancinha") ? 20 : 0;
+    const precision = Math.max(
+      0,
+      precisionForHit(actor, ability.precisionDelta === undefined ? {} : { delta: ability.precisionDelta })
+        - camouflagePenalty - dancePenalty,
+    );
+    const accuracy = roll(state.rng, precision / 100);
+    state.rng = accuracy.state;
+    if (!accuracy.hit) {
+      addEvent(state, "attack-missed", {
+        attackerId: actor.id,
+        targetId: target.id,
+        abilityId: ability.id,
+      });
+      continue;
+    }
+
+    const evasionChance = Math.max(
+      hasPassive(target, "instinto-felino") ? 0.2 : 0,
+      hasPassive(target, "siege-serpent-evasion") ? 0.1 : 0,
+      ...target.effects
+        .filter((effect) => effect.kind === "evasion")
+        .map((effect) => (effect.amount ?? 0) / 100),
+      hasEquipment(target, "lenco-pescoco") ? 0.4 : 0,
+    );
+    if (evasionChance > 0) {
+      const evasion = roll(state.rng, evasionChance);
+      state.rng = evasion.state;
+      if (evasion.hit) {
+        addEvent(state, "attack-missed", {
+          attackerId: actor.id,
+          targetId: target.id,
+          abilityId: ability.id,
+        });
+        markAttackerAfterSerpentEvasion(state, target, actor);
+        continue;
+      }
+    }
+
+    const alchemyBonus = hasPassive(actor, "alquimia-avancada")
+      ? (target.effects.some((effect) => effect.kind === "corrosion") ? 20 : 0)
+      + (target.effects.some((effect) => effect.kind === "instability") ? 20 : 0)
+      : 0;
+    const criticalRoll = roll(
+      state.rng,
+      Math.min(100, Math.max(0, critForHit(actor, (ability.critBonus ?? 0) + alchemyBonus))) / 100,
+    );
+    state.rng = criticalRoll.state;
+    const critical = !target.effects.some((effect) => effect.kind === "critical-immunity") && criticalRoll.hit;
+    const power = fieldStat(state, actor, areaHit.power === "physical" ? "attack" : "imagination");
+    const defense = target.effects.some((effect) => effect.kind === "imagination-defense")
+      ? fieldStat(state, target, "imagination") + fieldStat(state, target, "defense")
+      : fieldStat(state, target, "defense");
+    let damage = strikeDamage(power, areaHit.multiplier, defense, critical, ability.defenseReduction);
+    if (critical) damage += ability.critDamageBonus ?? 0;
+    if (areaHit.power === "imaginary") {
+      const barrier = target.effects.find((effect) => effect.kind === "imaginary-barrier");
+      if (barrier) damage *= Math.max(0, 1 - (barrier.amount ?? 40) / 100);
+      if (serpentNullifiesImaginaryDamage(actor, target, areaHit.power)) damage = 0;
+    }
+    if (areaHit.power === "physical" && hasPassive(target, "barreira-la")) damage *= 0.8;
+    if (areaHit.power === "physical" && hasPassive(target, "pele-grossa-crocodilo")) damage *= 0.8;
+    const hpBefore = target.hp;
+    applyDefenses(state, target, damage);
+    addEvent(state, "damage", {
+      attackerId: actor.id,
+      targetId: target.id,
+      abilityId: ability.id,
+      amount: hpBefore - target.hp,
+      critical,
+      power: areaHit.power,
+    });
+  }
+}
+
 function targetCandidates(state: BattleState, actor: CombatantState, target: AbilityDef["target"]): CombatantState[] {
   if (target === "enemy" || target === "enemies") {
     return state.combatants.filter((candidate) =>
@@ -4300,6 +4385,17 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
               sourceId: ability.id,
             });
           }
+          if (!conditionalPAGained
+            && ability.conditionalPAGain
+            && target.effects.some((effect) => effect.kind === ability.conditionalPAGain?.targetEffect)) {
+            actor.pa += ability.conditionalPAGain.amount;
+            conditionalPAGained = true;
+            addEvent(state, "pa-gained", {
+              targetId: actor.id,
+              amount: ability.conditionalPAGain.amount,
+              sourceId: ability.id,
+            });
+          }
           const alchemyBonus = hasPassive(actor, "alquimia-avancada")
             ? (target.effects.some((effect) => effect.kind === "corrosion") ? 20 : 0)
             + (target.effects.some((effect) => effect.kind === "instability") ? 20 : 0)
@@ -4452,7 +4548,6 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             )
           ) * (ability.power === "imaginary" && hasEquipment(actor, "galho-retorcido") ? 1.1 : 1)
             * (actor.proofDamageUnlocked && hasPassive(actor, "provacao-menor") ? 3 : 1)
-            * (hasPassive(actor, "furia-cao") && target.effects.some((effect) => effect.kind === "bleed") ? 2 : 1)
             * (actorStartedHidden && hasPassive(actor, "ataque-surpresa") ? 1.5 : 1)
             * (hasPassive(actor, "predador-roedores")
               && (target.combatClass === "Aventureiro" || target.combatClass === "Ladino") ? 1.5 : 1)
@@ -4983,6 +5078,17 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
           for (const effect of effects) {
             const applied = applyAbilityEffect(state, actor, target, effect, ability.id);
             if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
+          }
+          if (connected
+            && ability.conditionalAreaHit
+            && target.effects.some((effect) => effect.kind === ability.conditionalAreaHit?.targetEffect)) {
+            if (target.alive) {
+              for (const effect of ability.conditionalAreaHit.effects ?? []) {
+                const applied = applyAbilityEffect(state, actor, target, effect, ability.id);
+                if (applied) addEvent(state, "effect-applied", { targetId: target.id, effect: applied.kind });
+              }
+            }
+            applyConditionalAreaHit(state, actor, ability, ability.conditionalAreaHit);
           }
           if (ability.id === "grito-vazio") {
             const removedBonuses = target.effects.filter((effect) =>

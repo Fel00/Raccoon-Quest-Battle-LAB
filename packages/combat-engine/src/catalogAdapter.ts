@@ -942,24 +942,42 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     multiplier: 1,
-    effects: [{ kind: "bleed", chance: 0.5, turns: 2 }],
+    effects: [{ kind: "bleed", chance: 0.5, turns: 1 }],
   },
   "mordida-profunda-marcado": {
     target: "enemy",
     power: "physical",
     multiplier: 1,
-    effects: [{ kind: "bleed", chance: 0.5, turns: 2 }],
+    effects: [{ kind: "bleed", chance: 0.5, turns: 1 }],
   },
   "chute-duplo": {
     target: "enemy",
     power: "physical",
-    multiplier: 0.8,
+    multiplier: 0.5,
+    hits: 2,
+  },
+  "chute-duplo-marcado": {
+    target: "enemy",
+    power: "physical",
+    multiplier: 0.5,
+    hits: 2,
   },
   "girassol-furia": {
     target: "enemies",
-    power: "imaginary",
+    power: "physical",
     multiplier: 0.5,
     precisionDelta: -10,
+  },
+  "assumir-ameaca-cao": {
+    target: "self",
+    selfDamageFraction: 0.25,
+    selfEffects: [{ kind: "threat", turns: 3 }],
+  },
+  "furia-desesperada-cao": {
+    target: "self",
+    selfDamageFraction: 0.25,
+    selfEffects: [{ kind: "stat", stat: "attack", amount: 20, turns: 3 }],
+    cooldownRounds: 3,
   },
   repeticao: { target: "enemy", copyLastAbility: true },
   "grito-ensurdecedor": {
@@ -1039,10 +1057,10 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     effects: [{ kind: "corrosion", turns: 3 }],
   },
   "neblina-toxica": {
-    target: "enemies",
+    target: "enemy",
     power: "imaginary",
-    multiplier: 0.3,
-    conditionalMultiplier: { targetEffect: "corrosion", amount: 0.3 },
+    multiplier: 1,
+    conditionalPAGain: { targetEffect: "corrosion", amount: 8 },
   },
   "catalisador-coelho": {
     target: "enemy",
@@ -1052,11 +1070,12 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "imaginary",
     multiplier: 1,
-    conditionalEffects: {
+    conditionalAreaHit: {
       targetEffect: "instability",
+      power: "imaginary",
+      multiplier: 0.5,
       effects: [
         { kind: "stun", turns: 1 },
-        { kind: "stat", stat: "defense", amount: -20, turns: 1 },
       ],
     },
   },

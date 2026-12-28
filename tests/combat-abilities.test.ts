@@ -3150,6 +3150,7 @@ describe("catalog combat ability mapping", () => {
     const hero = state.combatants[0]!;
     const enemy = state.combatants[1]!;
     enemy.pa = 100;
+    state.activeId = enemy.id;
 
     expect(chooseEnemyAction(state, enemy)).toMatchObject({
       abilityId: "frasco-solvente",
@@ -3157,12 +3158,14 @@ describe("catalog combat ability mapping", () => {
     });
 
     hero.effects.push({ id: "corrosion", kind: "corrosion" });
+    state.activeId = enemy.id;
     expect(chooseEnemyAction(state, enemy)).toMatchObject({
       abilityId: "catalisador-instavel",
       targetId: hero.id,
     });
 
     hero.effects.push({ id: "instability", kind: "instability" });
+    state.activeId = enemy.id;
     expect(chooseEnemyAction(state, enemy)).toMatchObject({
       abilityId: "reacao-explosiva",
       targetId: hero.id,
@@ -3219,23 +3222,280 @@ describe("catalog combat ability mapping", () => {
     unstableRabbit.pa = 100;
     allySkunk.pa = 100;
 
+    state.activeId = unstableRabbit.id;
     expect(chooseEnemyAction(state, unstableRabbit)).toMatchObject({
       abilityId: "catalisador-coelho",
       targetId: hero.id,
     });
     hero.effects.push({ id: "instability", kind: "instability" });
+    state.activeId = unstableRabbit.id;
     expect(chooseEnemyAction(state, unstableRabbit)).toMatchObject({
       abilityId: "reacao-coelho",
       targetId: hero.id,
     });
+    state.activeId = allySkunk.id;
     expect(chooseEnemyAction(state, allySkunk)).toMatchObject({
       abilityId: "frasco-gamba",
       targetId: hero.id,
     });
     hero.effects.push({ id: "corrosion", kind: "corrosion" });
+    state.activeId = allySkunk.id;
     expect(chooseEnemyAction(state, allySkunk)).toMatchObject({
       abilityId: "neblina-toxica",
+      targetId: hero.id,
     });
+  });
+
+  it("maps the requested Misty Skunk, rabbit, and dog abilities", () => {
+    const ability = (enemyId: string, abilityId: string) => {
+      const enemy = enemies.find((entry) => entry.id === enemyId)!;
+      return toCombatAbility(enemy.abilities.find((entry) => entry.id === abilityId)!);
+    };
+
+    expect(enemies.find((entry) => entry.id === "gamba-nebuloso")?.abilities)
+      .toContainEqual(expect.objectContaining({ id: "alquimia-avancada", kind: "passive" }));
+    expect(ability("gamba-nebuloso", "neblina-toxica")).toMatchObject({
+      target: "enemy",
+      power: "imaginary",
+      multiplier: 1,
+      conditionalPAGain: { targetEffect: "corrosion", amount: 8 },
+    });
+    expect(ability("coelho-instavel", "reacao-coelho")).toMatchObject({
+      multiplier: 1,
+      conditionalAreaHit: {
+        targetEffect: "instability",
+        power: "imaginary",
+        multiplier: 0.5,
+        effects: [{ kind: "stun", turns: 1 }],
+      },
+    });
+    expect(ability("coelho-domestico", "chute-duplo")).toMatchObject({
+      power: "physical",
+      multiplier: 0.5,
+      hits: 2,
+    });
+    expect(ability("coelho-marcado", "chute-duplo-marcado")).toMatchObject({
+      power: "physical",
+      multiplier: 0.5,
+      hits: 2,
+    });
+    expect(ability("coelho-domestico", "girassol-furia")).toMatchObject({
+      target: "enemies",
+      power: "physical",
+      multiplier: 0.5,
+      precisionDelta: -10,
+    });
+    expect(ability("cao-raivoso", "mordida-profunda-cao")).toMatchObject({
+      effects: [{ kind: "bleed", chance: 0.5, turns: 1 }],
+    });
+    expect(ability("cao-marcado", "mordida-profunda-marcado")).toMatchObject({
+      effects: [{ kind: "bleed", chance: 0.5, turns: 1 }],
+    });
+    expect(enemies.find((entry) => entry.id === "cao-raivoso")?.abilities)
+      .not.toContainEqual(expect.objectContaining({ id: "furia-cao", kind: "passive" }));
+    expect(ability("cao-marcado", "assumir-ameaca-cao")).toMatchObject({
+      target: "self",
+      selfDamageFraction: 0.25,
+      selfEffects: [{ kind: "threat", turns: 3 }],
+    });
+    expect(ability("cao-raivoso", "furia-desesperada-cao")).toMatchObject({
+      target: "self",
+      selfDamageFraction: 0.25,
+      selfEffects: [{ kind: "stat", stat: "attack", amount: 20, turns: 3 }],
+    });
+  });
+
+  it("chooses the Domestic Rabbit's area attack when it can hit several opponents", () => {
+    const rabbit = enemies.find((entry) => entry.id === "coelho-domestico")!;
+    const abilities = rabbit.abilities.flatMap((entry) => {
+      const mapped = toCombatAbility(entry);
+      return mapped ? [mapped] : [];
+    });
+    const state = createBattle({
+      seed: 11,
+      combatants: [
+        { id: "hero-1", side: "a", maxHp: 1000, attack: 10, imagination: 10, defense: 0, speed: 1 },
+        { id: "hero-2", side: "a", maxHp: 1000, attack: 10, imagination: 10, defense: 0, speed: 1 },
+        { id: "hero-3", side: "a", maxHp: 1000, attack: 10, imagination: 10, defense: 0, speed: 1 },
+        {
+          id: rabbit.id,
+          side: "b",
+          maxHp: rabbit.stats.hp,
+          attack: rabbit.stats.attack,
+          imagination: rabbit.stats.imagination,
+          defense: rabbit.stats.defense,
+          speed: rabbit.stats.speed,
+          abilities,
+        },
+      ],
+    });
+    const actor = state.combatants[3]!;
+    actor.pa = 100;
+    state.activeId = actor.id;
+
+    expect(chooseEnemyAction(state, actor).abilityId).toBe("girassol-furia");
+  });
+
+  it("grants the Misty Skunk PA on a corroded hit and lets the Unstable Rabbit explode in area", () => {
+    const mistySkunk = enemies.find((entry) => entry.id === "gamba-nebuloso")!;
+    const skunkAbilities = mistySkunk.abilities.flatMap((entry) => {
+      const mapped = toCombatAbility(entry);
+      return mapped ? [mapped] : [];
+    });
+    const skunkState = createBattle({
+      seed: 3,
+      combatants: [
+        { id: "hero", side: "a", maxHp: 1000, attack: 10, imagination: 10, defense: 0, speed: 1 },
+        {
+          id: mistySkunk.id,
+          side: "b",
+          maxHp: mistySkunk.stats.hp,
+          attack: mistySkunk.stats.attack,
+          imagination: mistySkunk.stats.imagination,
+          defense: mistySkunk.stats.defense,
+          speed: mistySkunk.stats.speed,
+          precision: 100,
+          critRate: 0,
+          abilities: skunkAbilities,
+          passives: mistySkunk.abilities
+            .filter((entry) => entry.kind === "passive")
+            .map((entry) => entry.id),
+        },
+      ],
+    });
+    startRound(skunkState);
+    const skunk = skunkState.combatants[1]!;
+    skunk.pa = 20;
+    skunkState.queue = [skunk.id];
+    skunkState.queueIndex = 0;
+    skunkState.activeId = skunk.id;
+    skunkState.combatants[0]!.effects.push({ id: "corrosion", kind: "corrosion" });
+    applyAction(skunkState, {
+      combatantId: skunk.id,
+      kind: "ability",
+      abilityId: "neblina-toxica",
+      targetId: "hero",
+    });
+    expect(skunk.pa).toBe(18);
+    expect(skunkState.events.filter((event) =>
+      event.type === "pa-gained" && event.sourceId === "neblina-toxica",
+    )).toHaveLength(1);
+
+    const unstableRabbit = enemies.find((entry) => entry.id === "coelho-instavel")!;
+    const rabbitAbilities = unstableRabbit.abilities.flatMap((entry) => {
+      const mapped = toCombatAbility(entry);
+      return mapped ? [mapped] : [];
+    });
+    const rabbitState = createBattle({
+      seed: 5,
+      combatants: [
+        { id: "marked", side: "a", maxHp: 1000, attack: 10, imagination: 10, defense: 0, speed: 1 },
+        { id: "other", side: "a", maxHp: 1000, attack: 10, imagination: 10, defense: 0, speed: 1 },
+        {
+          id: unstableRabbit.id,
+          side: "b",
+          maxHp: unstableRabbit.stats.hp,
+          attack: unstableRabbit.stats.attack,
+          imagination: unstableRabbit.stats.imagination,
+          defense: unstableRabbit.stats.defense,
+          speed: unstableRabbit.stats.speed,
+          precision: 100,
+          critRate: 0,
+          abilities: rabbitAbilities,
+        },
+      ],
+    });
+    startRound(rabbitState);
+    const rabbit = rabbitState.combatants[2]!;
+    rabbit.pa = 10;
+    rabbitState.queue = [rabbit.id];
+    rabbitState.queueIndex = 0;
+    rabbitState.activeId = rabbit.id;
+    rabbitState.combatants[0]!.effects.push({ id: "instability", kind: "instability" });
+    applyAction(rabbitState, {
+      combatantId: rabbit.id,
+      kind: "ability",
+      abilityId: "reacao-coelho",
+      targetId: "marked",
+    });
+    expect(rabbitState.events.filter((event) =>
+      event.type === "damage" && event.abilityId === "reacao-coelho",
+    )).toHaveLength(3);
+    expect(rabbitState.combatants[0]!.effects).toContainEqual(
+      expect.objectContaining({ kind: "stun" }),
+    );
+    expect(rabbitState.combatants[1]!.hp).toBeLessThan(rabbitState.combatants[1]!.maxHp);
+    expect(rabbitState.combatants[1]!.effects).not.toContainEqual(
+      expect.objectContaining({ kind: "stun" }),
+    );
+  });
+
+  it("uses each marked dog's HP-cost skill only when strategically useful", () => {
+    const runDog = (dogId: string) => {
+      const dog = enemies.find((entry) => entry.id === dogId)!;
+      const abilities = dog.abilities.flatMap((entry) => {
+        const mapped = toCombatAbility(entry);
+        return mapped ? [mapped] : [];
+      });
+      const state = createBattle({
+        seed: 7,
+        combatants: [
+          { id: "hero", side: "a", maxHp: 1000, attack: 10, imagination: 10, defense: 0, speed: 1 },
+          {
+            id: dog.id,
+            side: "b",
+            maxHp: dog.stats.hp,
+            attack: dog.stats.attack,
+            imagination: dog.stats.imagination,
+            defense: dog.stats.defense,
+            speed: dog.stats.speed,
+            abilities,
+            passives: dog.abilities
+              .filter((entry) => entry.kind === "passive")
+              .map((entry) => entry.id),
+          },
+        ],
+      });
+      startRound(state);
+      const actor = state.combatants[1]!;
+      actor.pa = 100;
+      state.queue = [actor.id];
+      state.queueIndex = 0;
+      state.activeId = actor.id;
+      return { state, actor };
+    };
+
+    const { state: markedState, actor: markedDog } = runDog("cao-marcado");
+    expect(chooseEnemyAction(markedState, markedDog).abilityId).toBe("assumir-ameaca-cao");
+    applyAction(markedState, {
+      combatantId: markedDog.id,
+      kind: "ability",
+      abilityId: "assumir-ameaca-cao",
+      targetId: markedDog.id,
+    });
+    expect(markedDog.hp).toBe(markedDog.maxHp * 0.75);
+    expect(markedDog.effects).toContainEqual(expect.objectContaining({ kind: "threat", turnsLeft: 3 }));
+    markedDog.pa = 100;
+    markedState.queue = [markedDog.id];
+    markedState.queueIndex = 0;
+    markedState.activeId = markedDog.id;
+    expect(chooseEnemyAction(markedState, markedDog).abilityId).toBe("mordida-profunda-marcado");
+
+    const { state: rabidState, actor: rabidDog } = runDog("cao-raivoso");
+    expect(chooseEnemyAction(rabidState, rabidDog).abilityId).toBe("furia-desesperada-cao");
+    applyAction(rabidState, {
+      combatantId: rabidDog.id,
+      kind: "ability",
+      abilityId: "furia-desesperada-cao",
+      targetId: rabidDog.id,
+    });
+    expect(rabidDog.hp).toBe(rabidDog.maxHp * 0.75);
+    expect(stat(rabidDog, "attack")).toBe(rabidDog.base.attack + 20);
+    rabidDog.pa = 100;
+    rabidState.queue = [rabidDog.id];
+    rabidState.queueIndex = 0;
+    rabidState.activeId = rabidDog.id;
+    expect(chooseEnemyAction(rabidState, rabidDog).abilityId).toBe("mordida-profunda-cao");
   });
 
   it("makes the Patriarch rebuild its barricade before choosing a damage attack", () => {

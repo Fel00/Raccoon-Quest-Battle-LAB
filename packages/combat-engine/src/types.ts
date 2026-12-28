@@ -1,5 +1,5 @@
 /** Versão do motor. Muda quando a resolução de uma regra muda. */
-export const ENGINE_VERSION = "0.2.4";
+export const ENGINE_VERSION = "0.2.5";
 
 /** Conjunto de decisões do registro usadas por este motor. */
 export const RULES_VERSION = "2026-12-28";
@@ -103,6 +103,13 @@ export interface AbilityDef {
   selfEffects?: EffectDef[];
   conditionalMultiplier?: { actorEffect?: EffectKind; targetEffect?: EffectKind; amount: number };
   conditionalEffects?: { targetEffect: EffectKind; effects: EffectDef[] };
+  conditionalPAGain?: { targetEffect: EffectKind; amount: number };
+  conditionalAreaHit?: {
+    targetEffect: EffectKind;
+    multiplier: number;
+    power: "physical" | "imaginary";
+    effects?: EffectDef[];
+  };
   classConditionalEffects?: { targetClass: string; effects: EffectDef[] };
   conditionalHit?: {
     always?: boolean;

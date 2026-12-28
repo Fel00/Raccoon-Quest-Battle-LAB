@@ -395,7 +395,7 @@ function chooseAlchemyCombo(state: BattleState, enemy: CombatantState): PlayerAc
 
   const corroded = opponents.filter((target) => hasEffect(target, "corrosion"));
   if (corroded.length > 0) {
-    const action = use("neblina-toxica");
+    const action = use("neblina-toxica", choose(corroded));
     if (action) return action;
   }
   const uncorroded = opponents.filter((target) => !hasEffect(target, "corrosion"));
@@ -554,6 +554,40 @@ function chooseGuardDogCombo(state: BattleState, enemy: CombatantState): PlayerA
       && !combatant.effects.some((effect) => effect.kind === "hidden"),
     ))
     : enemy;
+  const action = actionFor(enemy, ability, target);
+  return isLegalAction(state, action) ? action : null;
+}
+
+function chooseCanineAction(state: BattleState, enemy: CombatantState): PlayerAction | null {
+  const isMarkedDog = enemy.spriteId === "cao-marcado";
+  const isRabidDog = enemy.spriteId === "cao-raivoso";
+  if (!isMarkedDog && !isRabidDog) return null;
+
+  const abilityId = isMarkedDog
+    ? enemy.effects.some((effect) => effect.kind === "threat")
+      || enemy.hp <= enemy.maxHp * 0.25
+      ? "mordida-profunda-marcado"
+      : "assumir-ameaca-cao"
+    : enemy.effects.some((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "attack"
+      && effect.sourceId === "furia-desesperada-cao",
+    ) || enemy.hp <= enemy.maxHp * 0.25
+      ? "mordida-profunda-cao"
+      : "furia-desesperada-cao";
+  const ability = enemy.abilities.find((candidate) => candidate.id === abilityId);
+  if (!ability) return null;
+
+  const opponents = state.combatants.filter((combatant) =>
+    combatant.side !== enemy.side
+    && combatant.alive
+    && combatant.hp > 0
+    && !combatant.effects.some((effect) => effect.kind === "hidden"),
+  );
+  const threatened = opponents.filter((combatant) =>
+    combatant.effects.some((effect) => effect.kind === "threat"),
+  );
+  const target = pickTarget(state, enemy, threatened.length > 0 ? threatened : opponents);
   const action = actionFor(enemy, ability, target);
   return isLegalAction(state, action) ? action : null;
 }
@@ -1335,6 +1369,8 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
   if (pigFamilyAction) return pigFamilyAction;
   const guardDogAction = chooseGuardDogCombo(state, enemy);
   if (guardDogAction) return guardDogAction;
+  const canineAction = chooseCanineAction(state, enemy);
+  if (canineAction) return canineAction;
   const rufusAction = chooseRufusSupport(state, enemy);
   if (rufusAction) return rufusAction;
   const chirpAction = chooseChirpSupport(state, enemy);
@@ -1489,6 +1525,7 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
     let score = power && multiplier
       ? multiplier * (power === "physical" ? stat(enemy, "attack") : stat(enemy, "imagination"))
       : 0;
+    if (ability.hits && power && multiplier) score *= ability.hits;
     if (ability.target === "enemies") score *= Math.max(targets.length, 1);
     if (ability.heal || ability.healFractionOfMaxHp) {
       const owner = enemy.summonOwnerId
