@@ -1,5 +1,5 @@
 /** Versão do motor. Muda quando a resolução de uma regra muda. */
-export const ENGINE_VERSION = "0.2.5";
+export const ENGINE_VERSION = "0.2.6";
 
 /** Conjunto de decisões do registro usadas por este motor. */
 export const RULES_VERSION = "2026-12-28";
@@ -177,6 +177,7 @@ export interface AbilityDef {
     maxAlivePerTemplate?: number;
     summonEachTemplate?: boolean;
     teamMaxAlive?: number;
+    defenseOwnerStat?: StatName;
     durationTurns?: number;
     initialEffects?: EffectDef[];
   };
@@ -308,6 +309,7 @@ export interface CombatantState {
   lastHiddenGainRound?: number;
   lastHiddenExitRound?: number;
   lastSerpentVisorPaGainAction?: number;
+  lastGlassCrownPaGainAction?: number;
   nextAttackCritBonus: number;
   /** Ability id to round index when the ability is available again. */
   abilityReadyRounds: Record<string, number>;

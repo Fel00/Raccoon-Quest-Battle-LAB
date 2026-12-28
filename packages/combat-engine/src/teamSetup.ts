@@ -168,6 +168,34 @@ export function buildPlayerCombatant(
   const passives = [...characterPassives, ...equipmentPassives];
   const isPip = member.characterId.startsWith("pip-");
   const abilities = character?.abilities.flatMap((ability) => {
+    if (isPip && member.hatId === "armacao-abajur" && ability.id === "meteoro") {
+      return [{
+        id: "escudo-arcano",
+        name: "Escudo Arcano",
+        description: "Invoca um escudo com 100 de Vida, Defesa igual à Imaginação de Pip e Ameaça. Ao ser destruído, concede +20 de Imaginação não acumulável a todos os aliados. Só pode haver um por lado.",
+        cost: 10,
+        target: "none" as const,
+        summon: {
+          templates: [{
+            id: "escudo-arcano",
+            spriteId: "escudo-arcano",
+            spriteFolder: "characters" as const,
+            name: "Escudo Arcano",
+            side,
+            maxHp: 100,
+            attack: 0,
+            imagination: 0,
+            defense: 0,
+            speed: 0,
+            abilities: [],
+          }],
+          maxAlive: 1,
+          teamMaxAlive: 1,
+          defenseOwnerStat: "imagination" as const,
+          initialEffects: [{ kind: "threat" as const }],
+        },
+      }];
+    }
     const combatAbility = toCombatAbility(ability);
     if (!combatAbility) return [];
     if (ability.id === "contratacao") combatAbility.summon = corvusHiringSummon(side);

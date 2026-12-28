@@ -784,6 +784,36 @@ function removeKOs(
       combatantId: defeated.id,
       ...(killerId ? { killerId } : {}),
     });
+    if (defeated.spriteId === "escudo-arcano") {
+      const sourceId = "equipment-armacao-abajur-shield";
+      let grantedBuff = false;
+      for (const ally of state.combatants.filter((combatant) =>
+        combatant.side === defeated.side && alive(combatant),
+      )) {
+        if (ally.effects.some((effect) =>
+          effect.kind === "stat"
+          && effect.stat === "imagination"
+          && effect.sourceId === sourceId,
+        )) continue;
+        const applied = applyEffect(
+          ally,
+          { kind: "stat", stat: "imagination", amount: 20 },
+          state.round,
+          sourceId,
+        );
+        if (applied) {
+          addEvent(state, "effect-applied", { targetId: ally.id, effect: "stat" });
+          grantedBuff = true;
+        }
+      }
+      if (grantedBuff) {
+        addEvent(state, "passive-triggered", {
+          combatantId: defeated.summonOwnerId ?? defeated.id,
+          passiveId: "equipment-armacao-abajur",
+          targetId: defeated.id,
+        });
+      }
+    }
   }
   for (const defeated of newlyDefeated) {
     for (const pip of state.combatants.filter((combatant) =>
@@ -1146,6 +1176,9 @@ function addSummonedCombatants(state: BattleState, actor: CombatantState, abilit
       summonTemplateId: template.spriteId ?? template.id,
       summonDurationTurns: summon.durationTurns,
     });
+    if (summon.defenseOwnerStat) {
+      summoned.base.defense = fieldStat(state, actor, summon.defenseOwnerStat);
+    }
     if (state.combatants.some((combatant) =>
       combatant.side === summoned.side && hasPassive(combatant, "siege-beast-team-damage"),
     )) {
@@ -2680,6 +2713,26 @@ function applyCombatEffect(
   const applyAndTrigger = (effectToApply: EffectDef): ActiveEffect | null => {
     const applied = applyEffect(combatant, effectToApply, round, sourceId, sequence);
     if (applied?.kind === "hidden") triggerPipCrownHidden(state, combatant, applied);
+    if (applied
+      && sourceCombatant
+      && sourceCombatant.side !== combatant.side
+      && !isPip(sourceCombatant)
+      && hasEquipment(sourceCombatant, "armacao-abajur")
+      && isNegativeEffect(effectToApply)
+      && sourceCombatant.lastGlassCrownPaGainAction !== state.actions.length) {
+      sourceCombatant.lastGlassCrownPaGainAction = state.actions.length;
+      sourceCombatant.pa += 4;
+      addEvent(state, "pa-gained", {
+        targetId: sourceCombatant.id,
+        amount: 4,
+        sourceId: "equipment-armacao-abajur",
+      });
+      addEvent(state, "passive-triggered", {
+        combatantId: sourceCombatant.id,
+        passiveId: "equipment-armacao-abajur",
+        targetId: combatant.id,
+      });
+    }
     if (applied?.kind === "bleed" && sourceCombatant && hasEquipment(sourceCombatant, "mascara-carnaval")) {
       heal(state, sourceCombatant, sourceCombatant.maxHp * 0.05, sourceCombatant);
       addEvent(state, "passive-triggered", {
@@ -4420,7 +4473,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             + alchemyBonus
             + (hitPower === "imaginary" && hasEquipment(actor, "galho-retorcido") ? 20 : 0)
             + nextAttackCritBonus
-            + (actorStartedHidden && hasEquipment(actor, "tesoura-jardinagem") ? 15 : 0),
+            + (actorStartedHidden && hasEquipment(actor, "tesoura-jardinagem") ? 20 : 0),
           ))) / 100;
           const targetCritChance = target.effects.some((effect) => effect.kind === "critical-immunity")
             ? 0
@@ -4588,7 +4641,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
             if (target.effects.some((effect) => effect.kind === "bleed")) damage *= 1.2;
           }
           if (hitPower === "imaginary" && hasEquipment(actor, "cone-transito")) damage += 20;
-          if (isCritical && hasEquipment(actor, "armacao-abajur")) damage *= 1.2;
+          if (isCritical && !isPip(actor) && hasEquipment(actor, "chapeu-fantasia")) damage *= 1.2;
           if (isCritical
             && !isPip(target)
             && hasEquipment(target, "capacete-moto")

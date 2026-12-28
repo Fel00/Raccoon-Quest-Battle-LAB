@@ -8,6 +8,7 @@ import {
   type CombatantSetup,
 } from "../packages/combat-engine/src/index.js";
 import { toCombatAbility } from "../packages/combat-engine/src/catalogAdapter.js";
+import { buildPlayerCombatant } from "../packages/combat-engine/src/teamSetup.js";
 
 function pipSetup(
   variationId: string,
@@ -282,7 +283,7 @@ describe("class-specific Tier 3 passives", () => {
     expect(pipState.effects.some((effect) => effect.kind === "fury")).toBe(false);
   });
 
-  it("gives non-Pip Trophy wearers Attack while threatened and +30 Imagination to full-health mages", () => {
+  it("gives non-Pip Trophy wearers Attack while threatened", () => {
     const threatenedWarrior = unit("warrior", "a", {
       combatClass: "Guerreiro",
       passives: ["equipment-trofeu-torneio"],
@@ -318,9 +319,153 @@ describe("class-specific Tier 3 passives", () => {
     });
     const mageState = battle(mage, unit("enemy", "b"));
     const mageStateCombatant = mageState.combatants[0]!;
-    expect(stat(mageStateCombatant, "imagination")).toBe(80);
+    expect(stat(mageStateCombatant, "imagination")).toBe(50);
     mageStateCombatant.hp -= 1;
     expect(stat(mageStateCombatant, "imagination")).toBe(50);
+  });
+
+  it("replaces Meteoro with the Arcane Shield and grants its non-stacking ally buff when destroyed", () => {
+    const variation = pipVariations.find(({ id }) => id === "pip-old-sage")!;
+    const pip = buildPlayerCombatant({
+      characterId: variation.id,
+      characterName: variation.name,
+      class: variation.class,
+      hatId: "armacao-abajur",
+      stats: {
+        ...variation.stats,
+        hp: variation.stats.hp + 150,
+        speed: variation.stats.speed + 3,
+      },
+    }, "a");
+    const enemy = unit("enemy", "b", {
+      attack: 1000,
+      abilities: [{
+        id: "destroy-shield",
+        name: "Destroy Shield",
+        target: "enemy",
+        power: "physical",
+        multiplier: 10,
+      }],
+    });
+    const state = battle(pip, unit("ally", "a"), enemy);
+    const pipState = state.combatants.find(({ id }) => id === pip.id)!;
+    pipState.base.critRate = 100;
+    expect(pipState.abilities.map(({ id }) => id)).toContain("escudo-arcano");
+    expect(pipState.abilities.map(({ id }) => id)).not.toContain("meteoro");
+
+    activate(state, pipState.id);
+    applyAction(state, {
+      combatantId: pipState.id,
+      kind: "ability",
+      abilityId: "explosao-instavel",
+      targetId: "enemy",
+    });
+    activate(state, pipState.id);
+    applyAction(state, {
+      combatantId: pipState.id,
+      kind: "ability",
+      abilityId: "escudo-arcano",
+    });
+
+    const shield = state.combatants.find(({ spriteId }) => spriteId === "escudo-arcano")!;
+    expect(shield.maxHp).toBe(100);
+    expect(stat(shield, "defense")).toBe(stat(pipState, "imagination"));
+    expect(shield.effects).toContainEqual(expect.objectContaining({ kind: "threat" }));
+    expect(state.combatants.filter((combatant) =>
+      combatant.side === "a" && combatant.spriteId === "escudo-arcano" && combatant.alive,
+    )).toHaveLength(1);
+
+    activate(state, enemy.id);
+    applyAction(state, {
+      combatantId: enemy.id,
+      kind: "ability",
+      abilityId: "destroy-shield",
+      targetId: shield.id,
+    });
+    expect(shield.alive).toBe(false);
+    for (const ally of state.combatants.filter((combatant) =>
+      combatant.side === "a" && combatant.alive,
+    )) {
+      expect(ally.effects).toContainEqual(expect.objectContaining({
+        kind: "stat",
+        stat: "imagination",
+        amount: 20,
+        sourceId: "equipment-armacao-abajur-shield",
+      }));
+    }
+
+    activate(state, pipState.id);
+    applyAction(state, { combatantId: pipState.id, kind: "ability", abilityId: "escudo-arcano" });
+    const replacementShield = state.combatants.find((combatant) =>
+      combatant.spriteId === "escudo-arcano" && combatant.alive,
+    )!;
+    activate(state, enemy.id);
+    applyAction(state, {
+      combatantId: enemy.id,
+      kind: "ability",
+      abilityId: "destroy-shield",
+      targetId: replacementShield.id,
+    });
+    expect(state.combatants.find(({ id }) => id === "ally")!.effects.filter((effect) =>
+      effect.kind === "stat"
+      && effect.stat === "imagination"
+      && effect.sourceId === "equipment-armacao-abajur-shield",
+    )).toHaveLength(1);
+  });
+
+  it("gives non-Pip Coroa wearers 4 PA once per turn when applying opponent debuffs", () => {
+    const wearer = unit("wearer", "a", {
+      passives: ["equipment-armacao-abajur"],
+      abilities: [{
+        id: "apply-debuffs",
+        name: "Apply Debuffs",
+        target: "enemies",
+        effects: [
+          { kind: "corrosion", turns: 2 },
+          { kind: "instability", turns: 2 },
+        ],
+      }],
+    });
+    const state = battle(wearer, unit("enemy-1", "b"), unit("enemy-2", "b"));
+    const wearerState = state.combatants.find(({ id }) => id === wearer.id)!;
+    activate(state, wearerState.id);
+
+    applyAction(state, { combatantId: wearerState.id, kind: "ability", abilityId: "apply-debuffs" });
+
+    expect(wearerState.pa).toBe(4);
+    expect(state.events.filter((event) =>
+      event.type === "pa-gained" && event.sourceId === "equipment-armacao-abajur",
+    )).toHaveLength(1);
+  });
+
+  it("increases non-Pip Velvet Hat critical damage by 20 percent", () => {
+    const hit = (passives: string[]) => {
+      const attacker = unit("wearer", "a", {
+        attack: 100,
+        critRate: 100,
+        passives,
+        abilities: [{
+          id: "critical-hit",
+          name: "Critical Hit",
+          target: "enemy",
+          power: "physical",
+          multiplier: 1,
+        }],
+      });
+      const state = battle(attacker, unit("enemy", "b"));
+      activate(state, attacker.id);
+      applyAction(state, {
+        combatantId: attacker.id,
+        kind: "ability",
+        abilityId: "critical-hit",
+        targetId: "enemy",
+      });
+      return state.events.find((event) =>
+        event.type === "damage" && event.attackerId === attacker.id,
+      )!.amount as number;
+    };
+
+    expect(hit(["equipment-chapeu-fantasia"])).toBeCloseTo(hit([]) * 1.2);
   });
 
   it("removes Old Sage's failed-critical stun and applies the Skull Mask's Rogue trigger", () => {

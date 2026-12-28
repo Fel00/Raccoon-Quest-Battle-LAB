@@ -75,14 +75,6 @@ export function stat(combatant: CombatantState, name: StatName): number {
       effect.kind === "heat" && effect.sourceId === "equipment-chapeu-fantasia",
     )?.amount ?? 0) * 5
     : 0;
-  const fullHealthWizardHatBonus = name === "imagination"
-    && combatant.hp === combatant.maxHp
-    && !combatant.spriteId.startsWith("pip-")
-    && combatant.pipDisguise === undefined
-    && (combatant.passives.includes("equipment-chapeu-fantasia")
-      || combatant.borrowedPassives.includes("equipment-chapeu-fantasia"))
-    ? 30
-    : 0;
   const hasBeaverCrown = combatant.passives.includes("equipment-elmo-rei-castor")
     || combatant.borrowedPassives.includes("equipment-elmo-rei-castor");
   const beaverCrownBonus = hasBeaverCrown
@@ -103,7 +95,7 @@ export function stat(combatant: CombatantState, name: StatName): number {
     : 0;
   const result = base + flat + base * (percent + plaguePercent) / 100
     + furyBonus + beaverCrownBonus + speedScaling + threatCritBonus
-    + pipHeat + fullHealthWizardHatBonus;
+    + pipHeat;
   const finalValue = name === "speed" ? Math.floor(result) : result;
 
   // Store in cache
