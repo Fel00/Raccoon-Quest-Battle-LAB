@@ -435,6 +435,6 @@ describe("game data catalog", () => {
       "Enxame de Zangões",
     ]);
     expect(melora?.summons?.map((summon) => summon.summonAbilityId))
-      .toEqual(["conjurar-colmeia", "conjurar-colmeia", "conjurar-colmeia"]);
+      .toEqual(["conjurar-colmeia", "gerar-polen", "gerar-polen"]);
   });
 });

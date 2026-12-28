@@ -1,8 +1,8 @@
 /** Versão do motor. Muda quando a resolução de uma regra muda. */
-export const ENGINE_VERSION = "0.2.3";
+export const ENGINE_VERSION = "0.2.4";
 
 /** Conjunto de decisões do registro usadas por este motor. */
-export const RULES_VERSION = "2026-12-16";
+export const RULES_VERSION = "2026-12-28";
 
 export type SideId = "a" | "b";
 
@@ -19,6 +19,7 @@ export type EffectKind =
   | "corrosion"
   | "instability"
   | "serpent-mark"
+  | "ferron-mark"
   | "rules-of-pip"
   | "imagination-defense"
   | "camouflage"

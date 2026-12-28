@@ -118,9 +118,7 @@ function canConjureMelora(state: BattleState, melora: CombatantState): boolean {
     combatant.side === melora.side && combatant.alive && combatant.hp > 0,
   );
   const hiveAlive = allies.some((combatant) => combatant.spriteId === "colmeia-real");
-  if (!hiveAlive) return true;
-  return allies.filter((combatant) => combatant.spriteId === "enxame-operarios").length < 2
-    || allies.filter((combatant) => combatant.spriteId === "enxame-zangoes").length < 2;
+  return !hiveAlive;
 }
 
 function isDamageTestBattle(battle: BattleState | null | undefined): boolean {
@@ -4483,6 +4481,7 @@ function CombatScreen({
       corrosion: { icon: "🧪", label: "Corrosão" },
       instability: { icon: "⚗", label: "Instabilidade" },
       "serpent-mark": { icon: "🐍", label: "Marca da Serpente" },
+      "ferron-mark": { icon: "🐝", label: "Marca do Ferrão" },
       cooperation: { icon: "🤝", label: "Cooperação" },
       "grand-band": { icon: "🎼", label: "Uma banda grandiosa" },
       "rules-of-pip": { icon: "📜", label: "Inventando regras" },
@@ -5491,6 +5490,7 @@ function CombatScreen({
                       corrosion: "Corrosão",
                       instability: "Instabilidade",
                       "serpent-mark": "Marca da Serpente",
+                      "ferron-mark": "Marca do Ferrão",
                       cooperation: "Cooperação",
                       "grand-band": "Uma banda grandiosa",
                       "rules-of-pip": "Regras de Pip",
@@ -5583,7 +5583,7 @@ function CombatScreen({
                         ? `Fúria insuficiente: ${fury}/${requiredFury}`
                         : "",
                       charleyNeedsDepth ? "Indisponível: precisa de Profundidade maior que 0." : "",
-                      meloraSummonsFull ? "Indisponível: limite de colmeia e enxames atingido." : "",
+                      meloraSummonsFull ? "Indisponível: já existe uma Colmeia Real em campo." : "",
                     ].filter(Boolean).join("\n");
                     return (
                       <button

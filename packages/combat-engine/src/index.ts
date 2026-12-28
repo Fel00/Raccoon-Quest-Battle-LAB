@@ -1010,92 +1010,67 @@ function meloraSummonFor(state: BattleState, actor: CombatantState): NonNullable
     && combatant.spriteId === "colmeia-real"
     && alive(combatant),
   );
-  const templates: CombatantSetup[] = hiveAlreadyAlive
-    ? [
-      {
-        id: "enxame-zangoes",
+  return {
+    templates: hiveAlreadyAlive
+      ? []
+      : [{
+        id: "colmeia-real",
         spriteFolder: "characters",
-        name: "Enxame de Zangões",
+        name: "Colmeia Real",
         side: actor.side,
-        maxHp: 300,
+        maxHp: 600,
         attack: 0,
         imagination: 0,
-        defense: 0,
-        speed: 5,
-        abilities: [{
-          id: "trabalho-da-guarda",
-          name: "Trabalho da Guarda",
-          target: "enemy",
-          power: "imaginary",
-          powerOwnerStat: "imagination",
-          multiplier: 0.5,
-        }],
-        passives: ["melora-automatic-summon", "melora-drone"],
-      },
-      {
-        id: "enxame-operarios",
-        spriteFolder: "characters",
-        name: "Enxame de Operários",
-        side: actor.side,
-        maxHp: 200,
-        attack: 0,
-        imagination: 0,
-        defense: 0,
+        defense: 25,
         speed: 6,
         abilities: [{
-          id: "trabalho-operario",
-          name: "Trabalho Operário",
+          id: "gerar-polen",
+          name: "Trabalho da Colmeia",
           target: "none",
         }],
-        passives: ["melora-automatic-summon", "melora-worker"],
-      },
-    ]
-    : [{
-      id: "colmeia-real",
+        passives: ["melora-automatic-summon", "melora-hive"],
+      }],
+    count: hiveAlreadyAlive ? 0 : 1,
+    maxAlive: 1,
+    maxAlivePerTemplate: 1,
+    teamMaxAlive: 1,
+  };
+}
+
+function meloraSwarmTemplate(templateId: "enxame-operarios" | "enxame-zangoes", side: SideId): CombatantSetup {
+  return templateId === "enxame-operarios"
+    ? {
+      id: templateId,
       spriteFolder: "characters",
-      name: "Colmeia Real",
-      side: actor.side,
-      maxHp: 600,
+      name: "Enxame de Operários",
+      side,
+      maxHp: 200,
       attack: 0,
       imagination: 0,
-      defense: 0,
-      speed: 6,
-      abilities: [{
-        id: "gerar-polen",
-        name: "Produzir Pólen",
-        target: "none",
-      }],
-      passives: ["melora-automatic-summon", "melora-hive"],
-    }];
-  const globalTemplateLimits: Record<string, number> = {
-    "colmeia-real": 1,
-    "enxame-operarios": 2,
-    "enxame-zangoes": 2,
-  };
-  const availableTemplates = templates.filter((template) => {
-    const templateId = template.spriteId ?? template.id;
-    const existingCount = state.combatants.filter((combatant) =>
-      combatant.side === actor.side
-      && combatant.alive
-      && (combatant.summonTemplateId ?? combatant.spriteId) === templateId,
-    ).length;
-    return existingCount < globalTemplateLimits[templateId]!;
-  });
-  return hiveAlreadyAlive
-    ? {
-      templates: availableTemplates,
-      count: availableTemplates.length,
-      maxAlive: 5,
-      maxAlivePerTemplate: 2,
-      summonEachTemplate: true,
-      teamMaxAlive: 4,
+      defense: 25,
+      speed: 5,
+      abilities: [{ id: "trabalho-operario", name: "Trabalho Operário", target: "none" }],
+      passives: ["melora-automatic-summon", "melora-worker"],
     }
     : {
-      templates: availableTemplates,
-      count: availableTemplates.length,
-      maxAlive: 1,
-      maxAlivePerTemplate: 1,
-      teamMaxAlive: 1,
+      id: templateId,
+      spriteFolder: "characters",
+      name: "Enxame de Zangões",
+      side,
+      maxHp: 300,
+      attack: 0,
+      imagination: 0,
+      defense: 25,
+      speed: 5,
+      abilities: [{
+        id: "trabalho-da-guarda",
+        name: "Trabalho da Guarda",
+        target: "enemy",
+        power: "imaginary",
+        powerOwnerStat: "imagination",
+        multiplier: 0.5,
+      }],
+      passives: ["melora-automatic-summon", "melora-drone"],
     };
 }
 
@@ -1158,12 +1133,15 @@ function addSummonedCombatants(state: BattleState, actor: CombatantState, abilit
     if (summon.summonEachTemplate) {
       selectedTemplates.add(template.spriteId ?? template.id);
     }
+    const summonOwnerId = hasPassive(actor, "melora-hive")
+      ? actor.summonOwnerId ?? actor.id
+      : actor.id;
     const summoned = setupCombatant({
       ...template,
       id: `${actor.id}-summon-${ability.id}-${state.actions.length}-${index}`,
       spriteId: template.spriteId ?? template.id,
       side: actor.side,
-      summonOwnerId: actor.id,
+      summonOwnerId,
       summonSourceId: sourceId,
       summonTemplateId: template.spriteId ?? template.id,
       summonDurationTurns: summon.durationTurns,
@@ -2718,6 +2696,17 @@ function applyCombatEffect(
     }
     return applied;
   };
+  if (adjustedEffect.kind === "ferron-mark") {
+    if (combatant.effects.some((current) => current.kind === "ferron-mark")) return null;
+    for (const marked of state.combatants) {
+      if (marked.id === combatant.id) continue;
+      const previousCount = marked.effects.length;
+      marked.effects = marked.effects.filter((current) => current.kind !== "ferron-mark");
+      if (marked.effects.length !== previousCount) {
+        addEvent(state, "effect-ended", { combatantId: marked.id, effect: "ferron-mark" });
+      }
+    }
+  }
   if (adjustedEffect.kind !== "bleed" || sourceSide === undefined) {
     return applyAndTrigger(adjustedEffect);
   }
@@ -3561,6 +3550,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     const selectedAbility = actor.abilities.find((candidate) => candidate.id === action.abilityId);
     if (!selectedAbility) throw new IllegalActionError(`Unknown ability: ${action.abilityId}`);
     let ability = selectedAbility;
+    let hivePollenToSpend = 0;
     if (selectedAbility.id === "cavar-tunel" && hasPassive(actor, "caca-ao-tesouro")) {
       const tunnelDefenseStacks = actor.effects.filter((effect) =>
         effect.kind === "stat"
@@ -3594,6 +3584,41 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
       };
     } else if (selectedAbility.id === "conjurar-colmeia" && hasPassive(actor, "estoque-real")) {
       ability = { ...selectedAbility, summon: meloraSummonFor(state, actor) };
+    } else if (selectedAbility.id === "gerar-polen" && hasPassive(actor, "melora-hive")) {
+      const pollenOwner = meloraOwnerFor(state, actor);
+      const pollen = pollenOwner?.meloraPollen ?? 0;
+      const swarmCount = (templateId: string) => state.combatants.filter((combatant) =>
+        combatant.side === actor.side
+        && alive(combatant)
+        && (combatant.summonTemplateId ?? combatant.spriteId) === templateId,
+      ).length;
+      const availableWorkers = swarmCount("enxame-operarios") < 2;
+      const availableDrones = swarmCount("enxame-zangoes") < 2;
+      let templates: CombatantSetup[] = [];
+      if (pollen >= 2 && availableWorkers && availableDrones) {
+        templates = [
+          meloraSwarmTemplate("enxame-operarios", actor.side),
+          meloraSwarmTemplate("enxame-zangoes", actor.side),
+        ];
+        hivePollenToSpend = 2;
+      } else if (pollen >= 1 && (availableWorkers || availableDrones)) {
+        const templateId = availableWorkers ? "enxame-operarios" : "enxame-zangoes";
+        templates = [meloraSwarmTemplate(templateId, actor.side)];
+        hivePollenToSpend = 1;
+      }
+      if (templates.length > 0) {
+        ability = {
+          ...selectedAbility,
+          summon: {
+            templates,
+            count: templates.length,
+            maxAlive: 4,
+            maxAlivePerTemplate: 2,
+            summonEachTemplate: true,
+            teamMaxAlive: 4,
+          },
+        };
+      }
     }
     let furyToSpend = 0;
     let rhythmToSpend = 0;
@@ -3659,7 +3684,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     let coinsToSpend = 0;
     let crownedOfferSpearArea = false;
     let offerSpearBaseHit = false;
-    let pollenToSpend = 0;
+    let pollenToSpend = hivePollenToSpend;
     if (isCorvus(actor)
       && selectedAbility.id === "lanca-da-oferta"
       && actor.marketCrown
@@ -3940,8 +3965,8 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     if (ability.condemnation) {
       const target = targets[0];
       if (!target) throw new IllegalActionError("Condenação requires an opponent.");
-      const removedEffects = [...target.effects];
-      target.effects = [];
+      const removedEffects = target.effects.filter((effect) => effect.kind !== "ferron-mark");
+      target.effects = target.effects.filter((effect) => effect.kind === "ferron-mark");
       for (const effect of removedEffects) {
         addEvent(state, "effect-ended", { combatantId: target.id, effect: effect.kind });
         heal(state, actor, actor.maxHp * 0.02, actor);
@@ -5333,7 +5358,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     }
     if (ability.id === "danca-da-colmeia" && hasPassive(actor, "estoque-real")) {
       changeMeloraPollen(state, actor, 2);
-    } else if (ability.id === "gerar-polen") {
+    } else if (ability.id === "gerar-polen" && !ability.summon) {
       const owner = meloraOwnerFor(state, actor);
       if (owner) changeMeloraPollen(state, owner, 2);
     } else if (ability.id === "trabalho-operario") {

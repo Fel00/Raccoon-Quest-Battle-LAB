@@ -184,6 +184,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "imaginary",
     multiplier: 1,
+    effects: [{ kind: "ferron-mark" }],
   },
   "conjurar-colmeia": {
     target: "none",

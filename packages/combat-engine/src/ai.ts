@@ -1115,9 +1115,7 @@ function chooseMeloraAction(state: BattleState, melora: CombatantState): PlayerA
     combatant.side === melora.side && combatant.alive && combatant.hp > 0,
   );
   const hiveAlive = sideCombatants.some((combatant) => combatant.spriteId === "colmeia-real");
-  const workerCount = sideCombatants.filter((combatant) => combatant.spriteId === "enxame-operarios").length;
-  const droneCount = sideCombatants.filter((combatant) => combatant.spriteId === "enxame-zangoes").length;
-  if (!hiveAlive || workerCount < 2 || droneCount < 2) {
+  if (!hiveAlive) {
     const summon = action("conjurar-colmeia");
     if (summon) return summon;
   }
@@ -1165,7 +1163,11 @@ function chooseMeloraServantAction(state: BattleState, servant: CombatantState):
     combatant.effects.some((effect) => effect.kind === "threat"),
   );
   const targets = threatened.length > 0 ? threatened : opponents;
-  const target = [...targets].sort((left, right) => left.hp - right.hp)[0];
+  const target = [...targets].sort((left, right) => {
+    const leftHasStingMark = left.effects.some((effect) => effect.kind === "ferron-mark");
+    const rightHasStingMark = right.effects.some((effect) => effect.kind === "ferron-mark");
+    return Number(rightHasStingMark) - Number(leftHasStingMark) || left.hp - right.hp;
+  })[0];
   const action: PlayerAction = {
     combatantId: servant.id,
     kind: "ability",

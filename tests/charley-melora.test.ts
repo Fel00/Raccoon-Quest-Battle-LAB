@@ -201,7 +201,7 @@ describe("Charley and Melora", () => {
     )).toBe(true);
   });
 
-  it("limits Melora summons per side and keeps pollen and drone attacks owner-specific", () => {
+  it("lets the hive summon swarms automatically and keeps the Sting Mark unique", () => {
     const state = startRound(createBattle({
       seed: 13,
       combatants: [
@@ -216,30 +216,25 @@ describe("Charley and Melora", () => {
           defense: 0,
           speed: 1,
         },
+        {
+          id: "enemy-low-hp",
+          side: "b",
+          maxHp: 1000,
+          attack: 1,
+          imagination: 1,
+          defense: 0,
+          speed: 1,
+        },
       ],
     }));
 
     activate(state, "melora-one");
-    applyAction(state, {
-      combatantId: "melora-one",
-      kind: "ability",
-      abilityId: "danca-da-colmeia",
-      targetId: "enemy",
-    });
-    expect(state.combatants.find((entry) => entry.id === "melora-one")?.meloraPollen).toBe(2);
-    expect(state.combatants.find((entry) => entry.id === "melora-two")?.meloraPollen).toBe(0);
-
-    activate(state, "melora-one");
     applyAction(state, { combatantId: "melora-one", kind: "ability", abilityId: "conjurar-colmeia" });
-    activate(state, "melora-one");
-    applyAction(state, { combatantId: "melora-one", kind: "ability", abilityId: "conjurar-colmeia" });
-    activate(state, "melora-one");
-    applyAction(state, { combatantId: "melora-one", kind: "ability", abilityId: "conjurar-colmeia" });
-
-    const living = state.combatants.filter((entry) => entry.alive && entry.side === "a");
+    let living = state.combatants.filter((entry) => entry.alive && entry.side === "a");
     expect(living.filter((entry) => entry.spriteId === "colmeia-real")).toHaveLength(1);
-    expect(living.filter((entry) => entry.spriteId === "enxame-operarios")).toHaveLength(2);
-    expect(living.filter((entry) => entry.spriteId === "enxame-zangoes")).toHaveLength(2);
+    expect(living.filter((entry) =>
+      entry.spriteId === "enxame-operarios" || entry.spriteId === "enxame-zangoes",
+    )).toHaveLength(0);
     activate(state, "melora-two");
     expect(() => applyAction(state, {
       combatantId: "melora-two",
@@ -247,10 +242,44 @@ describe("Charley and Melora", () => {
       abilityId: "conjurar-colmeia",
     })).toThrow();
 
+    const hive = state.combatants.find((entry) => entry.spriteId === "colmeia-real")!;
+    const actWithHive = () => {
+      activate(state, hive.id);
+      const action = chooseEnemyAction(state, hive);
+      expect(action.abilityId).toBe("gerar-polen");
+      applyAction(state, action);
+    };
+    actWithHive();
+    expect(state.combatants.find((entry) => entry.id === "melora-one")?.meloraPollen).toBe(2);
+    actWithHive();
+    living = state.combatants.filter((entry) => entry.alive && entry.side === "a");
+    expect(living.filter((entry) => entry.spriteId === "enxame-operarios")).toHaveLength(1);
+    expect(living.filter((entry) => entry.spriteId === "enxame-zangoes")).toHaveLength(1);
+    expect(state.combatants.find((entry) => entry.id === "melora-one")?.meloraPollen).toBe(0);
+
+    state.combatants.find((entry) => entry.id === "melora-one")!.meloraPollen = 1;
+    actWithHive();
+    living = state.combatants.filter((entry) => entry.alive && entry.side === "a");
+    expect(living.filter((entry) => entry.spriteId === "enxame-operarios")).toHaveLength(2);
+    expect(living.filter((entry) => entry.spriteId === "enxame-zangoes")).toHaveLength(1);
+    expect(state.combatants.find((entry) => entry.id === "melora-one")?.meloraPollen).toBe(0);
+
+    state.combatants.find((entry) => entry.id === "melora-one")!.meloraPollen = 1;
+    actWithHive();
+    living = state.combatants.filter((entry) => entry.alive && entry.side === "a");
+    expect(living.filter((entry) => entry.spriteId === "enxame-operarios")).toHaveLength(2);
+    expect(living.filter((entry) => entry.spriteId === "enxame-zangoes")).toHaveLength(2);
+    expect(state.combatants.find((entry) => entry.id === "melora-one")?.meloraPollen).toBe(0);
+
+    actWithHive();
+    expect(state.combatants.find((entry) => entry.id === "melora-one")?.meloraPollen).toBe(2);
+
     const firstMeloraDrones = living.filter((entry) =>
       entry.spriteId === "enxame-zangoes" && entry.summonOwnerId === "melora-one",
     );
     expect(firstMeloraDrones).toHaveLength(2);
+    activate(state, firstMeloraDrones[0]!.id);
+    expect(chooseEnemyAction(state, firstMeloraDrones[0]!).targetId).toBe("enemy-low-hp");
 
     activate(state, "melora-one");
     applyAction(state, {
@@ -259,9 +288,40 @@ describe("Charley and Melora", () => {
       abilityId: "lanca-da-rainha",
       targetId: "enemy",
     });
+    expect(state.combatants.find((entry) => entry.id === "enemy")?.effects)
+      .toContainEqual(expect.objectContaining({ kind: "ferron-mark" }));
     expect(state.events.filter((event) =>
       event.type === "damage" && event.attackerId === "melora-one" && event.abilityId === "lanca-da-rainha",
     )).toHaveLength(3);
     expect(state.combatants.find((entry) => entry.id === "melora-one")?.meloraPollen).toBe(0);
+    activate(state, firstMeloraDrones[0]!.id);
+    expect(chooseEnemyAction(state, firstMeloraDrones[0]!).targetId).toBe("enemy");
+
+    activate(state, "melora-one");
+    applyAction(state, {
+      combatantId: "melora-one",
+      kind: "ability",
+      abilityId: "lanca-da-rainha",
+      targetId: "enemy-low-hp",
+    });
+    expect(state.combatants.find((entry) => entry.id === "enemy")?.effects)
+      .not.toContainEqual(expect.objectContaining({ kind: "ferron-mark" }));
+    expect(state.combatants.find((entry) => entry.id === "enemy-low-hp")?.effects)
+      .toContainEqual(expect.objectContaining({ kind: "ferron-mark" }));
+    expect(state.combatants.find((entry) => entry.id === "melora-two")?.meloraPollen).toBe(0);
+
+    const appliedMarkEvents = state.events.filter((event) =>
+      event.type === "effect-applied" && event.effect === "ferron-mark",
+    ).length;
+    activate(state, "melora-one");
+    applyAction(state, {
+      combatantId: "melora-one",
+      kind: "ability",
+      abilityId: "lanca-da-rainha",
+      targetId: "enemy-low-hp",
+    });
+    expect(state.events.filter((event) =>
+      event.type === "effect-applied" && event.effect === "ferron-mark",
+    )).toHaveLength(appliedMarkEvents);
   });
 });
