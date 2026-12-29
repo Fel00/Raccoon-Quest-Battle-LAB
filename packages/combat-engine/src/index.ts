@@ -974,7 +974,7 @@ function applyMarkedCombatantPassives(state: BattleState, combatant: CombatantSt
   addEvent(state, "passive-triggered", { combatantId: combatant.id, passiveId: markPassive });
 }
 
-function availableSummonSlots(state: BattleState, actor: CombatantState, ability: AbilityDef): number {
+export function availableSummonSlots(state: BattleState, actor: CombatantState, ability: AbilityDef): number {
   const summon = ability.summon;
   if (!summon) return 0;
   const sourceId = `${actor.id}:${ability.id}`;
@@ -2157,7 +2157,7 @@ function applyInstabilityReaction(
   }
 }
 
-function isNegativeEffect(effect: Pick<EffectDef, "kind" | "amount">): boolean {
+export function isNegativeEffect(effect: Pick<EffectDef, "kind" | "amount">): boolean {
   return effect.kind === "bleed"
     || effect.kind === "death-omen"
     || effect.kind === "plague"

@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "@colyseus/sdk";
 import {
   applyAction,
+  availableSummonSlots,
   buildPlayerCombatant,
   chooseEnemyAction,
   corvusHiringSummon,
   createBattle,
   dreamBeastSummon,
   getProofSources,
+  isNegativeEffect,
   paGain,
   previewNextTurns,
   stat,
@@ -5456,15 +5458,33 @@ function CombatScreen({
                     const lowPa = active.pa < cost;
                     const flaskCanCoverCost = active.passives.includes("setup-laboratorio") && active.extraFlasks > 0;
                     const fury = active.effects.find((effect) => effect.kind === "fury")?.amount ?? 0;
-                    const requiredFury = ability.id === "golpe-furia" ? 2 : ability.id === "arte-guerra" ? 1 : 0;
+                    const pipTournamentAbility = active.spriteId.startsWith("pip-")
+                      && active.passives.includes("equipment-trofeu-torneio")
+                      && (ability.id === "sequencia-golpes" || ability.id === "alta-protecao");
+                    const requiredFury = ability.id === "golpe-furia"
+                      ? 2
+                      : ability.id === "arte-guerra" ? 1 : pipTournamentAbility ? 5 : 0;
                     const lowFury = fury < requiredFury;
+                    const transferNeedsDebuff = ability.transferDebuff
+                      && !active.effects.some(isNegativeEffect);
+                    const abilitySealed = !active.pendingAttack && active.effects.some((effect) =>
+                      effect.kind === "ability-seal" && effect.abilityId === ability.id,
+                    );
                     const charleyNeedsDepth = ability.id === "emergir"
                       && active.passives.includes("caca-ao-tesouro")
                       && (active.charleyDepth ?? 0) <= 0;
                     const meloraSummonsFull = ability.id === "conjurar-colmeia"
                       && active.passives.includes("estoque-real")
                       && !canConjureMelora(battle, active);
-                    const unavailable = !belowHealthThreshold || lowFury || charleyNeedsDepth || meloraSummonsFull;
+                    const summonLimitReached = ability.summon !== undefined
+                      && availableSummonSlots(battle, active, ability) === 0;
+                    const unavailable = !belowHealthThreshold
+                      || lowFury
+                      || transferNeedsDebuff
+                      || abilitySealed
+                      || charleyNeedsDepth
+                      || meloraSummonsFull
+                      || summonLimitReached;
                     const charleyTunnelSelfTarget = ability.id === "cavar-tunel"
                       && active.passives.includes("caca-ao-tesouro")
                       && active.effects.some((effect) => effect.kind === "hidden");
@@ -5584,8 +5604,11 @@ function CombatScreen({
                       lowFury
                         ? `Fúria insuficiente: ${fury}/${requiredFury}`
                         : "",
+                      transferNeedsDebuff ? "Indisponível: requer um efeito negativo para transferir." : "",
+                      abilitySealed ? "Indisponível: habilidade bloqueada neste turno." : "",
                       charleyNeedsDepth ? "Indisponível: precisa de Profundidade maior que 0." : "",
                       meloraSummonsFull ? "Indisponível: já existe uma Colmeia Real em campo." : "",
+                      summonLimitReached ? "Indisponível: limite de invocações atingido." : "",
                     ].filter(Boolean).join("\n");
                     return (
                       <button

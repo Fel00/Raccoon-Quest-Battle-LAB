@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyAction,
+  availableSummonSlots,
   chooseEnemyAction,
   createBattle,
   defenseMultiplier,
@@ -101,9 +102,15 @@ describe("combat engine core", () => {
 
     applyAction(state, { combatantId: "pip", kind: "ability", abilityId: "call-helper" });
 
-    const helper = state.combatants.find((combatant) => combatant.name === "Helper");
+    const helper = state.combatants.find((combatant) => combatant.name === "Helper")!;
     expect(helper).toMatchObject({ side: "a", alive: true, summonSourceId: "pip:call-helper" });
     expect(state.activeId).toBe("pip");
+    const pip = state.combatants.find((combatant) => combatant.id === "pip")!;
+    const callAbility = pip.abilities.find((ability) => ability.id === "call-helper")!;
+    expect(availableSummonSlots(state, pip, callAbility)).toBe(0);
+    helper.alive = false;
+    expect(availableSummonSlots(state, pip, callAbility)).toBe(1);
+    helper.alive = true;
     expect(() => applyAction(state, {
       combatantId: "pip",
       kind: "ability",
