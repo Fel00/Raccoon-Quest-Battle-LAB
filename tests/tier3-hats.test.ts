@@ -7,6 +7,7 @@ import {
   stat,
   type CombatantSetup,
 } from "../packages/combat-engine/src/index.js";
+import { chooseEnemyAction } from "../packages/combat-engine/src/ai.js";
 import { toCombatAbility } from "../packages/combat-engine/src/catalogAdapter.js";
 import { buildPlayerCombatant } from "../packages/combat-engine/src/teamSetup.js";
 
@@ -374,6 +375,12 @@ describe("class-specific Tier 3 passives", () => {
     expect(state.combatants.filter((combatant) =>
       combatant.side === "a" && combatant.spriteId === "escudo-arcano" && combatant.alive,
     )).toHaveLength(1);
+    activate(state, shield.id);
+    expect(chooseEnemyAction(state, shield)).toEqual({
+      combatantId: shield.id,
+      kind: "pass",
+    });
+    applyAction(state, chooseEnemyAction(state, shield));
 
     activate(state, enemy.id);
     applyAction(state, {

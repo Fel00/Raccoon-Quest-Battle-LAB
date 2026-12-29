@@ -2752,7 +2752,8 @@ function App() {
 
     const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
     const automaticSummon = active?.summonOwnerId !== undefined
-      && (active.passives.includes("corvus-automatic-summon")
+      && (active.spriteId === "escudo-arcano"
+        || active.passives.includes("corvus-automatic-summon")
         || active.passives.includes("melora-automatic-summon"));
     const stunned = active?.effects.some((effect) => effect.kind === "stun") === true;
     if (stunned || active?.pendingAttack) {
@@ -4160,7 +4161,8 @@ function CombatScreen({
   const active = battle.combatants.find((combatant) => combatant.id === battle.activeId);
   const damageTestSummary = isDamageTest ? summarizeDamageTest(battle) : null;
   const automaticSummon = active?.summonOwnerId !== undefined
-    && (active.passives.includes("corvus-automatic-summon")
+    && (active.spriteId === "escudo-arcano"
+      || active.passives.includes("corvus-automatic-summon")
       || active.passives.includes("melora-automatic-summon"));
   const battleHistoryRef = useRef<HTMLOListElement | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
