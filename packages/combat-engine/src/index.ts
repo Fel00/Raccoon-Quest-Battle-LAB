@@ -4170,6 +4170,23 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         }
       }
     }
+    let randomSecondaryTargetId: string | undefined;
+    const primaryTarget = targets.length === 1 ? targets[0] : undefined;
+    if (ability.randomSecondaryTargetMultiplier !== undefined
+      && primaryTarget
+      && primaryTarget.side !== actor.side) {
+      const candidates = targetCandidates(state, actor, "enemies")
+        .filter((candidate) => candidate.id !== primaryTarget.id);
+      if (candidates.length > 0) {
+        const random = nextRandom(state.rng);
+        state.rng = random.state;
+        const secondaryTarget = candidates[Math.floor(random.value * candidates.length)];
+        if (secondaryTarget) {
+          randomSecondaryTargetId = secondaryTarget.id;
+          targets = [...targets, secondaryTarget];
+        }
+      }
+    }
     if (gemsToSpend > 0) spendCorvusResource(state, actor, "gems", gemsToSpend);
     if (coinsToSpend > 0) spendCorvusResource(state, actor, "coins", coinsToSpend);
     if (ability.transferDebuff) {
@@ -4309,7 +4326,11 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
     }
     let serpentPaGranted = false;
     const sphynxFollowUps = new Set<string>();
+    const baseAbility = ability;
     for (const target of targets) {
+      ability = target.id === randomSecondaryTargetId
+        ? { ...baseAbility, multiplier: baseAbility.randomSecondaryTargetMultiplier }
+        : baseAbility;
       if (ability.id === "construcao-porco" && !pigFamilySpriteIds.has(target.spriteId)) continue;
       let connected = !ability.power;
       const targetsAlly = ability.target === "any" && target.side === actor.side;
@@ -5428,6 +5449,7 @@ export function applyAction(state: BattleState, action: PlayerAction): BattleSta
         }
       }
     }
+    ability = baseAbility;
     if (ability.power && actorStartedHidden) {
       for (const effect of ability.onHiddenSelfEffects ?? []) {
         const applied = applyCombatEffect(

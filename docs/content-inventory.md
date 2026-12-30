@@ -178,7 +178,7 @@ Quarenta e oito fichas documentadas no documento principal e quatro minibosses n
 | Nome | Classe | Vida | Atq | Ima | Def | Vel | Habilidades |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Esquilo Coletor | Aventureiro | 80 | 12 | 5 | 5 | 4 | Arremesso de Casca; Rápido Esquivo; Fruta Curadora |
-| Pássaro Imitador | Bardo | 60 | 10 | 15 | 3 | 5 | Imitar; Bicada |
+| Pássaro Imitador | Bardo | 60 | 10 | 15 | 3 | 5 | Repetição; Bicada; Canto Veloz (cura 20x Velocidade e concede +5 Velocidade por 1 turno) |
 | Rato da Madeira | Ladino | 50 | 8 | 2 | 2 | 4 | Roída; Morder |
 | Joaninha Encouraçada | Guerreiro | 100 | 5 | 20 | 25 | 2 | Bola Brilhante; Encolher |
 | Sapo Peculiar | Mago | 120 | 8 | 20 | 10 | 3 | Lambida Sono; Canto do Sapo; Meditação |
@@ -230,7 +230,7 @@ Velocidade 6 do Morcego está fora da escala citada (P-06). A barricada não tem
 | Galinha Frenética | Aventureira | 300 | 15 | 5 | 10 | 3 | Bicada. Passiva Cacarejo de Alerta. |
 | Pato Bravo | Aventureiro | 280 | 18 | 8 | 12 | 3 | Bicada Rápida; Mergulho Evasivo. Passiva Ataque Surpresa. |
 | Ovelha Teimosa | Guerreiro | 400 | 20 | 10 | 20 | 2 | Cabeçada. Passivas Barreira de Lã; Teimosia. |
-| Porco Obeso | Guerreiro | 500 | 25 | 5 | 25 | 2 | Investida (atinge adjacente, P-16); Esmagar. |
+| Porco Obeso | Guerreiro | 500 | 25 | 5 | 25 | 2 | Investida (1.5x no alvo e 0.5x em um segundo oponente aleatório); Esmagar. |
 | Porco Primogênito (chefe de área) | Guerreiro | 1500 | 40 | 32 | 30 | 3 | Golpe com Forcado; Arremessar Palha; Dormir. Passiva Irmão Mais Velho: por irmão mais novo derrotado, +80 ATQ, +3 VEL e +20 DEF, além de imunidade a críticos. |
 | Porco Segundo Filho (chefe de área) | Guerreiro | 700 | 50 | 32 | 30 | 3 | Golpe com Machado; Barricada (200 Vida, Ameaça); Dormir. Passiva Irmão do Meio: ao cair o Caçula, +80 ATQ e Ameaça; +1 VEL enquanto o Primogênito viver. |
 | Porco Caçula (chefe de área) | Aventureiro | 500 | 40 | 70 | 50 | 6 | Golpe com Martelo; Arremessar Tijolo; Construção (+50 Defesa aos porcos). Passiva Irmão Caçula. |

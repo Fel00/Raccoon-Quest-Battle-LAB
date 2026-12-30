@@ -81,6 +81,8 @@ export interface AbilityDef {
   criticalMultiplier?: number;
   /** Quantidade de golpes. Cada um rola à parte. R-L02. */
   hits?: number;
+  /** Multiplicador de dano aplicado a um segundo oponente aleatório. */
+  randomSecondaryTargetMultiplier?: number;
   /** Soma na taxa crítica do personagem, em pontos percentuais. R-L19. */
   critBonus?: number;
   critDamageBonus?: number;

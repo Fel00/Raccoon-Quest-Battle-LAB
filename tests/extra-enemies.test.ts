@@ -103,6 +103,16 @@ function plainCombatant(
 }
 
 describe("extra enemy implementations", () => {
+  it("maps every active ability in the enemy catalog", () => {
+    const unmapped = enemies.flatMap((record) =>
+      record.abilities
+        .filter((candidate) => candidate.kind === "active" && !toCombatAbility(candidate))
+        .map((candidate) => `${record.id}/${candidate.id}`),
+    );
+
+    expect(unmapped).toEqual([]);
+  });
+
   it("buffs the Camundongo while allies remain and attacks only when it is alone", () => {
     const state = createBattle({
       seed: 1,
@@ -704,6 +714,183 @@ describe("extra enemy implementations", () => {
       multiplier: 1,
       conditionalHit: { targetHealthBelowFraction: 0.25, multiplier: 2, power: "physical" },
     });
+  });
+
+  it("uses Maple's and the Flying Squirrel's area attacks against every opponent, including Threat", () => {
+    for (const [enemyId, abilityId] of [
+      ["maple", "maple-chuva-nozes"],
+      ["esquilo-voador", "noz-explosiva"],
+    ] as const) {
+      const state = createBattle({
+        seed: 7,
+        combatants: [
+          plainCombatant("hero-1", "a"),
+          plainCombatant("hero-threatened", "a", 0, [{ kind: "threat", turns: 2 }]),
+          plainCombatant("hero-3", "a"),
+          combatant(enemyId, "b"),
+        ],
+      });
+      const enemy = state.combatants.find((candidate) => candidate.id === enemyId)!;
+      makeActive(state, enemy.id);
+
+      const action = chooseEnemyAction(state, enemy);
+      expect(action).toMatchObject({ kind: "ability", abilityId });
+      expect(action.targetId).toBeUndefined();
+
+      applyAction(state, action);
+      const hits = state.events.filter((event) =>
+        event.type === "damage" && event.attackerId === enemy.id && event.abilityId === abilityId,
+      );
+      expect(hits.map((event) => event.targetId).sort()).toEqual([
+        "hero-1",
+        "hero-3",
+        "hero-threatened",
+      ]);
+    }
+  });
+
+  it("charges Derrubar Árvore, passes the turn, and hits all opponents next turn", () => {
+    const state = createBattle({
+      seed: 8,
+      combatants: [
+        plainCombatant("hero-1", "a"),
+        plainCombatant("hero-2", "a"),
+        plainCombatant("hero-3", "a"),
+        combatant("castor-engenheiro", "b"),
+      ],
+    });
+    const engineer = state.combatants.find((candidate) => candidate.id === "castor-engenheiro")!;
+    makeActive(state, engineer.id);
+
+    const charge = chooseEnemyAction(state, engineer);
+    expect(charge).toMatchObject({ kind: "ability", abilityId: "derrubar-arvore" });
+    expect(charge.targetId).toBeUndefined();
+    applyAction(state, charge);
+    expect(engineer.pendingAttack).toMatchObject({ abilityId: "derrubar-arvore", area: true });
+    expect(state.events).toContainEqual(expect.objectContaining({
+      type: "turn-passed",
+      combatantId: engineer.id,
+    }));
+
+    makeActive(state, engineer.id);
+    const strike = chooseEnemyAction(state, engineer);
+    expect(strike).toMatchObject({ kind: "ability", abilityId: "derrubar-arvore" });
+    expect(strike.targetId).toBeUndefined();
+    applyAction(state, strike);
+
+    const hits = state.events.filter((event) =>
+      event.type === "damage" && event.attackerId === engineer.id && event.abilityId === "derrubar-arvore",
+    );
+    expect(hits.map((event) => event.targetId).sort()).toEqual(["hero-1", "hero-2", "hero-3"]);
+  });
+
+  it("gives the Mimic the Parrot's Repetição and its speed-based support ability", () => {
+    expect(ability("passaro-imitador", "repeticao")).toMatchObject({
+      target: "enemy",
+      copyLastAbility: true,
+    });
+    expect(ability("papagaio-falante", "repeticao")).toMatchObject({
+      target: "enemy",
+      copyLastAbility: true,
+    });
+    expect(ability("passaro-imitador", "canto-veloz")).toMatchObject({
+      target: "ally",
+      heal: { stat: "speed", multiplier: 20 },
+      effects: [{ kind: "stat", stat: "speed", amount: 5, turns: 1 }],
+    });
+
+    const state = createBattle({
+      seed: 9,
+      combatants: [
+        plainCombatant("hero", "a"),
+        combatant("passaro-imitador", "b", { startingEffects: [{ kind: "hidden", turns: 1 }] }),
+        combatant("guerra", "b", { hp: 850 }),
+      ],
+    });
+    const bird = state.combatants.find((candidate) => candidate.id === "passaro-imitador")!;
+    const war = state.combatants.find((candidate) => candidate.id === "guerra")!;
+    makeActive(state, bird.id);
+
+    const action = chooseEnemyAction(state, bird);
+    expect(action).toMatchObject({ abilityId: "canto-veloz", targetId: war.id });
+    applyAction(state, action);
+
+    expect(war.hp).toBe(war.maxHp);
+    expect(stat(war, "speed")).toBe(9);
+  });
+
+  it("hits a second random opponent with the Porco Obeso's Investida", () => {
+    expect(ability("porco-obeso", "investida")).toMatchObject({
+      target: "enemy",
+      power: "physical",
+      multiplier: 1.5,
+      randomSecondaryTargetMultiplier: 0.5,
+    });
+    const state = createBattle({
+      seed: 10,
+      combatants: [
+        plainCombatant("hero-1", "a"),
+        plainCombatant("hero-2", "a"),
+        combatant("porco-obeso", "b"),
+      ],
+    });
+    const pig = state.combatants.find((candidate) => candidate.id === "porco-obeso")!;
+    pig.critRate = 0;
+    makeActive(state, pig.id);
+
+    const action = chooseEnemyAction(state, pig);
+    expect(action.abilityId).toBe("investida");
+    expect(action.targetId).toBeDefined();
+    applyAction(state, action);
+
+    const hits = state.events.filter((event) =>
+      event.type === "damage" && event.attackerId === pig.id && event.abilityId === "investida",
+    );
+    expect(hits).toHaveLength(2);
+    expect(hits.map((event) => event.targetId)).toContain(action.targetId);
+    expect(hits.some((event) => event.targetId !== action.targetId)).toBe(true);
+    expect(hits.find((event) => event.targetId === action.targetId)?.amount).toBe(57);
+    expect(hits.find((event) => event.targetId !== action.targetId)?.amount).toBe(19);
+  });
+
+  it("makes Fome use Dar Parte on a different injured ally", () => {
+    const state = createBattle({
+      seed: 5,
+      combatants: [
+        plainCombatant("hero", "a"),
+        combatant("fome", "b", { hp: 400 }),
+        combatant("guerra", "b", { hp: 700 }),
+      ],
+    });
+    const famine = state.combatants.find((candidate) => candidate.id === "fome")!;
+    const war = state.combatants.find((candidate) => candidate.id === "guerra")!;
+    makeActive(state, famine.id);
+
+    const action = chooseEnemyAction(state, famine);
+    expect(action).toMatchObject({
+      kind: "ability",
+      abilityId: "dar-parte",
+      targetId: war.id,
+    });
+
+    applyAction(state, action);
+    expect(war.hp).toBe(900);
+  });
+
+  it("does not choose Dar Parte when Fome has no other ally", () => {
+    const state = createBattle({
+      seed: 6,
+      combatants: [
+        plainCombatant("hero", "a"),
+        combatant("fome", "b", { hp: 400 }),
+      ],
+    });
+    const famine = state.combatants.find((candidate) => candidate.id === "fome")!;
+    makeActive(state, famine.id);
+
+    const action = chooseEnemyAction(state, famine);
+    expect(action.abilityId).not.toBe("dar-parte");
+    expect(() => applyAction(state, action)).not.toThrow();
   });
 
   it("removes positive stat bonuses and Fury when Fome uses Grito do Vazio", () => {

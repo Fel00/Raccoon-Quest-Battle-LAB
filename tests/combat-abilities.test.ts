@@ -1339,7 +1339,12 @@ describe("catalog combat ability mapping", () => {
   it("makes the Beaver Engineer's branch trap hit an opponent, not itself", () => {
     const engineerRecord = enemies.find((character) => character.id === "castor-engenheiro")!;
     const trap = toCombatAbility(engineerRecord.abilities.find((ability) => ability.id === "armadilha-galho")!)!;
-    expect(trap).toMatchObject({ target: "enemy", power: "physical", multiplier: 0.5 });
+    expect(trap).toMatchObject({
+      target: "enemy",
+      power: "physical",
+      multiplier: 0.5,
+      effects: [{ kind: "stun", chance: 0.5, turns: 1 }],
+    });
 
     const state = createBattle({
       seed: 1,

@@ -251,9 +251,9 @@ O Rato Capanga invocado pela Capa do Submundo usa “status igual ao inimigo da 
 | Mãe Furiosa (Henrietta) | Dispara com aliado em “Vida Baixa”. O limiar não existe. Camuflar, de Leonard, usa 30% da vida máxima para outra regra. Não está dito que seja o mesmo limiar. |
 | Garras / golpes com vários acertos | O GDD não define uma regra geral de múltiplos golpes. Chute Duplo e nomes parecidos são um único acerto com um multiplicador. |
 
-### P-16 — Efeito no alvo adjacente
+### P-16 — Alvo adicional da Investida
 
-O Pedaço de Pizza Fria cura o alvo e os aliados adjacentes na ordem de turnos. A Investida do Porco Obeso também atinge o aliado adjacente ao alvo. Não há grade nem posição. A única ordem do GDD é a fila de PA, que muda durante a batalha.
+Não há grade nem posição para determinar adjacência. Pela decisão de implementação, a Investida do Porco Obeso causa 1.5x de dano ao alvo escolhido e 0.5x a um segundo oponente aleatório, se houver. A regra dos aliados adjacentes do Pedaço de Pizza Fria continua sem resolução.
 
 ### P-17 — Desconexão no PvP
 

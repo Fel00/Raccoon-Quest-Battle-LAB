@@ -97,6 +97,7 @@ function isLegalAction(state: BattleState, action: PlayerAction): boolean {
       const target = state.combatants.find((c) => c.id === action.targetId);
       if (!target) return false;
       if (!target.alive || target.hp <= 0) return false;
+      if (ability.id === "dar-parte" && target.id === actor.id) return false;
 
       // Hidden check
       if (target.effects.some((e) => e.kind === "hidden")
@@ -1491,6 +1492,10 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
           .filter((target) => !target.effects.some((effect) => effect.kind === "hidden"));
     }
 
+    if (ability.id === "dar-parte") {
+      targets = targets.filter((target) => target.id !== enemy.id);
+    }
+
     if (alreadyMarkedOrBuffed(enemy)
       && (ability.id === "fruto-tentacao" || ability.id === "fruto-chefe"
         || serpentKissAbilityIds.has(ability.id))) {
@@ -1556,7 +1561,16 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       score += alreadyApplied ? -20 : power ? 5 : 25;
     }
     if (ability.effects?.some((effect) => effect.kind === "bleed" || effect.kind === "stun")) score += 12;
-    if (ability.prepareNextAttackMultiplier) score += 20;
+    if (ability.randomSecondaryTargetMultiplier && targets.length > 1 && power) {
+      score += ability.randomSecondaryTargetMultiplier
+        * (power === "physical" ? stat(enemy, "attack") : stat(enemy, "imagination"));
+    }
+    if (ability.prepareNextAttackMultiplier) {
+      score += 20;
+      if (ability.prepareNextAttackArea && targets.length > 1) {
+        score += ability.prepareNextAttackMultiplier * stat(enemy, "attack") * targets.length;
+      }
+    }
     if (ability.summon) score += 55;
     if (ability.condemnation) {
       const removableEffects = state.combatants
@@ -1574,7 +1588,13 @@ export function chooseEnemyAction(state: BattleState, enemy: CombatantState): Pl
       combatantId: enemy.id,
       kind: "ability",
       abilityId: choice.ability.id,
-      targetId: choice.ability.target === "self" ? enemy.id : choice.target?.id,
+      targetId: choice.ability.target === "self"
+        ? enemy.id
+        : choice.ability.target === "enemy"
+          || choice.ability.target === "ally"
+          || choice.ability.target === "any"
+          ? choice.target?.id
+          : undefined,
     };
     if (isLegalAction(state, action)) return action;
   }

@@ -76,6 +76,11 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     passTurn: true,
     selfEffects: [{ kind: "hidden", turns: 1 }],
   },
+  "maple-chuva-nozes": {
+    target: "enemies",
+    power: "imaginary",
+    multiplier: 0.8,
+  },
   "arranhao-explorador": {
     target: "enemy",
     power: "physical",
@@ -465,7 +470,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   "golpe-de-cauda-crocodilo": {
     target: "enemies",
     power: "physical",
-    multiplier: 1,
+    multiplier: 0.5,
   },
   "golpe-forcado-porco": {
     target: "enemy",
@@ -698,7 +703,11 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
   },
   "barricada-troncos": { target: "none" },
   "reproducao-acelerada": { target: "none" },
-  imitar: { target: "enemy", copyLastAbility: true },
+  "canto-veloz": {
+    target: "ally",
+    heal: { stat: "speed", multiplier: 20 },
+    effects: [{ kind: "stat", stat: "speed", amount: 5, turns: 1 }],
+  },
   "bicada-passaro": { target: "enemy", power: "physical", multiplier: 1 },
   roida: {
     target: "enemy",
@@ -810,6 +819,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     multiplier: 0.5,
+    effects: [{ kind: "stun", chance: 0.5, turns: 1 }],
   },
   "derrubar-arvore": {
     target: "enemies",
@@ -1007,6 +1017,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "physical",
     multiplier: 1.5,
+    randomSecondaryTargetMultiplier: 0.5,
   },
   esmagar: {
     target: "enemies",
