@@ -855,7 +855,7 @@ export const enemies: Enemy[] = [
     ability("esmagar", "Esmagar", "0.8x físico em todos.")], 41),
   enemy("gamba-nebuloso", "Gambá Nebuloso", "Gambá", "Mago", "Solta gás corrosivo.", 560, 28, 134, 28, 5, "Fazenda",
     [ability("frasco-gamba", "Frasco de Solvente", "0.5x imaginário e Corrosão até -30 Defesa."),
-    ability("neblina-toxica", "Neblina Tóxica", "Causa 1x de dano imaginário a um único oponente. Se atingir um alvo com Corrosão, Gambá Nebuloso recebe +8 PA."),
+    ability("neblina-toxica", "Neblina Tóxica", "Causa 1x de dano imaginário a um único oponente. Se atingir um alvo com Corrosão, Gambá Nebuloso recebe +4 PA."),
     ability("alquimia-avancada", "Alquimia Avançada", "Ganha +20% de Taxa Crítica contra alvos com Corrosão e outros +20% contra alvos com Instabilidade. Os bônus se acumulam, até +40%.", "passive")], 43),
   enemy("coelho-instavel", "Coelho Instável", "Coelho", "Mago", "Explode com Instabilidade.", 480, 22, 122, 45, 7, "Fazenda",
     [ability("catalisador-coelho", "Catalisador Instável", "Marca Instabilidade."),

@@ -1071,7 +1071,7 @@ const explicitAbilities: Record<string, Partial<AbilityDef> | null> = {
     target: "enemy",
     power: "imaginary",
     multiplier: 1,
-    conditionalPAGain: { targetEffect: "corrosion", amount: 8 },
+    conditionalPAGain: { targetEffect: "corrosion", amount: 4 },
   },
   "catalisador-coelho": {
     target: "enemy",
